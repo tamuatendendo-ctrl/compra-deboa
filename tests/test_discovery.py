@@ -3,7 +3,7 @@ from unittest.mock import patch
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from discovery_engine import _ROBOTS_CACHE, extract_jsonld_products, marketplace_identity, parse_brl_price, product_observation, robots_allowed
+from discovery_engine import _ROBOTS_CACHE, canonical_url, extract_jsonld_products, marketplace_identity, parse_brl_price, product_observation, robots_allowed, score_lead
 
 class DiscoveryTests(unittest.TestCase):
     def test_brl_prices(self):
@@ -43,6 +43,36 @@ class DiscoveryTests(unittest.TestCase):
         with patch("discovery_engine.safe_fetch", return_value=(robots, "https://store.example/robots.txt")):
             self.assertFalse(robots_allowed("https://store.example/private/item", {"store.example"}))
             self.assertTrue(robots_allowed("https://store.example/public/item", {"store.example"}))
+
+
+    def test_ranks_promotional_product_leads(self):
+        result = score_lead("Promoção notebook gamer por R$ 2.999,90", "Pelando", 2999.90)
+        self.assertGreaterEqual(result["score"], 65)
+        self.assertEqual(result["category"], "informatica")
+        self.assertIn("termo_promocional", result["signals"])
+        self.assertIn("preco_identificado_no_titulo", result["signals"])
+
+    def test_editorial_results_receive_penalty(self):
+        result = score_lead("Review e análise do novo notebook")
+        self.assertIn("conteudo_editorial", result["signals"])
+        self.assertLess(result["score"], 20)
+
+    def test_canonical_url_removes_tracking_parameters(self):
+        self.assertEqual(
+            canonical_url("https://loja.example/produto?utm_source=feed&id=123&gclid=abc"),
+            canonical_url("https://loja.example/produto?id=123"),
+        )
+
+    def test_extracts_product_rating(self):
+        product = {
+            "@type": "Product", "name": "Notebook", "sku": "B0ABC12345",
+            "url": "https://www.amazon.com.br/dp/B0ABC12345",
+            "aggregateRating": {"@type": "AggregateRating", "ratingValue": "4.7"},
+            "offers": {"price": "2999.90", "priceCurrency": "BRL"},
+        }
+        obs = product_observation(product, "https://publisher.example/deal", "test")
+        self.assertEqual(obs["product_rating"], 4.7)
+        self.assertEqual(obs["category"], "informatica")
 
     def test_non_marketplace_is_not_ingested(self):
         self.assertIsNone(product_observation({"@type":"Product","name":"X","offers":{"price":"20"}}, "https://loja.example/p", "test"))
