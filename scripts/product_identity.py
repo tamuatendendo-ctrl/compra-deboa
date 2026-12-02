@@ -19,7 +19,10 @@ BRANDS = (
     "asics", "olympikus", "lego", "mattel", "grow", "estrela", "nivea",
     "loreal", "pantene", "dove", "john", "frieda", "oral", "colgate",
     "tramontina", "brinox", "tupperware", "stanley", "invicta", "mor",
-    "coza", "sanremo", "intel", "amd", "nvidia", "microsoft", "nintendo",
+    "coza", "sanremo", "hering", "tefal", "cariuma", "levis", "ecko",
+    "geonav", "owala", "eagle", "harpic", "scotch", "oxo", "wap", "hitway",
+    "nautika", "penalty", "integralmedica", "soldiers", "darklab",
+    "superframe", "attack shark", "intel", "amd", "nvidia", "microsoft", "nintendo",
 )
 
 
