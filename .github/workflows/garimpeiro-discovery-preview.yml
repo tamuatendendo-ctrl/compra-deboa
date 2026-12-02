@@ -6,7 +6,10 @@ on:
     paths:
       - "scripts/discovery_engine.py"
       - "scripts/discover_offers.py"
+      - "scripts/product_identity.py"
+      - "scripts/ingest_leads.py"
       - "tests/test_discovery.py"
+      - "tests/test_product_identity.py"
       - ".github/workflows/garimpeiro-discovery-preview.yml"
   schedule:
     - cron: "23 */4 * * *"
@@ -42,6 +45,19 @@ jobs:
             fi
           else
             echo "Secrets do Preview ausentes; leads serão apenas arquivados."
+          fi
+      - name: Persist discovered leads in Preview
+        env:
+          GARIMPEIRO_API_URL: ${{ secrets.GARIMPEIRO_API_URL }}
+          GARIMPEIRO_ADMIN_TOKEN: ${{ secrets.GARIMPEIRO_ADMIN_TOKEN }}
+        run: |
+          if [ -n "$GARIMPEIRO_API_URL" ] && [ -n "$GARIMPEIRO_ADMIN_TOKEN" ]; then
+            count=$(python -c "import json; print(len(json.load(open('artifacts/discovery/leads.json', encoding='utf-8'))))")
+            if [ "$count" -gt 0 ]; then
+              python scripts/ingest_leads.py --input artifacts/discovery/leads.json
+            fi
+          else
+            echo "Secrets do Preview ausentes; leads serão mantidos somente no artifact desta execução."
           fi
       - name: Upload discovery report
         if: always()
