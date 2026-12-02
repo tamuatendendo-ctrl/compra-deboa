@@ -90,6 +90,7 @@ const PREVIEW = "https://feature-garimpeiro-foundation.compra-deboa.pages.dev";
 const sampleLead = {
   lead_id: "a".repeat(64),
   title: "Oferta notebook gamer por R$ 2.000",
+  description: "Por apenas R$ 2.000 com frete grátis",
   url: "https://publisher.example/deal",
   source: "Publisher",
   domain: "publisher.example",
@@ -103,7 +104,7 @@ const sampleLead = {
 };
 
 test("lead ingestion rejects non-HTTPS URLs and accepts valid records", async () => {
-  const db = {batch: async statements => assert.equal(statements.length, 1), prepare: sql => ({bind: (...args) => ({sql,args})})};
+  const db = {batch: async statements => assert.equal(statements.length, 1), prepare: sql => { assert.ok(sql.includes("description")); return {bind: (...args) => ({sql,args})}; }};
   const invalidRequest = new Request(PREVIEW + "/api/admin/ingest-leads", {
     method:"POST", headers:{authorization:"Bearer test-token","content-type":"application/json"},
     body:JSON.stringify({leads:[{...sampleLead,url:"http://publisher.example/deal"}]}),
@@ -121,7 +122,7 @@ test("lead ingestion rejects non-HTTPS URLs and accepts valid records", async ()
 
 test("discovery lead queue returns parsed review records", async () => {
   const DB = {prepare:sql => ({bind:()=>({all:async()=>({results:[{
-    lead_id:"a".repeat(64),title:"Oferta notebook",url:"https://publisher.example/deal",
+    lead_id:"a".repeat(64),title:"Oferta notebook",description:"Oferta por R$ 2.000",url:"https://publisher.example/deal",
     discovery_score:80,review_status:"new",signals_json:'["termo_promocional"]',product_json:null,
   }]})})})};
   const request = new Request(PREVIEW + "/api/admin/leads?review_status=new&min_score=60");
@@ -132,6 +133,7 @@ test("discovery lead queue returns parsed review records", async () => {
   assert.equal(result.status,200);
   const body = await result.json();
   assert.equal(body.count,1);
+  assert.equal(body.leads[0].description,"Oferta por R$ 2.000");
   assert.deepEqual(body.leads[0].signals,["termo_promocional"]);
 });
 
