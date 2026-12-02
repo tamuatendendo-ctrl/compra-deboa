@@ -9,6 +9,7 @@ on:
       - "tests/**"
       - "functions/**"
       - "docs/garimpeiro.md"
+      - "docs/garimpeiro-discovery.md"
       - "catalogo-shopee-teste-250.json"
       - ".github/workflows/**"
   push:
