@@ -2,6 +2,7 @@
 from __future__ import annotations
 import ipaddress, json, os, re, socket, urllib.error, urllib.parse, urllib.request, urllib.robotparser
 import xml.etree.ElementTree as ET
+from product_identity import identify_product
 from datetime import datetime, timezone
 from html import unescape
 from urllib.parse import urlsplit
@@ -12,12 +13,32 @@ DEFAULT_QUERIES = [
     '"oferta do dia" tecnologia Brasil',
     'site:pelando.com.br oferta',
     'site:promobit.com.br oferta',
-    'desconto notebook OR celular OR periférico Brasil',
+    'desconto notebook OR laptop OR computador gamer Brasil',
     'promoção smartphone OR celular OR tablet Brasil',
     'oferta monitor OR teclado OR mouse gamer Brasil',
     'promoção geladeira OR máquina de lavar OR air fryer Brasil',
     'cupom desconto informática OR videogame Brasil',
     '"menor preço" eletrônicos OR eletrodomésticos Brasil',
+    'promoção SSD OR memória RAM OR placa de vídeo Brasil',
+    'oferta notebook Lenovo OR Dell OR Acer OR Asus Brasil',
+    'promoção iPhone OR Samsung Galaxy OR Motorola Brasil',
+    'oferta TV 4K OR OLED OR QLED Brasil',
+    'promoção fone bluetooth OR headset OR soundbar Brasil',
+    'cupom cadeira gamer OR monitor gamer Brasil',
+    'oferta console PlayStation 5 OR Xbox OR Nintendo Switch Brasil',
+    'promoção ar condicionado OR ventilador Brasil',
+    'oferta máquina de lavar OR lava e seca Brasil',
+    'promoção cafeteira OR aspirador OR air fryer Brasil',
+    'oferta geladeira frost free Brasil',
+    'cupom desconto periféricos Logitech OR Razer OR HyperX Brasil',
+    'promoção impressora OR roteador OR webcam Brasil',
+    'oferta tablet Samsung OR iPad Brasil',
+    'preço baixo processador Ryzen OR Intel Core Brasil',
+    'oferta placa de vídeo RTX OR Radeon Brasil',
+    '"baixou de preço" eletrônicos Brasil',
+    '"menor preço histórico" notebook OR celular Brasil',
+    '"cupom funcionando" tecnologia Brasil',
+    '"oferta relâmpago" informática OR games Brasil',
 ]
 CATEGORY_TERMS = {
     "informatica": ("notebook", "laptop", "pc gamer", "computador", "monitor", "ssd", "memoria ram", "placa de video"),
@@ -354,7 +375,16 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
                         key = (obs["marketplace"], obs["external_id"])
                         if key not in product_keys: product_keys.add(key); result.observations.append(obs)
                         lead["status"] = "structured_product_found"
-                        lead["product"] = {k: obs[k] for k in ("marketplace", "external_id", "title", "price", "product_url")}
+                        identity = identify_product(obs["title"], obs["marketplace"], obs["external_id"])
+                        lead["product"] = {
+                            **{k: obs[k] for k in ("marketplace", "external_id", "title", "price", "product_url")},
+                            "brand": identity["brand"],
+                            "model_tokens": identity["model_tokens"],
+                            "variant_tokens": identity["variant_tokens"],
+                            "identity_key": identity["identity_key"],
+                            "identity_basis": identity["identity_basis"],
+                            "auto_merge_safe": identity["auto_merge_safe"],
+                        }
                         break
                 else: lead["status"] = "page_without_supported_product_data"
             except Exception as exc:
