@@ -11,8 +11,8 @@ function affiliateAllowed(m,v){try{let u=new URL(v);if(u.protocol!=="https:")ret
 export async function onRequestPost({request,env}){
  if(!preview(request))return json({error:"preview_only"},403);if(!auth(request,env))return json({error:"unauthorized"},401);if(!env.DB)return json({error:"database_unavailable"},503);
  let b;try{b=await request.json()}catch{return json({error:"invalid_json"},400)}
- let m=String(b.marketplace||""),ownerConfirmed=b.affiliate_owner_confirmed===true,title=String(b.title||"").trim(),eid=String(b.external_id||"").trim().toUpperCase(),purl=String(b.product_url||""),aurl=String(b.affiliate_url||""),seller=String(b.seller||"").trim(),price=Number(String(b.current_price||"").replace(",",".")),ship=Number(String(b.shipping_price||"0").replace(",","."));
- if(!M[m])return json({error:"invalid_marketplace"},400);if(title.length<4||title.length>300)return json({error:"invalid_title"},400);if(!eid||eid.length>80||idFrom(m,purl)!==eid)return json({error:"product_url_id_mismatch"},400);if(!affiliateAllowed(m,aurl))return json({error:"affiliate_url_host_not_allowed"},400);if(!ownerConfirmed)return json({error:"affiliate_owner_confirmation_required"},400);if(!Number.isFinite(price)||price<=0||!Number.isFinite(ship)||ship<0)return json({error:"invalid_price"},400);if(seller.length>160)return json({error:"invalid_seller"},400);
+ let m=String(b.marketplace||""),ownerConfirmed=b.affiliate_owner_confirmed===true,title=String(b.title||"").trim(),eid=String(b.external_id||"").trim().toUpperCase(),purl=String(b.product_url||""),aurl=String(b.affiliate_url||""),seller=String(b.seller||"").trim(),price=Number(String(b.current_price||"").replace(",",".")),originalPrice=Number(String(b.original_price||"").replace(",",".")),ship=Number(String(b.shipping_price||"0").replace(",","."));
+ if(!M[m])return json({error:"invalid_marketplace"},400);if(title.length<4||title.length>300)return json({error:"invalid_title"},400);if(!eid||eid.length>80||idFrom(m,purl)!==eid)return json({error:"product_url_id_mismatch"},400);if(!affiliateAllowed(m,aurl))return json({error:"affiliate_url_host_not_allowed"},400);if(!ownerConfirmed)return json({error:"affiliate_owner_confirmation_required"},400);if(!Number.isFinite(price)||price<=0||!Number.isFinite(originalPrice)||originalPrice<=price||!Number.isFinite(ship)||ship<0)return json({error:"invalid_price_or_reference_price"},400);if(seller.length>160)return json({error:"invalid_seller"},400);
  let leadId=String(b.lead_id||"");if(!/^[a-f0-9]{64}$/.test(leadId))return json({error:"invalid_lead_id"},400);
  let key=m+":"+eid;
  try{
@@ -25,7 +25,7 @@ export async function onRequestPost({request,env}){
   } else {
     await env.DB.prepare("INSERT INTO affiliate_links(product_key,marketplace,external_id,affiliate_url,source,verification_status,affiliate_owner_confirmed) VALUES(?,?,?,?,'manual','pending',1)").bind(key,m,eid,aurl).run();
   }
-  await env.DB.prepare("INSERT INTO price_observations(product_key,price,shipping_price,final_price,availability,source) VALUES(?,?,?,?,'in_stock','manual_marketplace_check')").bind(key,price,ship,price+ship).run();
+  await env.DB.prepare("INSERT INTO price_observations(product_key,price,original_price,shipping_price,final_price,availability,source) VALUES(?,?,?,?,?,'in_stock','manual_marketplace_check')").bind(key,price,originalPrice,ship,price+ship).run();
   return json({registered:true,product_key:key,affiliate_status:"pending",next_step:"verify-affiliate",price_observation_saved:true},201);
  }catch(e){return json({error:"marketplace_match_registration_failed",detail:String(e?.message||"database_error").slice(0,160)},500)}
 }
