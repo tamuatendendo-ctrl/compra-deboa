@@ -17,6 +17,9 @@ Com Wrangler autenticado na conta Cloudflare, execute na raiz do repositório:
 ```bash
 npx wrangler d1 execute compra-deboa-preview --remote --file=migrations/0001_garimpeiro.sql
 npx wrangler d1 execute compra-deboa-preview --remote --file=migrations/0002_discovery_leads.sql
+npx wrangler d1 execute compra-deboa-preview --remote --file=migrations/0003_affiliate_owner_confirmation.sql
+npx wrangler d1 execute compra-deboa-preview --remote --file=migrations/0004_admin_sessions.sql
+npx wrangler d1 execute compra-deboa-preview --remote --file=migrations/0005_marketplace_match_tasks.sql
 ```
 
 Se o banco tiver outro nome, substitua `compra-deboa-preview`. A ordem é obrigatória.
