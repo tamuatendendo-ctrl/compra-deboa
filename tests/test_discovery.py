@@ -9,6 +9,8 @@ class DiscoveryTests(unittest.TestCase):
     def test_brl_prices(self):
         self.assertEqual(parse_brl_price("R$ 1.299,90"), 1299.90)
         self.assertEqual(parse_brl_price("Oferta 89,90"), 89.90)
+        self.assertEqual(parse_brl_price("89.90"), 89.90)
+        self.assertEqual(parse_brl_price("1.299"), 1299.0)
         self.assertIsNone(parse_brl_price("sem preço"))
     def test_jsonld_product_to_observation(self):
         html = """<script type="application/ld+json">{"@type":"Product","name":"Mouse Gamer","sku":"B0ABC12345","url":"https://www.amazon.com.br/dp/B0ABC12345","offers":{"price":"89.90","priceCurrency":"BRL","availability":"https://schema.org/InStock"}}</script>"""
