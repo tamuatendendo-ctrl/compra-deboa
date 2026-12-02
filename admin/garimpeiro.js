@@ -113,6 +113,7 @@
       cell(tr,item.discount_percent == null ? "—" : Number(item.discount_percent).toFixed(1)+"%");
       cell(tr,item.score);
       linkCell(tr,item.affiliate_url,"Abrir afiliado");
+      cell(tr,item.validation && item.validation.reference_price_suspicious ? "Referência suspeita" : "—");
       const historyCell = cell(tr,"");
       const historyButton = document.createElement("button");
       historyButton.className = "secondary";
