@@ -188,45 +188,6 @@
           searches.appendChild(search);
         });
         card.appendChild(searches);
-        if (task.marketplace === "mercado-livre") {
-          const searchButton=document.createElement("button");
-          searchButton.type="button";searchButton.className="secondary";
-          searchButton.textContent="Buscar anúncios reais no Mercado Livre";
-          const resultsBox=document.createElement("div");resultsBox.style.display="grid";resultsBox.style.gap="8px";resultsBox.style.marginTop="10px";
-          searchButton.addEventListener("click",async()=>{
-            searchButton.disabled=true;searchButton.textContent="Consultando API do Mercado Livre…";resultsBox.replaceChildren();
-            try{
-              const query=task.search_query||searchQueries[0]||lead.title;
-              const found=await api("/api/admin/marketplace-search?q="+encodeURIComponent(query)+"&limit=10");
-              if(!found.items||!found.items.length){const empty=document.createElement("p");empty.textContent="A API não retornou anúncios para esta busca.";resultsBox.appendChild(empty);}
-              for(const item of found.items||[]){
-                const result=document.createElement("div");result.className="stat";
-                const name=document.createElement("strong");name.style.fontSize="14px";name.textContent=item.title;result.appendChild(name);
-                const details=document.createElement("span");
-                details.textContent="Preço: "+money(item.price)+" · Vendedor: "+(item.seller_name||"não informado")+" · "+(item.condition==="new"?"Novo":item.condition||"Condição não informada")+(item.free_shipping?" · Frete grátis":"");
-                result.appendChild(details);
-                const link=document.createElement("a");link.href=item.permalink;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Conferir anúncio no Mercado Livre";result.appendChild(link);
-                const use=document.createElement("button");use.type="button";use.className="secondary";use.textContent="Usar este anúncio no cadastro";
-                use.addEventListener("click",()=>{
-                  if(!marketplaceForm){setMessage("Formulário de cadastro ainda não está disponível.","error");return;}
-                  marketplaceForm.elements.marketplace.value="mercado-livre";
-                  marketplaceForm.elements.title.value=item.title;
-                  marketplaceForm.elements.external_id.value=item.id;
-                  marketplaceForm.elements.product_url.value=item.permalink;
-                  marketplaceForm.elements.current_price.value=item.price??"";
-                  marketplaceForm.elements.original_price.value=item.original_price??"";
-                  marketplaceForm.elements.seller.value=item.seller_name||"";
-                  setMessage("Anúncio selecionado. Confira identidade, variante, preço e vendedor; depois gere seu link de afiliado no portal.","success");
-                  marketplaceForm.scrollIntoView({behavior:"smooth",block:"center"});
-                });
-                result.appendChild(use);resultsBox.appendChild(result);
-              }
-              setMessage("Resultados recebidos da API pública do Mercado Livre. Eles ainda precisam de validação e link de afiliado próprio.","success");
-            }catch(error){const err=document.createElement("p");err.className="notice error";err.textContent="Falha na busca do Mercado Livre: "+error.message;resultsBox.appendChild(err);}
-            finally{searchButton.disabled=false;searchButton.textContent="Buscar anúncios reais no Mercado Livre";}
-          });
-          card.appendChild(searchButton);card.appendChild(resultsBox);
-        }
         const controls=document.createElement("div");controls.className="actions";controls.style.marginTop="8px";
         const statusButtons=[];
         const locked=["candidate_registered","verified"].includes(task.status);
