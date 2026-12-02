@@ -7,6 +7,9 @@ import { onRequestGet as getAdminOffers } from "../functions/api/admin/offers.js
 import { onRequestPost as evaluateOffers } from "../functions/api/admin/evaluate-offers.js";
 import { onRequestPost as expireOffers } from "../functions/api/admin/expire-offers.js";
 import { onRequestGet as getPriceHistory } from "../functions/api/admin/price-history.js";
+import { onRequestPost as ingestLeads } from "../functions/api/admin/ingest-leads.js";
+import { onRequestGet as getLeads } from "../functions/api/admin/leads.js";
+import { onRequestPost as reviewLead } from "../functions/api/admin/review-lead.js";
 
 const handlers = [
   ["affiliate links", getAffiliateLinks],
@@ -16,12 +19,15 @@ const handlers = [
   ["evaluate offers", evaluateOffers],
   ["expire offers", expireOffers],
   ["price history", getPriceHistory],
+  ["ingest leads", ingestLeads],
+  ["discovery leads", getLeads],
+  ["review lead", reviewLead],
 ];
 
 for (const [name, handler] of handlers) {
   test(name + " rejects production host before touching the database", async () => {
     const request = new Request("https://compradeboa.com/api/admin/test", {
-      method: [getAffiliateLinks, getAdminOffers, getPriceHistory].includes(handler) ? "GET" : "POST",
+      method: [getAffiliateLinks, getAdminOffers, getPriceHistory, getLeads].includes(handler) ? "GET" : "POST",
       headers: {"content-type":"application/json"},
       body: [getAffiliateLinks, getAdminOffers, getPriceHistory].includes(handler) ? undefined : "{}",
     });
@@ -76,4 +82,64 @@ test("price history returns ordered observations for one active product", async 
   assert.equal(body.product.product_key, "amazon:B0ABC12345");
   assert.equal(body.count, 1);
   assert.equal(body.observations[0].final_price, 2999);
+});
+
+const PREVIEW = "https://feature-garimpeiro-foundation.compra-deboa.pages.dev";
+const sampleLead = {
+  lead_id: "a".repeat(64),
+  title: "Oferta notebook gamer por R$ 2.000",
+  url: "https://publisher.example/deal",
+  source: "Publisher",
+  domain: "publisher.example",
+  category: "informatica",
+  discovery_score: 80,
+  detected_price: 2000,
+  published_at: "2026-12-02T10:00:00Z",
+  age_hours: 1,
+  status: "lead_only",
+  signals: ["termo_promocional"],
+};
+
+test("lead ingestion rejects non-HTTPS URLs and accepts valid records", async () => {
+  const db = {batch: async statements => assert.equal(statements.length, 1), prepare: sql => ({bind: (...args) => ({sql,args})})};
+  const invalidRequest = new Request(PREVIEW + "/api/admin/ingest-leads", {
+    method:"POST", headers:{authorization:"Bearer test-token","content-type":"application/json"},
+    body:JSON.stringify({leads:[{...sampleLead,url:"http://publisher.example/deal"}]}),
+  });
+  const invalid = await ingestLeads({request:invalidRequest,env:{ADMIN_TOKEN:"test-token",DB:db}});
+  assert.equal(invalid.status,400);
+  const validRequest = new Request(PREVIEW + "/api/admin/ingest-leads", {
+    method:"POST", headers:{authorization:"Bearer test-token","content-type":"application/json"},
+    body:JSON.stringify({leads:[sampleLead]}),
+  });
+  const valid = await ingestLeads({request:validRequest,env:{ADMIN_TOKEN:"test-token",DB:db}});
+  assert.equal(valid.status,200);
+  assert.equal((await valid.json()).accepted,1);
+});
+
+test("discovery lead queue returns parsed review records", async () => {
+  const DB = {prepare:sql => ({bind:()=>({all:async()=>({results:[{
+    lead_id:"a".repeat(64),title:"Oferta notebook",url:"https://publisher.example/deal",
+    discovery_score:80,review_status:"new",signals_json:'["termo_promocional"]',product_json:null,
+  }]})})})};
+  const request = new Request(PREVIEW + "/api/admin/leads?review_status=new&min_score=60");
+  const response = await getLeads({request,env:{ADMIN_TOKEN:"test-token",DB}});
+  assert.equal(response.status,401);
+  const authenticated = new Request(PREVIEW + "/api/admin/leads?review_status=new&min_score=60",{headers:{authorization:"Bearer test-token"}});
+  const result = await getLeads({request:authenticated,env:{ADMIN_TOKEN:"test-token",DB}});
+  assert.equal(result.status,200);
+  const body = await result.json();
+  assert.equal(body.count,1);
+  assert.deepEqual(body.leads[0].signals,["termo_promocional"]);
+});
+
+test("lead review status can be updated without publishing", async () => {
+  const DB = {prepare:sql=>({bind:()=>({run:async()=>({meta:{changes:1}})})})};
+  const request = new Request(PREVIEW + "/api/admin/review-lead",{
+    method:"POST",headers:{authorization:"Bearer test-token","content-type":"application/json"},
+    body:JSON.stringify({lead_id:"a".repeat(64),review_status:"reviewed"}),
+  });
+  const response = await reviewLead({request,env:{ADMIN_TOKEN:"test-token",DB}});
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).review_status,"reviewed");
 });
