@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { onRequestPost } from "../functions/api/admin/verify-affiliate.js";
 
 function makeRequest(token = "secret") {
-  return new Request("https://example.test/api/admin/verify-affiliate", {
+  return new Request("https://feature-garimpeiro-foundation.compra-deboa.pages.dev/api/admin/verify-affiliate", {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     body: JSON.stringify({ link_id: 7 }),
