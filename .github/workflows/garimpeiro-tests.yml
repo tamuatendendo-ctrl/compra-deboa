@@ -36,6 +36,8 @@ jobs:
         run: python -m compileall -q scripts tests
       - name: Validate Pages Functions JavaScript syntax
         run: find functions -name '*.js' -print0 | xargs -0 -r -n1 sh -c 'node --input-type=module --check < "$0"'
+      - name: Validate browser JavaScript syntax
+        run: for file in *.js; do node --check "$file"; done
       - name: Run JavaScript offer evaluator tests
         run: node --test tests/*.test.mjs
       - name: Run database and importer tests
