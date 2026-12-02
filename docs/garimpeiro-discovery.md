@@ -33,7 +33,9 @@ A identidade de produto extrai marca, modelo, capacidade e variante. Correspond�
 - migrations/0001_garimpeiro.sql a migrations/0005_marketplace_match_tasks.sql: schema base, fila de leads, confirmação declaratória de titularidade, sessões administrativas e tarefas de correspondência por marketplace.
 - scripts/gatry_collector.py: coleta direta e conservadora de cards públicos do Gatry, sem abrir links externos.
 - Feed Derrubou: RSS por loja explicitamente oferecido pelo site; a integração atual usa apenas a página/feed do Mercado Livre e não navega páginas de oferta.
-- scripts/marketplace_search_tasks.py: gera links de pesquisa manual nos três marketplaces e preserva a indicação de marketplace como pista não confirmada.
+- scripts/marketplace_search_tasks.py: gera pacote JSON de revisão com links de pesquisa manual nos três marketplaces e preserva a indicação de marketplace como pista não confirmada. O workflow anexa esse pacote ao artifact de cada execução.
+- functions/api/admin/marketplace-tasks.js: cria tarefas individuais ou em lote (até 30 leads por chamada, três marketplaces por lead), sem marcar correspondências como confirmadas.
+- O painel permite preparar em lote as pesquisas dos até 100 leads exibidos na página atual. A preparação cria/atualiza tarefas pendentes; a conferência do anúncio exato continua humana e independente por marketplace.
 - functions/api/admin/ingest-leads.js, leads.js e review-lead.js: ingestão, consulta e revisão dos leads, todos autenticados e limitados ao Preview.
 - functions/api/admin/source-performance.js: métricas agregadas por domínio (volume, score médio, prioridade alta e triagem manual).
 - tests/test_discovery.py: testes de preços BRL, identidade de marketplace, extração de Product, nota, categorias, pontuação, canonicalização e robots.txt.
@@ -130,7 +132,7 @@ O produto descoberto não recebe link afiliado automaticamente. Sem link individ
 , escolhe o preço atual em títulos com preço anterior e preço promocional, e ignora números isolados de modelo, RAM, capacidade ou Hz.
 - Muitas páginas não expõem JSON-LD Product/Offer; nesses casos, o resultado fica como lead para revisão e não é cadastrado com dados incompletos.
 - A cobertura e a qualidade dependem das consultas, dos feeds, da indexação e dos domínios que autorizarem leitura automatizada.
-- A pesquisa de anúncios pode abrir buscas externas nos sites dos marketplaces para conferência humana. O sistema não deve apresentar essas páginas como resultados estruturados, nem afirmar que encontrou preço, estoque ou vendedor sem evidência efetivamente coletada.
+- A pesquisa de anúncios pode abrir buscas externas nos sites dos marketplaces para conferência humana. O sistema não deve apresentar essas páginas como resultados estruturados, nem afirmar que encontrou preço, estoque ou vendedor sem evidência efetivamente coletada. A preparação em lote somente cria tarefas e URLs de busca; não acessa anúncios, não valida correspondências e não registra preços.
 - O adaptador SerpApi é opcional e usa o mecanismo Google Search para localizar páginas indexadas nos domínios dos marketplaces. Exige uma chave própria de SerpApi; não exige credenciais dos marketplaces. O adaptador faz no máximo uma consulta por execução, rotaciona os leads e só aceita links diretos com domínio de marketplace. A chave ainda precisa ser configurada no secret SERPAPI_API_KEY; sem ela, a rotina permanece desativada. O plano gratuito divulgado é de 250 buscas/mês. A indexação não garante cobertura completa, preço atualizado ou estoque.
 - Não fazer scraping de páginas de marketplace nem contornar login, CAPTCHA, paywall, robots.txt ou mecanismos anti-bot. Só coletar páginas quando houver autorização explícita e os controles de acesso permitirem.
 - A geração do link afiliado continua manual pelo portal correspondente. Nenhum provedor de busca cria ou comprova atribuição de afiliado.
