@@ -29,7 +29,7 @@ class _AnchorParser(HTMLParser):
             self.current = None
 
 def _plain(html):
-    return re.sub(r"\\s+", " ", unescape(re.sub(r"<[^>]+>", " ", html))).strip()
+    return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", html))).strip()
 
 def collect_gatry(timeout=15):
     """Retorna leads sem abrir links externos. Falha fechada se robots ou fetch falharem."""
