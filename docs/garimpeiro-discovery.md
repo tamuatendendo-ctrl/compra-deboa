@@ -21,6 +21,9 @@ A identidade de produto extrai marca, modelo, capacidade e variante. Correspond�
 - scripts/analyze_price_history.py: CLI para gerar relatório histórico por produto a partir de observações JSON, excluindo a observação atual do baseline.
 - product_match_candidates.json: pares de produtos com modelo/variante compatíveis entre fontes, apenas para revisão manual.
 - scripts/ingest_observations.py: envia observações normalizadas ao endpoint administrativo de Preview.
+- scripts/ingest_leads.py: envia leads descobertos para a fila persistente no D1 de Preview.
+- migrations/0002_discovery_leads.sql: cria a fila persistente e os estados de revisão.
+- functions/api/admin/ingest-leads.js, leads.js e review-lead.js: ingestão, consulta e revisão dos leads, todos autenticados e limitados ao Preview.
 - tests/test_discovery.py: testes de preços BRL, identidade de marketplace, extração de Product, nota, categorias, pontuação, canonicalização e robots.txt.
 - admin/garimpeiro.html e admin/garimpeiro.js: painel administrativo com acesso restrito ao Preview, consulta de filas, verificação individual de links, avaliação por lotes, expiração e consulta do histórico de preços por produto.
 - functions/api/admin/price-history.js: endpoint autenticado e Preview-only para consultar observações de preço de um produto por até 365 dias.
@@ -52,7 +55,7 @@ O produto descoberto não recebe link afiliado automaticamente. Sem link individ
 
 ## Painel administrativo Preview
 
-Abra `/admin/garimpeiro.html` no subdomínio Cloudflare Pages Preview. Na fila de ofertas, use **Ver histórico** para consultar observações e estatísticas dos últimos 90 dias do produto. O painel recusa chamadas administrativas fora de `*.compra-deboa.pages.dev`. Os próprios endpoints administrativos também rejeitam no servidor qualquer host fora de Preview, mesmo que alguém tente chamá-los diretamente. Os testes automatizados cobrem os seis endpoints e confirmam o bloqueio em produção. O token é informado pelo operador e permanece somente na memória da página. O painel consulta filas, permite verificar links individualmente, executar avaliação em lotes e expirar ofertas vencidas no Preview. A fila de ofertas exibida é limitada aos primeiros 100 registros por consulta.
+Abra `/admin/garimpeiro.html` no subdomínio Cloudflare Pages Preview. Na fila de ofertas, use **Ver histórico** para consultar observações e estatísticas dos últimos 90 dias do produto. O painel recusa chamadas administrativas fora de `*.compra-deboa.pages.dev`. Os próprios endpoints administrativos também rejeitam no servidor qualquer host fora de Preview, mesmo que alguém tente chamá-los diretamente. Os testes automatizados cobrem os endpoints administrativos e confirmam o bloqueio em produção. O token é informado pelo operador e permanece somente na memória da página. O painel consulta ofertas, leads e links pendentes; permite marcar leads como revisados/ignorados, verificar links individualmente, executar avaliação em lotes, consultar histórico de preços e expirar ofertas vencidas no Preview. A fila de ofertas exibida é limitada aos primeiros 100 registros por consulta.
 
 A avaliação pode marcar uma oportunidade como `approved`, mas não publica ofertas. A verificação de link compara o ID final com o produto. A expiração só atua em ofertas publicadas vencidas.
 
@@ -64,7 +67,11 @@ Para gerar um relatório de preços a partir de observações já exportadas:
 
     python scripts/analyze_price_history.py --input artifacts/discovery/observations.json --output artifacts/price-intelligence.json
 
-Para enviar observações estruturadas ao ambiente de teste, configure GARIMPEIRO_API_URL e GARIMPEIRO_ADMIN_TOKEN e execute:
+Para enviar leads e observações estruturadas ao ambiente de teste, configure GARIMPEIRO_API_URL e GARIMPEIRO_ADMIN_TOKEN e execute:
+
+    python scripts/ingest_leads.py --input artifacts/discovery/leads.json
+
+Em seguida, as observações estruturadas podem ser enviadas com:
 
     python scripts/ingest_observations.py --input artifacts/discovery/observations.json
 
