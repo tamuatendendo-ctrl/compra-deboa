@@ -4,7 +4,7 @@ import argparse, json, os
 from pathlib import Path
 from discovery_engine import discover, env_config
 from product_identity import find_product_candidates
-from lead_deduplication import find_duplicate_lead_candidates
+from lead_deduplication import find_duplicate_lead_candidates, annotate_duplicate_candidates
 from gatry_collector import collect_gatry
 
 
@@ -68,6 +68,9 @@ def main(argv=None):
     ]
     match_candidates = find_product_candidates(discovered_products)
     duplicate_lead_candidates = find_duplicate_lead_candidates(result.leads)
+    annotate_duplicate_candidates(result.leads, duplicate_lead_candidates)
+    # Regrava com alertas para que o Preview persista a revisão junto ao lead.
+    (out / "leads.json").write_text(json.dumps(result.leads, ensure_ascii=False, indent=2), encoding="utf-8")
     (out / "product_match_candidates.json").write_text(
         json.dumps(match_candidates, ensure_ascii=False, indent=2), encoding="utf-8"
     )
