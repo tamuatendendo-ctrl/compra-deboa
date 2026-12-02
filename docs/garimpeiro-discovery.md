@@ -6,14 +6,17 @@ O motor pesquisa feeds RSS públicos do Google News com consultas em português 
 
 Quando o domínio da página está explicitamente autorizado, o coletor procura dados estruturados Schema.org Product/Offer em JSON-LD. O coletor respeita robots.txt, exige HTTPS, bloqueia hosts/IPs não públicos e redirects para fora da allowlist. Não executa JavaScript da página e não tenta contornar login, CAPTCHA, paywall, bloqueios ou mecanismos anti-bot.
 
-O motor reconhece identificadores de Amazon Brasil (ASIN), Mercado Livre (MLB) e Shopee quando estão disponíveis na URL ou nos dados estruturados. Também considera a URL de Offer quando o Product não informa sua própria URL.
+O motor reconhece identificadores de Amazon Brasil (ASIN), Mercado Livre (MLB) e Shopee quando estão disponíveis na URL ou nos dados estruturados. Também considera a URL de Offer quando o Product não informa sua própria URL. Extrai nota agregada do produto quando disponível e classifica categorias com base no título.
+
+Cada lead recebe pontuação heurística de 0 a 100 com base em sinais promocionais, categoria, preço no título, origem conhecida de ofertas e idade da publicação. Resultados editoriais (reviews, análises, notícias) recebem penalização. URLs são canonicalizadas para reduzir duplicidade por parâmetros de rastreamento. A pontuação prioriza a fila de revisão; não comprova desconto nem substitui a análise de histórico de preços.
 
 ## Arquivos
 
 - scripts/discovery_engine.py: pesquisa RSS, valida domínios, respeita robots.txt, extrai JSON-LD e normaliza produtos.
 - scripts/discover_offers.py: CLI que gera leads.json, observations.json e summary.json.
 - scripts/ingest_observations.py: envia observações normalizadas ao endpoint administrativo de Preview.
-- tests/test_discovery.py: testes de preços BRL, identidade de marketplace, extração de Product e robots.txt.
+- tests/test_discovery.py: testes de preços BRL, identidade de marketplace, extração de Product, nota, categorias, pontuação, canonicalização e robots.txt.
+- admin/garimpeiro.html: painel administrativo com acesso restrito no front-end ao host Preview; token mantido somente em memória, consulta de filas, verificação individual de links, avaliação por lotes e expiração.
 - .github/workflows/garimpeiro-discovery-preview.yml: execução manual ou a cada quatro horas, com artefato de auditoria e ingestão somente no Preview.
 
 ## Configuração
@@ -39,6 +42,12 @@ O produto descoberto não recebe link afiliado automaticamente. Sem link individ
 - Muitas páginas não expõem JSON-LD Product/Offer; nesses casos, o resultado fica como lead para revisão e não é cadastrado com dados incompletos.
 - A cobertura e a qualidade dependem das consultas, dos feeds, da indexação e dos domínios que autorizarem leitura automatizada.
 - APIs oficiais não são requisito. Feeds e páginas públicas autorizadas são fontes alternativas; uma API poderá ser adicionada futuramente como outro adaptador.
+
+## Painel administrativo Preview
+
+Abra `/admin/garimpeiro.html` no subdomínio Cloudflare Pages Preview. O painel recusa chamadas administrativas fora de `*.compra-deboa.pages.dev`. O token é informado pelo operador e permanece somente na memória da página. O painel consulta filas, permite verificar links individualmente, executar avaliação em lotes e expirar ofertas vencidas no Preview. A fila de ofertas exibida é limitada aos primeiros 100 registros por consulta.
+
+A avaliação pode marcar uma oportunidade como `approved`, mas não publica ofertas. A verificação de link compara o ID final com o produto. A expiração só atua em ofertas publicadas vencidas.
 
 ## Execução local
 
