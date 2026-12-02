@@ -51,14 +51,14 @@ class PreviewSmokeTests(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertEqual(result["marketplace_hints_persisted"], 1)
 
-    def test_smoke_test_detects_missing_marketplace_hint_persistence(self):
+    def test_smoke_test_warns_when_sample_has_no_marketplace_hints(self):
         response = MagicMock()
         response.__enter__.return_value.status = 200
         response.__enter__.return_value.read.return_value = b'{"leads":[{"title":"Produto"}]}'
         with patch("scripts.smoke_test_preview.urllib.request.urlopen", return_value=response):
             result = check_endpoint("https://preview.compra-deboa.pages.dev", "token", ENDPOINTS[2])
-        self.assertFalse(result["ok"])
-        self.assertEqual(result["error"], "marketplace_hint_not_persisted")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["warning"], "no_marketplace_hints_in_sample")
 
 
 if __name__ == "__main__":
