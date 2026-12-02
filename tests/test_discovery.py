@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from discovery_engine import DEFAULT_FEEDS, DEFAULT_QUERIES, EXCLUDED_SOURCE_DOMAINS, EXCLUDED_SOURCE_TERMS, _ROBOTS_CACHE, canonical_url, discover, extract_jsonld_products, fetch_feed_data, marketplace_identity, parse_brl_price, parse_google_batch_response, product_observation, resolve_google_news_url, robots_allowed, resolve_public_ip, score_lead, search_feed_url
+from discovery_engine import DEFAULT_FEEDS, DEFAULT_QUERIES, EXCLUDED_SOURCE_DOMAINS, EXCLUDED_SOURCE_TERMS, _ROBOTS_CACHE, canonical_url, discover, extract_jsonld_products, fetch_feed_data, feed_entries, marketplace_identity, parse_brl_price, parse_google_batch_response, product_observation, resolve_google_news_url, robots_allowed, resolve_public_ip, score_lead, search_feed_url
 
 class DiscoveryTests(unittest.TestCase):
     def test_brl_prices(self):
@@ -108,6 +108,12 @@ class DiscoveryTests(unittest.TestCase):
                     selected.append(resolver.call_args.args[0])
         self.assertIn("article-a", selected[0])
         self.assertIn("article-b", selected[1])
+
+    def test_rss_descriptions_are_sanitized_and_used_for_price_detection(self):
+        xml = """<rss><channel><item><title>Oferta Notebook</title><link>https://news.google.com/rss/articles/example</link><description>&lt;p&gt;Por apenas R$ 2.999,90 com frete grátis&lt;/p&gt;</description><source>Pelando</source></item></channel></rss>""".encode("utf-8")
+        entry = feed_entries(xml)[0]
+        self.assertEqual(entry["description"], "Por apenas R$ 2.999,90 com frete grátis")
+        self.assertEqual(parse_brl_price(entry["description"]), 2999.90)
 
     def test_default_sources_use_official_pelando_rss_and_exclude_promobit(self):
         self.assertEqual(len(DEFAULT_FEEDS), 3)
