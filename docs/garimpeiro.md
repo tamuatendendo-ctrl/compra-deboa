@@ -60,12 +60,15 @@ Não se presume histórico anterior à implantação. A comparação de 30/90 di
 - Slugs e previews Open Graph em `/produto/<slug>`.
 - Busca, filtros, ordenação, paginação e compartilhamento.
 
-## Próximas entregas de implementação
-1. Criar endpoints Pages Functions para ingestão autenticada, leitura pública de ofertas e fila autenticada de links pendentes.
-2. Adaptar a vitrine para consumir a API sem duplicar produtos já presentes no HTML/JSON.
-3. Criar o resolvedor/importador do catálogo de links afiliados e a fila manual de exceções; depois criar o coletor e adaptadores dos marketplaces com credenciais e limites documentados.
-4. Implementar score, validação, expiração e publicação em modo de teste.
-5. Ativar agendamento e publicação automática após validação operacional.
+## Próximas etapas operacionais (dependem do ambiente)
+
+1. Provisionar/selecionar um D1 de preview e configurar o binding Pages `DB`.
+2. Criar o secret `ADMIN_TOKEN` no ambiente Preview e aplicar `migrations/0001_garimpeiro.sql`.
+3. Executar `scripts/import_affiliate_catalog.py` e importar o SQL gerado no D1.
+4. Executar `scripts/verify_affiliate_catalog.py` para validar destinos; revisar manualmente os vínculos que permanecerem pendentes ou inválidos.
+5. Conectar uma fonte autorizada de preço/estoque por marketplace e enviar observações via `scripts/ingest_observations.py`.
+6. Validar ingestão, avaliação e vitrine dinâmica no preview; definir política de expiração e agendamento.
+7. Implementar/validar o passo de publicação automática apenas depois de definir a fonte de dados, validade das ofertas e controles operacionais.
 
 ## Testes e barreiras de publicação
 - A suíte `tests/test_garimpeiro.py` valida a importação integral do catálogo, unicidade de URLs, bloqueio de publicação com link pendente, consistência marketplace/ID e publicação após verificação.
