@@ -1,0 +1,69 @@
+"""Identidade conservadora de produtos; não mescla variantes automaticamente."""
+from __future__ import annotations
+import re
+import unicodedata
+
+GENERIC = {
+    "com", "para", "de", "da", "do", "e", "em", "por", "novo", "nova",
+    "original", "oficial", "produto", "unidade", "preto", "preta", "branco",
+    "branca", "azul", "vermelho", "vermelha", "verde", "gb", "tb",
+}
+BRANDS = (
+    "apple", "samsung", "motorola", "xiaomi", "redmi", "lenovo", "dell",
+    "hp", "acer", "asus", "lg", "sony", "philips", "electrolux", "consul",
+    "brastemp", "logitech", "razer", "hyperx", "corsair", "kingston",
+    "intel", "amd", "nvidia", "microsoft", "nintendo",
+)
+
+
+def normalize_title(value: str) -> str:
+    value = unicodedata.normalize("NFKD", str(value or "").lower())
+    value = "".join(char for char in value if not unicodedata.combining(char))
+    value = re.sub(r"[^a-z0-9]+", " ", value)
+    return re.sub(r"\s+", " ", value).strip()
+
+
+def identify_product(title: str, marketplace: str | None = None, external_id: str | None = None) -> dict:
+    normalized = normalize_title(title)
+    tokens = normalized.split()
+    brand = next((brand for brand in BRANDS if brand in tokens), None)
+    # Modelos precisam misturar letras e números: "A55", "SM S921B", "WH1000XM5".
+    model_tokens = []
+    for token in tokens:
+        if re.fullmatch(r"(?=.*[a-z])(?=.*\d)[a-z0-9-]{3,20}", token):
+            model_tokens.append(token)
+    model_tokens = list(dict.fromkeys(model_tokens))
+    capacity_tokens = [token for token in tokens if re.fullmatch(r"\d+(?:gb|tb)", token)]
+    variant_tokens = [token for token in tokens if token in {"5g", "4g", "pro", "plus", "ultra", "max", "mini", "lite", "fe", "wifi", "wi-fi", "oled", "4k", "8k"}]
+    identity = None
+    identity_basis = "insufficient_title_evidence"
+    if marketplace and external_id:
+        identity = f"id:{marketplace.lower()}:{str(external_id).upper()}"
+        identity_basis = "marketplace_id"
+    elif brand and model_tokens:
+        identity = "|".join((brand, ",".join(model_tokens), ",".join(capacity_tokens), ",".join(variant_tokens)))
+        identity_basis = "brand_model_variant"
+    meaningful = [token for token in tokens if token not in GENERIC and len(token) > 1]
+    return {
+        "normalized_title": normalized,
+        "brand": brand,
+        "model_tokens": model_tokens,
+        "capacity_tokens": capacity_tokens,
+        "variant_tokens": variant_tokens,
+        "identity_key": identity,
+        "identity_basis": identity_basis,
+        "title_tokens": meaningful,
+        "auto_merge_safe": identity_basis == "marketplace_id",
+    }
+
+
+def compare_products(left: dict, right: dict) -> dict:
+    """Compara duas identidades sem fundir variantes por similaridade aproximada."""
+    left_key, right_key = left.get("identity_key"), right.get("identity_key")
+    same = bool(left_key and right_key and left_key == right_key)
+    return {
+        "same_product": same,
+        "confidence": "high" if same and left.get("identity_basis") == "marketplace_id" else "medium" if same else "insufficient",
+        "merge_allowed": same and left.get("identity_basis") == right.get("identity_basis") == "marketplace_id",
+        "reason": "identical_marketplace_id" if same and left.get("identity_basis") == "marketplace_id" else "title_match_requires_review" if same else "identity_not_proven",
+    }
