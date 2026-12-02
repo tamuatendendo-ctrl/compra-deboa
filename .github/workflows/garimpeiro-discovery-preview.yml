@@ -67,4 +67,4 @@ jobs:
           path: artifacts/discovery/
           if-no-files-found: error
           retention-days: 14
-# Manual Preview execution trigger documentation
+# Manual Preview execution trigger documentation - ingestion client identifies itself

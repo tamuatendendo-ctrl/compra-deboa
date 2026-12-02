@@ -29,6 +29,7 @@ def api_post(base_url, token, leads):
             "Authorization": "Bearer " + token,
             "Content-Type": "application/json",
             "Accept": "application/json",
+            "User-Agent": "Garimpeiro-Preview-Ingest/1.0",
         },
         method="POST",
     )
