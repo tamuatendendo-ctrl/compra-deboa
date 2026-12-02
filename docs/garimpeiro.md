@@ -13,7 +13,7 @@ Adicionar coleta, histórico de preços, validação e publicação automática 
 
 ## Arquitetura aprovada para implementação
 1. Coletor Python executado por GitHub Actions em agenda configurável.
-2. Adaptadores independentes por marketplace, usando feeds RSS/Atom, fontes públicas autorizadas e dados estruturados; APIs oficiais são opcionais e nunca pré-requisito.
+2. Adaptadores de descoberta independentes, usando feeds RSS/Atom, fontes públicas autorizadas, dados estruturados e, quando configurado, provedor externo de busca. O projeto não possui acesso às APIs oficiais da Amazon, Shopee ou Mercado Livre; nenhuma etapa pode depender delas.
 3. Validador determinístico: preço final, frete, cupom, disponibilidade, reputação do vendedor e histórico observado.
 4. Cloudflare Pages Functions como API do site, com binding D1.
 5. Cloudflare D1 como fonte persistente para produtos, observações de preço, ofertas, eventos de publicação e execuções de coleta.
@@ -43,13 +43,13 @@ Não se presume histórico anterior à implantação. A comparação de 30/90 di
 3. Links encurtados precisam ser resolvidos e comparados com o produto de destino. Formato de URL ou presença de um ID no caminho não bastam para confirmar a correspondência.
 4. Sem vínculo válido, a oferta recebe status `pending_affiliate` e aparece na fila de revisão manual com produto, preço, imagem e marketplace.
 5. Após inserir e verificar o link, a oferta volta ao fluxo de score/aprovação e pode ser publicada automaticamente.
-6. Se futuramente houver acesso autorizado a uma API oficial, o adaptador pode cadastrar o link com `source='official_api'`; isso não é requisito para o funcionamento inicial.
+6. O cadastro de produto e a associação do link afiliado são etapas distintas. A descoberta externa não gera nem valida atribuição de afiliado.
 
 **Regra invariável:** a rotina de publicação deve bloquear qualquer oferta sem URL afiliada verificada. Não converter automaticamente um link comum de produto em link afiliado.
 
 ## Segurança e operação
 - Nenhuma chave, token ou segredo deve ser versionado no Git.
-- Credenciais de marketplace ficam em GitHub Actions Secrets; segredo de ingestão/API fica em Cloudflare Secrets.
+- Não existem credenciais de API oficial dos marketplaces no projeto. Credenciais de provedores externos de busca, se contratados/configurados, devem ficar em GitHub Actions Secrets; o segredo de ingestão do Preview fica em Cloudflare Secrets.
 - Endpoints de escrita exigem autenticação por segredo e validação de payload.
 - A API pública do catálogo deve retornar somente ofertas ativas e aprovadas para exibição.
 - Falhas de coleta não devem apagar nem despublicar em massa ofertas válidas.
@@ -68,7 +68,7 @@ Não se presume histórico anterior à implantação. A comparação de 30/90 di
 2. Criar o secret `ADMIN_TOKEN` no ambiente Preview e aplicar, nesta ordem, `migrations/0001_garimpeiro.sql` e `migrations/0002_discovery_leads.sql`.
 3. Executar `scripts/import_affiliate_catalog.py` e importar o SQL gerado no D1.
 4. Executar `scripts/verify_affiliate_catalog.py` para validar destinos; revisar manualmente os vínculos que permanecerem pendentes ou inválidos.
-5. Conectar uma fonte autorizada de preço/estoque por marketplace e enviar observações via `scripts/ingest_observations.py`.
+5. Configurar uma fonte independente de dados de anúncios/preços (se houver credencial de provedor externo) ou manter a localização assistida; enviar observações somente depois de validar produto, anúncio, preço e disponibilidade.
 6. Validar ingestão, avaliação e vitrine dinâmica no preview; definir política de expiração e agendamento.
 7. Implementar/validar o passo de publicação automática apenas depois de definir a fonte de dados, validade das ofertas e controles operacionais.
 
