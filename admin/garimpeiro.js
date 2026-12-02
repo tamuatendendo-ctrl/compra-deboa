@@ -60,12 +60,20 @@
     if (saved && saved.lead_id && saved.title) await showMarketplaceTask(saved);
   }
   function marketplaceSearchQueries(title) {
-    const original = String(title || "").replace(/\s+/g, " ").trim();
-    const cleaned = original
-      .replace(/\s*[-|–—]\s*(marketplace|oferta|promoção|promocao|gatry|hardmob).*$/i, "")
-      .replace(/\s+/g, " ")
-      .trim();
-    return [...new Set([original, cleaned])].filter(Boolean).slice(0, 2);
+    const original = String(title || "").replace(/\s+/g, " ").trim()
+      .replace(/\s*[-|–—]\s*(marketplace|oferta|promoção|promocao|gatry|hardmob).*$/i, "").trim();
+    const categoryPrefixes = [
+      /^s[ée]rum facial\s+/i, /^creme facial\s+/i, /^hidratante facial\s+/i,
+      /^perfume (?:feminino|masculino|unissex)\s+/i, /^papel (?:a4|reciclado)\s+/i,
+      /^mochila\s+/i, /^fone de ouvido\s+/i, /^smartphone\s+/i,
+      /^celular\s+/i, /^cafeteira\s+/i, /^air fryer\s+/i,
+    ];
+    let concise = original;
+    for (const prefix of categoryPrefixes) {
+      const candidate = concise.replace(prefix, "").trim();
+      if (candidate && candidate.split(/\s+/).length >= 2) { concise = candidate; break; }
+    }
+    return [...new Set([original, concise])].filter(Boolean).slice(0, 2);
   }
   const env = $("environment");
   const message = $("message");
