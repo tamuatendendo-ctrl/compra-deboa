@@ -55,7 +55,7 @@ test("affiliate verifier refuses unapproved redirect hosts without making a requ
 test("affiliate verifier marks exact destination product as verified", async () => {
   const { db, updates } = makeDb({
     id: 7, marketplace: "shopee", external_id: "987654321",
-    affiliate_url: "https://s.shopee.com.br/short", verification_status: "pending",
+    affiliate_url: "https://s.shopee.com.br/short", verification_status: "pending", affiliate_owner_confirmed: 1,
   });
   const originalFetch = globalThis.fetch;
   let calls = 0;
