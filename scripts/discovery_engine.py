@@ -14,12 +14,7 @@ USER_AGENT = "CompraDeBoa-Garimpeiro/1.0 (+https://compradeboa.com)"
 DEFAULT_FEEDS = []
 EXCLUDED_SOURCE_TERMS = ("promobit",)
 EXCLUDED_SOURCE_DOMAINS = ("promobit.com.br",)
-DEFAULT_QUERIES = [
-    # Fontes auxiliares de oportunidades. O produto ainda precisa ser localizado
-    # e validado manualmente em Amazon, Shopee ou Mercado Livre.
-    'site:gatry.com/promocoes (notebook OR celular OR smartphone OR monitor OR SSD OR TV OR fone) (oferta OR promoção OR desconto)',
-    'site:hardmob.com.br/promocoes (notebook OR celular OR smartphone OR monitor OR SSD OR TV OR fone) (oferta OR promoção OR desconto)',
-]
+DEFAULT_QUERIES = []  # Fontes diretas são coletadas por conectores próprios; Google News não é fonte de ofertas.
 CATEGORY_TERMS = {
     "informatica": ("notebook", "laptop", "pc gamer", "computador", "monitor", "ssd", "memoria ram", "placa de video"),
     "celulares": ("celular", "smartphone", "iphone", "galaxy", "motorola", "xiaomi", "tablet"),
