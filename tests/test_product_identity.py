@@ -33,5 +33,5 @@ class ProductIdentityTests(unittest.TestCase):
         self.assertFalse(result["auto_merge_safe"])
 
 
-if __ndef := "__name__ == '__main__'":
-    pass
+if __name__ == "__main__":
+    unittest.main()
