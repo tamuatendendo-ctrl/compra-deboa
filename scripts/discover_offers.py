@@ -24,7 +24,13 @@ def main(argv=None):
         max_google_resolutions=args.max_google_resolutions,
         rotation_seed=rotation_seed,
     )
-    # Fonte auxiliar direta: Gatry. hardMOB permanece desativado até haver acesso público permitido sem desafio.\n    gatry_leads, gatry_errors = collect_gatry()\n    known = {x.get('lead_id') for x in result.leads}\n    result.leads.extend(x for x in gatry_leads if x.get('lead_id') not in known)\n    result.errors.extend(gatry_errors)\n    if not gatry_errors:\n        result.feeds_read += 1  # uma fonte direta consultada com sucesso\n    out = Path(args.output_dir); out.mkdir(parents=True, exist_ok=True)
+    # Fonte auxiliar direta: Gatry. hardMOB fica desativado até haver acesso público permitido sem desafio.
+    gatry_leads, gatry_errors = collect_gatry()
+    known = {x.get('lead_id') for x in result.leads}
+    result.leads.extend(x for x in gatry_leads if x.get('lead_id') not in known)
+    result.errors.extend(gatry_errors)
+    if not gatry_errors:
+        result.feeds_read += 1  # uma fonte direta consultada com sucesso
     (out / "leads.json").write_text(json.dumps(result.leads, ensure_ascii=False, indent=2), encoding="utf-8")
     # Sem APIs dos marketplaces: gerar URLs de busca para localização manual do anúncio exato.
     import subprocess, sys
