@@ -4,7 +4,7 @@
 
 O coletor padrão consulta diretamente a listagem pública do Gatry e, se configurado, feeds RSS/Atom adicionais. As consultas padrão do Google News estão desativadas (DEFAULT_QUERIES vazio); a resolução de links Google News permanece no código legado para feeds personalizados, mas não é uma fonte ativa por padrão. O parser RSS/Atom extrai descrições sanitizadas para tentar identificar preços que não aparecem no título. O Pelando documenta feeds RSS públicos, mas o runner do GitHub Actions recebeu HTTP 403; por isso não foram habilitados e nenhuma proteção foi contornada. Promobit foi excluído da coleta automatizada por restrições ao uso de crawlers/bots. O coletor Gatry não abre links externos: extrai título, URL da promoção, preço identificado no card e uma indicação textual de marketplace, quando existe.
 
-Na execução de referência de 02/12/2026, o Gatry retornou 40 leads, com indicação de 25 Amazon, 5 Mercado Livre e 1 Shopee; 9 não tinham indicação de marketplace. Foram identificados 40 preços nos cards, mas nenhuma observação estruturada de produto foi extraída. O score médio foi 44,2 e nenhum lead atingiu o limite de alta prioridade (75). Esses números são de uma execução específica, não uma garantia de desempenho futuro.
+Na execução de referência de 02/12/2026 após o filtro de identidade, o Gatry retornou 20 leads com preço detectado. A fonte indicou Amazon em 10, Mercado Livre em 4 e Shopee em 1; 5 não tinham indicação. O score médio foi 75 e os 20 leads entraram como alta prioridade para revisão manual. Nenhuma observação estruturada de produto foi extraída e nenhuma oferta foi publicada. Esses números são de uma execução específica, não uma garantia de desempenho futuro.
 
 O campo `marketplace_hint` registra apenas a loja indicada pelo card da fonte (Gatry, por exemplo). Ele é preservado na fila e destacado na tela de localização para priorizar a pesquisa, mas nunca cria correspondência, produto ou link afiliado automaticamente. A confirmação continua exigindo conferência do anúncio exato no marketplace.
 
@@ -29,8 +29,10 @@ A identidade de produto extrai marca, modelo, capacidade e variante. Correspond�
 - product_match_candidates.json: pares de produtos com modelo/variante compatíveis entre fontes, apenas para revisão manual.
 - scripts/ingest_observations.py: envia observações normalizadas ao endpoint administrativo de Preview.
 - scripts/ingest_leads.py: envia leads descobertos para a fila persistente no D1 de Preview.
-- scripts/smoke_test_preview.py: smoke test read-only de quatro endpoints administrativos do Preview.
-- migrations/0002_discovery_leads.sql: cria a fila persistente e os estados de revisão.
+- scripts/smoke_test_preview.py: smoke test read-only de cinco endpoints administrativos do Preview, incluindo a fila de correspondência por marketplace.
+- migrations/0001_garimpeiro.sql a migrations/0005_marketplace_match_tasks.sql: schema base, fila de leads, confirmação declaratória de titularidade, sessões administrativas e tarefas de correspondência por marketplace.
+- scripts/gatry_collector.py: coleta direta e conservadora de cards públicos do Gatry, sem abrir links externos.
+- scripts/marketplace_search_tasks.py: gera links de pesquisa manual nos três marketplaces e preserva a indicação de marketplace como pista não confirmada.
 - functions/api/admin/ingest-leads.js, leads.js e review-lead.js: ingestão, consulta e revisão dos leads, todos autenticados e limitados ao Preview.
 - functions/api/admin/source-performance.js: métricas agregadas por domínio (volume, score médio, prioridade alta e triagem manual).
 - tests/test_discovery.py: testes de preços BRL, identidade de marketplace, extração de Product, nota, categorias, pontuação, canonicalização e robots.txt.
@@ -42,7 +44,7 @@ A identidade de produto extrai marca, modelo, capacidade e variante. Correspond�
 
 Secrets opcionais no GitHub:
 
-- GARIMPEIRO_SEARCH_QUERIES: uma consulta por linha; se ausente, usa consultas padrão em português.
+- GARIMPEIRO_SEARCH_QUERIES: opcional, uma consulta por linha para feeds Google News personalizados. Não há consultas Google News padrão ativas; sem este secret e sem feeds extras, a descoberta usa o coletor direto do Gatry.
 - SERPAPI_API_KEY: opcional; habilita uma consulta de busca Google por execução, em rotação, usando o provedor externo SerpApi. O plano gratuito divulgado oferece 250 buscas/mês; a execução não consome buscas se o secret estiver ausente.
 - GARIMPEIRO_EXTRA_FEEDS: URLs HTTPS de feeds RSS/Atom adicionais, uma por linha.
 - GARIMPEIRO_ALLOWED_DOMAINS: domínios autorizados para leitura de páginas, separados por vírgula.
@@ -59,7 +61,7 @@ O produto descoberto não recebe link afiliado automaticamente. Sem link individ
 ## Limitações e restrições de integração
 
 - **Não há acesso às APIs oficiais da Amazon, Shopee ou Mercado Livre.** A arquitetura e o cronograma não podem depender de credenciais ou aprovações desses marketplaces. Essa é uma restrição atual do projeto, não uma pendência operacional.
-- Google News RSS é uma fonte de descoberta/indexação, não uma busca exaustiva no catálogo de cada marketplace.
+- Google News RSS permanece desativado por padrão porque os resultados anteriores eram predominantemente notícias e matérias editoriais, não anúncios de produtos. Só pode ser reativado com consultas/feed personalizados e passa pelos filtros editoriais.
 - Muitas páginas não expõem JSON-LD Product/Offer; nesses casos, o resultado fica como lead para revisão e não é cadastrado com dados incompletos.
 - A cobertura e a qualidade dependem das consultas, dos feeds, da indexação e dos domínios que autorizarem leitura automatizada.
 - A pesquisa de anúncios pode abrir buscas externas nos sites dos marketplaces para conferência humana. O sistema não deve apresentar essas páginas como resultados estruturados, nem afirmar que encontrou preço, estoque ou vendedor sem evidência efetivamente coletada.
