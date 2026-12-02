@@ -85,6 +85,42 @@ class GarimpeiroTests(unittest.TestCase):
                 (product_key,),
             )
 
+    def test_verified_link_without_expiry_cannot_publish(self):
+        self.import_catalog()
+        product_key = self.db.execute(
+            "SELECT product_key FROM products LIMIT 1"
+        ).fetchone()[0]
+        self.db.execute(
+            """UPDATE affiliate_links SET verification_status='verified'
+            WHERE product_key=?""",
+            (product_key,),
+        )
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "requires a valid expiration"):
+            self.db.execute(
+                """INSERT INTO offers
+                (offer_id, product_key, status, current_price)
+                VALUES ('offer-no-expiry', ?, 'published', 10)""",
+                (product_key,),
+            )
+
+    def test_published_offer_cannot_lose_expiry(self):
+        self.import_catalog()
+        product_key = self.db.execute(
+            "SELECT product_key FROM products LIMIT 1"
+        ).fetchone()[0]
+        self.db.execute(
+            "UPDATE affiliate_links SET verification_status='verified' WHERE product_key=?",
+            (product_key,),
+        )
+        self.db.execute(
+            """INSERT INTO offers
+            (offer_id, product_key, status, current_price, expires_at)
+            VALUES ('offer-expiry', ?, 'published', 10, datetime('now', '+1 day'))""",
+            (product_key,),
+        )
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "requires a valid expiration"):
+            self.db.execute("UPDATE offers SET expires_at=NULL WHERE offer_id='offer-expiry'")
+
     def test_verified_link_allows_publish(self):
         self.import_catalog()
         product_key, marketplace, external_id = self.db.execute(
@@ -97,8 +133,8 @@ class GarimpeiroTests(unittest.TestCase):
         )
         self.db.execute(
             """INSERT INTO offers
-            (offer_id, product_key, status, current_price)
-            VALUES ('offer-verified', ?, 'published', 10)""",
+            (offer_id, product_key, status, current_price, expires_at)
+            VALUES ('offer-verified', ?, 'published', 10, datetime('now', '+1 day'))""",
             (product_key,),
         )
         self.assertEqual(
