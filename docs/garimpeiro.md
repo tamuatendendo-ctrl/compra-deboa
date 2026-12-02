@@ -68,3 +68,10 @@ Não se presume histórico anterior à implantação. A comparação de 30/90 di
 - O workflow `.github/workflows/garimpeiro-tests.yml` executa os testes em pushes da branch de desenvolvimento e em pull requests para `main`.
 - Triggers no próprio D1 impedem associar um link a produto de outro marketplace/ID e impedem inserir ou atualizar uma oferta para `published` sem link afiliado `verified`.
 - A suíte ainda precisa executar no GitHub Actions para confirmar o resultado no ambiente CI. A migration deve ser aplicada em banco local antes de qualquer D1 remoto.
+
+## Endpoints iniciais
+- `GET /api/offers`: retorna apenas ofertas com status `published`, produto ativo, link afiliado `verified` e validade vigente. Resposta limitada a 100 itens e cache público curto.
+- `GET /api/admin/affiliate-links`: lista links pendentes; exige `Authorization: Bearer <ADMIN_TOKEN>` e não armazena o segredo no repositório.
+- Ambos exigem binding D1 chamado `DB`. O endpoint administrativo exige secret `ADMIN_TOKEN`.
+- A fila é somente leitura nesta etapa. Não há endpoint que promova link para `verified`: isso só deve ser feito depois da resolução do redirect e da confirmação inequívoca do destino do produto.
+- A integração com o front-end está deliberadamente pendente até que o D1 seja provisionado e a API passe pelos testes de integração. A vitrine atual permanece intacta.
