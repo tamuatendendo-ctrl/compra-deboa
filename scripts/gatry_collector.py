@@ -62,14 +62,17 @@ def collect_gatry(timeout=15):
         if href in seen:
             continue
         seen.add(href)
-        # Captura somente o trecho após o título e antes do próximo anúncio.
-        # Usar uma janela anterior mistura preços/lojas de cards vizinhos.
-        pos = html.find(anchor["href"])
-        anchor_end = html.find("</a>", pos) if pos >= 0 else -1
-        next_pos = html.find('href="/promocoes/', anchor_end + 4) if anchor_end >= 0 else -1
-        if anchor_end < 0:
+        # Captura o conteúdo após este link até o próximo anúncio, usando
+        # offsets do parser em vez de procurar strings frágeis no HTML bruto.
+        anchor_end = anchor.get("end")
+        if not isinstance(anchor_end, int):
             continue
-        context_html = html[anchor_end + 4:next_pos if next_pos >= 0 else min(len(html), anchor_end + 1800)]
+        next_start = (
+            parser.anchors[anchor_index + 1]["start"]
+            if anchor_index + 1 < len(parser.anchors)
+            else min(len(html), anchor_end + 1800)
+        )
+        context_html = html[anchor_end:next_start]
         context = _plain(context_html)
         title = _plain(anchor["text"])[:500]
         if len(title) < 8:
