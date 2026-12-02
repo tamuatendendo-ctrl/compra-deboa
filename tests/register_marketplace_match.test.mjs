@@ -95,7 +95,8 @@ test("marketplace match registers product, pending affiliate link and price obse
   assert.equal(body.product_key, "amazon:B0ABCDE123");
   assert.equal(body.affiliate_status, "pending");
   assert.equal(body.price_observation_saved, true);
-  assert.equal(calls.filter(call => call.kind === "run").length, 3);
+  assert.equal(calls.filter(call => call.kind === "run").length, 4);
+  assert.ok(calls.some(call => call.sql.includes("UPDATE marketplace_match_tasks SET status=")));
   assert.ok(calls.some(call => call.sql.includes("INSERT INTO affiliate_links")));
   assert.ok(calls.some(call => call.sql.includes("INSERT INTO price_observations")));
 });
