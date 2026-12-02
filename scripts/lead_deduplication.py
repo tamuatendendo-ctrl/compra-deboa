@@ -120,13 +120,13 @@ def annotate_duplicate_candidates(leads, candidates):
         if not left or not right:
             continue
         annotations[left_id].append({
-            "lead_id": right_id, "title": _title(right),
+            "lead_id": right_id, "title": _title(right)[:180],
             "source": right.get("source") or right.get("domain"),
             "price": right.get("detected_price"),
             "similarity": candidate.get("similarity"),
         })
         annotations[right_id].append({
-            "lead_id": left_id, "title": _title(left),
+            "lead_id": left_id, "title": _title(left)[:180],
             "source": left.get("source") or left.get("domain"),
             "price": left.get("detected_price"),
             "similarity": candidate.get("similarity"),
@@ -139,6 +139,6 @@ def annotate_duplicate_candidates(leads, candidates):
         if not isinstance(product, dict):
             product = {}
         product["duplicate_review_required"] = True
-        product["possible_duplicate_leads"] = matches[:10]
+        product["possible_duplicate_leads"] = matches[:5]
         lead["product"] = product
     return leads
