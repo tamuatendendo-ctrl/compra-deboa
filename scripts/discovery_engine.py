@@ -439,10 +439,17 @@ def robots_allowed(url, allowed, timeout=12):
         return False
     return policy.can_fetch(USER_AGENT, url)
 
+def search_feed_url(query):
+    query = str(query or "").strip()
+    if not re.search(r"\\bwhen:\\d+[hdw]?", query, re.I):
+        query += " when:7d"
+    return SEARCH_RSS.format(query=urllib.parse.quote_plus(query))
+
+
 def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=40, timeout=12, max_google_resolutions=8):
     result = DiscoveryResult()
     allowed = {d.lower().strip().lstrip(".") for d in (allowed_domains or set()) if d.strip()}
-    feeds = [SEARCH_RSS.format(query=urllib.parse.quote_plus(q)) for q in (queries or DEFAULT_QUERIES)] + (extra_feeds or [])
+    feeds = [search_feed_url(q) for q in (queries or DEFAULT_QUERIES)] + (extra_feeds or [])
     feed_batches = []
 
     # Lê todas as fontes antes de selecionar leads para evitar que a primeira
