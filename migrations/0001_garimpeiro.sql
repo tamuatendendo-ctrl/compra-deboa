@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS products (
   category TEXT,
   category_label TEXT,
   image_url TEXT,
-  affiliate_url TEXT NOT NULL,
+  affiliate_url TEXT,
   seller_name TEXT,
   rating REAL,
   review_count INTEGER,
@@ -20,6 +20,28 @@ CREATE TABLE IF NOT EXISTS products (
   last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE (marketplace, external_id)
 );
+
+
+
+-- Catálogo de links afiliados associados explicitamente ao produto.
+-- A publicação exige status='verified'; links ausentes ou não verificados
+-- mantêm a oferta em pending_affiliate e nunca podem ser publicados.
+CREATE TABLE IF NOT EXISTS affiliate_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  marketplace TEXT NOT NULL CHECK (marketplace IN ('amazon', 'mercado-livre', 'shopee')),
+  external_id TEXT NOT NULL,
+  affiliate_url TEXT NOT NULL,
+  source TEXT NOT NULL CHECK (source IN ('manual', 'catalog_import', 'official_api')),
+  verification_status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (verification_status IN ('pending', 'verified', 'invalid', 'revoked')),
+  verified_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (marketplace, external_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_affiliate_links_status
+  ON affiliate_links(verification_status, updated_at DESC);
 
 CREATE TABLE IF NOT EXISTS price_observations (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -42,7 +64,7 @@ CREATE INDEX IF NOT EXISTS idx_price_observations_product_time
 CREATE TABLE IF NOT EXISTS offers (
   offer_id TEXT PRIMARY KEY,
   product_key TEXT NOT NULL REFERENCES products(product_key),
-  status TEXT NOT NULL CHECK (status IN ('candidate', 'approved', 'published', 'expired', 'rejected')),
+  status TEXT NOT NULL CHECK (status IN ('candidate', 'pending_affiliate', 'approved', 'published', 'expired', 'rejected')),
   score INTEGER NOT NULL DEFAULT 0 CHECK (score BETWEEN 0 AND 100),
   current_price REAL NOT NULL CHECK (current_price >= 0),
   reference_price REAL,
