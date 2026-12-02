@@ -49,3 +49,18 @@ Revisão externa dos 38 leads do artifact de descoberta `garimpeiro-discovery-46
 - Gerar o link no próprio painel de afiliado e manter a verificação técnica pendente até confirmar que o destino resolve para o mesmo ID.
 - Corrigir a duplicidade BAF11A antes de converter os dois leads em oportunidades.
 - Não promover preço do agregador ou preço do card de origem para observação de marketplace sem evidência do anúncio correspondente.
+
+
+## Atualização automática — execução #193 (02/12/2026)
+
+A execução mais recente após a implementação da deduplicação encontrou 36 leads (18 Derrubou + 18 Gatry), todos com preço detectado, score médio 80,6 e zero observações estruturadas.
+
+O novo arquivo `duplicate_lead_candidates.json` retornou **1 par**:
+- Derrubou: Air Fryer Oven Britânia 11L 8 funções 1800W, R$ 459,00.
+- Gatry: Air Fryer Oven Britânia 11L 8 funções 1800W BAF11A, R$ 329,00.
+- Similaridade textual: 0,90; contenção: 1,00.
+- O alerta foi anexado aos dois leads no JSON enviado ao Preview, sem mesclar ou alterar seus estados.
+
+A ingestão confirmou **36/36 leads persistidos** no Preview. O smoke test administrativo confirmou **5/5 endpoints HTTP 200**. Nenhuma observação estruturada ou oferta foi criada/publicada.
+
+Execução: https://github.com/tamuatendendo-ctrl/compra-deboa/actions/runs/46993839430
