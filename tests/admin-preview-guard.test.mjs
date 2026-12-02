@@ -10,6 +10,7 @@ import { onRequestGet as getPriceHistory } from "../functions/api/admin/price-hi
 import { onRequestPost as ingestLeads } from "../functions/api/admin/ingest-leads.js";
 import { onRequestGet as getLeads } from "../functions/api/admin/leads.js";
 import { onRequestPost as reviewLead } from "../functions/api/admin/review-lead.js";
+import { onRequestGet as sourcePerformance } from "../functions/api/admin/source-performance.js";
 
 const handlers = [
   ["affiliate links", getAffiliateLinks],
@@ -22,14 +23,15 @@ const handlers = [
   ["ingest leads", ingestLeads],
   ["discovery leads", getLeads],
   ["review lead", reviewLead],
+  ["source performance", sourcePerformance],
 ];
 
 for (const [name, handler] of handlers) {
   test(name + " rejects production host before touching the database", async () => {
     const request = new Request("https://compradeboa.com/api/admin/test", {
-      method: [getAffiliateLinks, getAdminOffers, getPriceHistory, getLeads].includes(handler) ? "GET" : "POST",
+      method: [getAffiliateLinks, getAdminOffers, getPriceHistory, getLeads, sourcePerformance].includes(handler) ? "GET" : "POST",
       headers: {"content-type":"application/json"},
-      body: [getAffiliateLinks, getAdminOffers, getPriceHistory, getLeads].includes(handler) ? undefined : "{}",
+      body: [getAffiliateLinks, getAdminOffers, getPriceHistory, getLeads, sourcePerformance].includes(handler) ? undefined : "{}",
     });
     const response = await handler({request, env:{ADMIN_TOKEN:"test-token"}});
     assert.equal(response.status, 403);
@@ -142,4 +144,20 @@ test("lead review status can be updated without publishing", async () => {
   const response = await reviewLead({request,env:{ADMIN_TOKEN:"test-token",DB}});
   assert.equal(response.status,200);
   assert.equal((await response.json()).review_status,"reviewed");
+});
+
+test("source performance validates date range and aggregates by domain", async () => {
+  const DB = {prepare:sql=>({bind:days=>({all:async()=>({results:[{
+    domain:"promobit.com.br",leads_total:10,average_score:78.5,
+    high_priority_count:7,reviewed_count:3,ignored_count:1,last_seen_at:"2026-12-02 10:00:00",
+  }]})})})};
+  const badRequest = new Request(PREVIEW + "/api/admin/source-performance?days=500",{headers:{authorization:"Bearer test-token"}});
+  const bad = await sourcePerformance({request:badRequest,env:{ADMIN_TOKEN:"test-token",DB}});
+  assert.equal(bad.status,400);
+  const request = new Request(PREVIEW + "/api/admin/source-performance?days=30",{headers:{authorization:"Bearer test-token"}});
+  const response = await sourcePerformance({request,env:{ADMIN_TOKEN:"test-token",DB}});
+  assert.equal(response.status,200);
+  const body = await response.json();
+  assert.equal(body.sources[0].domain,"promobit.com.br");
+  assert.equal(body.sources[0].average_score,78.5);
 });
