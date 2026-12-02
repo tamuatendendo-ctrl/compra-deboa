@@ -49,6 +49,11 @@ test("marketplace search normalizes valid Mercado Livre candidates", async () =>
           seller: { id: 123, nickname: "loja_teste" }, condition: "new",
           available_quantity: 5, shipping: { free_shipping: true }, official_store_name: "Loja Oficial",
         },
+        {
+          id: "MLB1234567891", title: "Notebook Modelo Y", price: null, original_price: null,
+          permalink: "https://www.mercadolivre.com.br/notebook/p/MLB1234567891",
+          seller: {}, available_quantity: null,
+        },
         { id: "invalid", title: "Ignorar", price: 1, permalink: "https://evil.example/item" },
       ],
     }), { status: 200, headers: { "content-type": "application/json" } });
@@ -62,10 +67,13 @@ test("marketplace search normalizes valid Mercado Livre candidates", async () =>
     assert.equal(response.status, 200);
     assert.match(requested, /^https:\/\/api\.mercadolibre\.com\/sites\/MLB\/search\?/);
     assert.equal(new URL(requested).searchParams.get("q"), "notebook modelo");
-    assert.equal(body.count, 1);
+    assert.equal(body.count, 2);
     assert.equal(body.items[0].id, "MLB1234567890");
     assert.equal(body.items[0].seller_name, "loja_teste");
     assert.equal(body.items[0].free_shipping, true);
+    assert.equal(body.items[1].price, null);
+    assert.equal(body.items[1].original_price, null);
+    assert.equal(body.items[1].available_quantity, null);
     assert.equal(body.affiliate_link_required, true);
   } finally {
     globalThis.fetch = originalFetch;
