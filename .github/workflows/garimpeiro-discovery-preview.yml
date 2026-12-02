@@ -67,3 +67,4 @@ jobs:
           path: artifacts/discovery/
           if-no-files-found: error
           retention-days: 14
+# Manual Preview execution trigger documentation
