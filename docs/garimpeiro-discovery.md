@@ -166,7 +166,7 @@ A CLI de ingestão valida que o destino pertence ao domínio Cloudflare Pages Pr
 
 - `scripts/lead_deduplication.py` compara leads por marca reconhecida, família de categoria e alta sobreposição dos tokens do título.
 - Quando os dois títulos trazem códigos de modelo diferentes ou cores explicitamente conflitantes, o par não é sugerido como duplicata.
-- A detecção é apenas um alerta de revisão: não apaga, funde, altera preço, escolhe vencedor ou muda status.
-- Cada execução gera `duplicate_lead_candidates.json` no artifact e inclui `duplicate_lead_candidates` no resumo.
+- A detecção é apenas um alerta de revisão: não apaga, funde, altera preço, escolhe vencedor ou muda status. O painel administrativo exibe um aviso amarelo com a origem e o preço do possível par; os dois registros continuam separados e revisáveis.
+- Cada execução gera `duplicate_lead_candidates.json` no artifact e inclui `duplicate_lead_candidates` no resumo. O coletor também anexa aos leads uma lista curta de pares suspeitos, limitada a cinco referências e títulos truncados para caber no limite de ingestão.
 - Exemplo observado na execução de 02/12/2026: Britânia Air Fryer Oven 11L 1800W, encontrada no Derrubou e no Gatry, com valores de R$ 459,00 e R$ 329,00. O caso é sinalizado para revisão, preservando as duas origens e os dois preços.
 - Testes cobrem duplicata entre fontes, divergência de cor, códigos de modelo distintos, marcas/categorias diferentes e títulos vazios.
