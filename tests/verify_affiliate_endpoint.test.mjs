@@ -35,7 +35,7 @@ test("affiliate verifier requires admin authorization", async () => {
 test("affiliate verifier refuses unapproved redirect hosts without making a request", async () => {
   const { db } = makeDb({
     id: 7, marketplace: "shopee", external_id: "987654321",
-    affiliate_url: "https://evil.example/short", verification_status: "pending",
+    affiliate_url: "https://evil.example/short", verification_status: "pending", affiliate_owner_confirmed: 1,
   });
   const originalFetch = globalThis.fetch;
   let called = false;
@@ -81,7 +81,7 @@ test("affiliate verifier marks exact destination product as verified", async () 
 test("affiliate verifier invalidates a destination that belongs to another product", async () => {
   const { db, updates } = makeDb({
     id: 7, marketplace: "shopee", external_id: "987654321",
-    affiliate_url: "https://s.shopee.com.br/short", verification_status: "verified",
+    affiliate_url: "https://s.shopee.com.br/short", verification_status: "verified", affiliate_owner_confirmed: 1,
   });
   const originalFetch = globalThis.fetch;
   let calls = 0;
