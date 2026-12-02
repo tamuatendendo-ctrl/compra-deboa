@@ -12,7 +12,7 @@ const valid = (overrides = {}) => ({
   shipping_price: 10,
   coupon_discount: 20,
   availability: "in_stock",
-  observed_at: "2026-12-02T11:00:00-03:00",
+  observed_at: "2026-12-01T11:00:00-03:00",
   image_url: "https://cdn.example.com/product.jpg",
   ...overrides,
 });
@@ -20,7 +20,7 @@ const valid = (overrides = {}) => ({
 test("normalizes valid observations to UTC and computes final price", () => {
   const result = normalizeObservation(valid());
   assert.ok(result);
-  assert.equal(result.observedAt, "2026-12-02T14:00:00.000Z");
+  assert.equal(result.observedAt, "2026-12-01T14:00:00.000Z");
   assert.equal(result.finalPrice, 70);
   assert.equal(result.productKey, "shopee:123456789");
 });
