@@ -464,6 +464,10 @@ def search_feed_url(query):
 
 
 def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=40, timeout=12, max_google_resolutions=8, rotation_seed=0):
+    if isinstance(max_entries, bool) or not isinstance(max_entries, int) or not 1 <= max_entries <= 200:
+        raise ValueError("max_entries precisa estar entre 1 e 200")
+    if isinstance(max_google_resolutions, bool) or not isinstance(max_google_resolutions, int) or not 0 <= max_google_resolutions <= max_entries:
+        raise ValueError("max_google_resolutions precisa estar entre 0 e max_entries")
     result = DiscoveryResult()
     allowed = {d.lower().strip().lstrip(".") for d in (allowed_domains or set()) if d.strip()}
     feeds = [search_feed_url(q) for q in (queries or DEFAULT_QUERIES)] + (extra_feeds or [])
