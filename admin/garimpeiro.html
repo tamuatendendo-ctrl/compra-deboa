@@ -69,7 +69,7 @@
 
   <section class="panel">
     <div class="row"><h2 class="grow">Leads encontrados pelo robô</h2><span class="pill">Fila de revisão</span></div>
-    <p class="small muted">Resultados de pesquisa persistidos no D1. Revisar ou ignorar um lead não publica produtos nem cria links afiliados.</p>
+    <p class="small muted">Resultados persistidos no D1. Prepare pesquisas para até 100 leads exibidos por vez; isso cria tarefas nos três marketplaces, mas não confirma anúncios nem cria links afiliados.</p>
     <div class="notice">
       <strong>Captura manual de oportunidade</strong>
       <p class="small">Cole uma promoção encontrada no Gatry, hardMOB ou outra fonte. O sistema registra o lead e prepara a busca nos marketplaces; não coleta a página automaticamente nem publica a oferta.</p>
@@ -89,6 +89,7 @@
       <select id="leads-min-score" aria-label="Pontuação mínima"><option value="0">Qualquer score</option><option value="50">Score ≥ 50</option><option value="75">Score ≥ 75</option><option value="90">Score ≥ 90</option></select>
       <input id="leads-source" placeholder="Filtrar domínio (ex.: gatry.com)">
       <button id="leads-filter" class="secondary">Filtrar</button>
+      <button id="leads-batch-prepare" class="secondary" disabled>Preparar pesquisas dos leads exibidos</button>
     </div>
     <div class="row" style="justify-content:space-between;margin:8px 0">
       <span id="leads-page-info" class="small muted">Página 1</span>
