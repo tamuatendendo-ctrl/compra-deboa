@@ -8,6 +8,8 @@ import urllib.parse
 import urllib.request
 
 
+USER_AGENT = "CompraDeBoa-Garimpeiro-PreviewSmoke/1.0"
+
 ENDPOINTS = (
     "/api/admin/offers?limit=1",
     "/api/admin/affiliate-links?limit=1",
