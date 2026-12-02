@@ -13,7 +13,7 @@ USER_AGENT = "CompraDeBoa-Garimpeiro-PreviewSmoke/1.0"
 ENDPOINTS = (
     "/api/admin/offers?limit=1",
     "/api/admin/affiliate-links?limit=1",
-    "/api/admin/leads?review_status=all&limit=100",
+    "/api/admin/leads?review_status=all&limit=20",
     "/api/admin/source-performance?days=7",
     "/api/admin/marketplace-tasks?limit=1",
 )
