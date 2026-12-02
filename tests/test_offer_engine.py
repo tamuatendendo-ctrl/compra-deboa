@@ -8,7 +8,8 @@ class OfferEngineTests(unittest.TestCase):
             current_price=70, reference_price=100, shipping_price=0,
             coupon_discount=0, availability="in_stock",
             affiliate_verified=True, seller_rating=4.8,
-            price_history=[100, 98, 105, 100, 102, 99],\n            latest_price_observation_age_hours=1,
+            price_history=[100, 98, 105, 100, 102, 99],
+            latest_price_observation_age_hours=1,
         )
         values.update(overrides)
         return evaluate_offer(**values)
