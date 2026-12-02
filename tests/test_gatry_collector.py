@@ -46,6 +46,15 @@ class GatryCollectorTests(unittest.TestCase):
         self.assertEqual(leads, [])
         self.assertEqual(errors, [])
 
+    def test_parses_single_quoted_and_reordered_anchor_attributes(self):
+        html = b"""<article><a data-id='one' href='/promocoes/a/item-a'>Notebook Lenovo IdeaPad 3</a><span>R$ 2.499,90</span><span>Amazon</span></article><article><a class='deal' href='/promocoes/b/item-b' data-id='two'>Fone JBL Tune 520BT</a><span>R$ 89,90</span><span>Shopee</span></article>"""
+        with patch("gatry_collector.robots_allowed", return_value=True), patch("gatry_collector.safe_fetch", return_value=(html, "https://gatry.com/promocoes")):
+            leads, errors = collect_gatry()
+        self.assertEqual(errors, [])
+        self.assertEqual(len(leads), 2)
+        self.assertEqual([item["detected_price"] for item in leads], [2499.90, 89.90])
+        self.assertEqual([item["marketplace_hint"] for item in leads], ["amazon", "shopee"])
+
     def test_price_and_marketplace_are_scoped_to_each_card(self):
         html = b"""<article><a href='/promocoes/a/item-a'>Notebook Lenovo IdeaPad 3</a><span>R$ 2.499,90</span><span>Amazon</span></article><article><a href='/promocoes/b/item-b'>Fone JBL Tune 520BT</a><span>R$ 89,90</span><span>Shopee</span></article>"""
         with patch("gatry_collector.robots_allowed", return_value=True), patch("gatry_collector.safe_fetch", return_value=(html, "https://gatry.com/promocoes")):
