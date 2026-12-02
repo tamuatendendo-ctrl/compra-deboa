@@ -54,6 +54,8 @@ MARKETPLACE_HOSTS = {
     "shopee": ("shopee.com.br", "www.shopee.com.br"),
 }
 PRICE_RE = re.compile(r"(?:R\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{2})?|\d{1,3}(?:\.\d{3})*,\d{2}|\d+\.\d{1,2}|\d+)")
+CURRENCY_PRICE_RE = re.compile(r"R\$\s*(\d{1,3}(?:\.\d{3})+(?:,\d{2})?|\d+(?:[.,]\d{2})?|\d+)", re.I)
+FALLBACK_PRICE_RE = re.compile(r"(?<![\w])(\d{1,3}(?:\.\d{3})+(?:,\d{2})?|\d+[.,]\d{2})(?![\w])")
 
 class DiscoveryResult:
     def __init__(self):
