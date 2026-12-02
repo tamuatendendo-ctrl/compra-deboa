@@ -13,6 +13,7 @@ on:
       - "scripts/product_identity.py"
       - "scripts/ingest_leads.py"
       - "tests/test_discovery.py"
+      - "tests/test_marketplace_search_tasks.py"
       - "tests/test_product_identity.py"
       - ".github/workflows/garimpeiro-discovery-preview.yml"
   schedule:
