@@ -24,6 +24,7 @@ A identidade de produto extrai marca, modelo, capacidade e variante. Correspond�
 - scripts/ingest_leads.py: envia leads descobertos para a fila persistente no D1 de Preview.
 - migrations/0002_discovery_leads.sql: cria a fila persistente e os estados de revisão.
 - functions/api/admin/ingest-leads.js, leads.js e review-lead.js: ingestão, consulta e revisão dos leads, todos autenticados e limitados ao Preview.
+- functions/api/admin/source-performance.js: métricas agregadas por domínio (volume, score médio, prioridade alta e triagem manual).
 - tests/test_discovery.py: testes de preços BRL, identidade de marketplace, extração de Product, nota, categorias, pontuação, canonicalização e robots.txt.
 - admin/garimpeiro.html e admin/garimpeiro.js: painel administrativo com acesso restrito ao Preview, consulta de filas, verificação individual de links, avaliação por lotes, expiração e consulta do histórico de preços por produto.
 - functions/api/admin/price-history.js: endpoint autenticado e Preview-only para consultar observações de preço de um produto por até 365 dias.
@@ -55,7 +56,7 @@ O produto descoberto não recebe link afiliado automaticamente. Sem link individ
 
 ## Painel administrativo Preview
 
-Abra `/admin/garimpeiro.html` no subdomínio Cloudflare Pages Preview. Na fila de ofertas, use **Ver histórico** para consultar observações e estatísticas dos últimos 90 dias do produto. O painel recusa chamadas administrativas fora de `*.compra-deboa.pages.dev`. Os próprios endpoints administrativos também rejeitam no servidor qualquer host fora de Preview, mesmo que alguém tente chamá-los diretamente. Os testes automatizados cobrem os endpoints administrativos e confirmam o bloqueio em produção. O token é informado pelo operador e permanece somente na memória da página. O painel consulta ofertas, leads e links pendentes; permite marcar leads como revisados/ignorados, verificar links individualmente, executar avaliação em lotes, consultar histórico de preços e expirar ofertas vencidas no Preview. A fila de ofertas exibida é limitada aos primeiros 100 registros por consulta.
+Abra `/admin/garimpeiro.html` no subdomínio Cloudflare Pages Preview. Na fila de ofertas, use **Ver histórico** para consultar observações e estatísticas dos últimos 90 dias do produto. O painel recusa chamadas administrativas fora de `*.compra-deboa.pages.dev`. Os próprios endpoints administrativos também rejeitam no servidor qualquer host fora de Preview, mesmo que alguém tente chamá-los diretamente. Os testes automatizados cobrem os endpoints administrativos e confirmam o bloqueio em produção. O token é informado pelo operador e permanece somente na memória da página. O painel consulta ofertas, leads e links pendentes; permite marcar leads como revisados/ignorados, comparar desempenho das fontes, verificar links individualmente, executar avaliação em lotes, consultar histórico de preços e expirar ofertas vencidas no Preview. A fila de ofertas exibida é limitada aos primeiros 100 registros por consulta.
 
 A avaliação pode marcar uma oportunidade como `approved`, mas não publica ofertas. A verificação de link compara o ID final com o produto. A expiração só atua em ofertas publicadas vencidas.
 
