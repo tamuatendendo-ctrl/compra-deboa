@@ -194,13 +194,12 @@ test("admin session status and logout operate on hashed cookie", async () => {
   const DB={prepare(sql){return {bind(...args){return {first:async()=>{selected={sql,args};return {session_hash:"hash"}},run:async()=>{deleted={sql,args};return {success:true}}}}}}};
   const cookie="garimpeiro_session="+"a".repeat(64);
   const request=new Request(PREVIEW+"/api/admin/session/status",{headers:{cookie,authorization:"Bearer test-token"}});
-  const DB={prepare(sql){assert.match(sql,/SELECT session_hash FROM admin_sessions/);return {bind(value){assert.equal(typeof value,"string");return {first:async()=>({session_hash:value})}}}}};
   const status=await sessionStatus({request,env:{ADMIN_TOKEN:"test-token",DB}});
   assert.equal(status.status,200);
   const logout=await sessionLogout({request:new Request(PREVIEW+"/api/admin/session/logout",{method:"POST",headers:{cookie}}),env:{DB}});
   assert.equal(logout.status,200);
   assert.ok(deleted.sql.includes("DELETE FROM admin_sessions"));
-  assert.equal(selected,null);
+  assert.match(selected.sql,/SELECT session_hash FROM admin_sessions/);
   assert.match(logout.headers.get("set-cookie"),/Max-Age=0/);
 });
 
