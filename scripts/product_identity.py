@@ -35,13 +35,16 @@ def identify_product(title: str, marketplace: str | None = None, external_id: st
     model_tokens = list(dict.fromkeys(model_tokens))
     capacity_tokens = [token for token in tokens if re.fullmatch(r"\d+(?:gb|tb)", token)]
     variant_tokens = [token for token in tokens if token in {"5g", "4g", "pro", "plus", "ultra", "max", "mini", "lite", "fe", "wifi", "wi-fi", "oled", "4k", "8k"}]
+    model_variant_key = None
+    if brand and model_tokens:
+        model_variant_key = "|".join((brand, ",".join(model_tokens), ",".join(capacity_tokens), ",".join(variant_tokens)))
     identity = None
     identity_basis = "insufficient_title_evidence"
     if marketplace and external_id:
         identity = f"id:{marketplace.lower()}:{str(external_id).upper()}"
         identity_basis = "marketplace_id"
-    elif brand and model_tokens:
-        identity = "|".join((brand, ",".join(model_tokens), ",".join(capacity_tokens), ",".join(variant_tokens)))
+    elif model_variant_key:
+        identity = model_variant_key
         identity_basis = "brand_model_variant"
     meaningful = [token for token in tokens if token not in GENERIC and len(token) > 1]
     return {
@@ -51,6 +54,7 @@ def identify_product(title: str, marketplace: str | None = None, external_id: st
         "capacity_tokens": capacity_tokens,
         "variant_tokens": variant_tokens,
         "identity_key": identity,
+        "model_variant_key": model_variant_key,
         "identity_basis": identity_basis,
         "title_tokens": meaningful,
         "auto_merge_safe": identity_basis == "marketplace_id",
@@ -61,9 +65,15 @@ def compare_products(left: dict, right: dict) -> dict:
     """Compara duas identidades sem fundir variantes por similaridade aproximada."""
     left_key, right_key = left.get("identity_key"), right.get("identity_key")
     same = bool(left_key and right_key and left_key == right_key)
+    model_match = bool(
+        left.get("model_variant_key") and
+        left.get("model_variant_key") == right.get("model_variant_key")
+    )
     return {
         "same_product": same,
-        "confidence": "high" if same and left.get("identity_basis") == "marketplace_id" else "medium" if same else "insufficient",
+        "candidate_match": same or model_match,
+        "confidence": "high" if same and left.get("identity_basis") == "marketplace_id" else "medium" if same or model_match else "insufficient",
         "merge_allowed": same and left.get("identity_basis") == right.get("identity_basis") == "marketplace_id",
-        "reason": "identical_marketplace_id" if same and left.get("identity_basis") == "marketplace_id" else "title_match_requires_review" if same else "identity_not_proven",
+        "review_required": model_match and not same,
+        "reason": "identical_marketplace_id" if same and left.get("identity_basis") == "marketplace_id" else "title_model_match_requires_review" if model_match and not same else "title_match_requires_review" if same else "identity_not_proven",
     }
