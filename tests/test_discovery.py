@@ -149,7 +149,7 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(obs["availability"], "in_stock")
 
     def test_discovery_distributes_entries_across_feeds_and_caps_decoding(self):
-        feed_one = """<rss><channel><item><title>Oferta notebook gamer R$ 2.000</title><link>https://news.google.com/rss/articles/one</link><source>Publisher One</source></item><item><title>Oferta notebook gamer R$ 1.900</title><link>https://news.google.com/rss/articles/one-b</link></item></channel></rss>""".encode("utf-8")
+        feed_one = """<rss><channel><item><title>Oferta notebook Lenovo IdeaPad 3 gamer R$ 2.000</title><link>https://news.google.com/rss/articles/one</link><source>Publisher One</source></item><item><title>Oferta notebook Acer Nitro gamer R$ 1.900</title><link>https://news.google.com/rss/articles/one-b</link></item></channel></rss>""".encode("utf-8")
         feed_two = """<rss><channel><item><title>Promoção celular Samsung R$ 1.500</title><link>https://news.google.com/rss/articles/two</link><source>Publisher Two</source></item></channel></rss>""".encode("utf-8")
         with patch("discovery_engine.DEFAULT_FEEDS", []):
             with patch("discovery_engine.safe_fetch", side_effect=[(feed_one, "https://news.google.com/rss/search?q=one"), (feed_two, "https://news.google.com/rss/search?q=two")]):
@@ -167,7 +167,7 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_google_news_resolution_rotates_between_runs(self):
         feeds = [
-            (f'<rss><channel><item><title>Oferta notebook R$ 2.000</title><link>https://news.google.com/rss/articles/{key}</link></item></channel></rss>').encode("utf-8")
+            (f'<rss><channel><item><title>Oferta notebook Lenovo IdeaPad 3 R$ 2.000</title><link>https://news.google.com/rss/articles/{key}</link></item></channel></rss>').encode("utf-8")
             for key in ("article-a", "article-b", "article-c")
         ]
         def resolved_url(url, timeout):
@@ -195,7 +195,7 @@ class DiscoveryTests(unittest.TestCase):
         self.assertIn("promobit.com.br", EXCLUDED_SOURCE_DOMAINS)
 
     def test_resolved_promobit_publisher_is_excluded(self):
-        feed = """<rss><channel><item><title>Oferta notebook R$ 2.000</title><link>https://news.google.com/rss/articles/promobit</link><source>Publisher</source></item></channel></rss>""".encode("utf-8")
+        feed = """<rss><channel><item><title>Oferta notebook Lenovo IdeaPad 3 R$ 2.000</title><link>https://news.google.com/rss/articles/promobit</link><source>Publisher</source></item></channel></rss>""".encode("utf-8")
         with patch("discovery_engine.DEFAULT_FEEDS", []):
             with patch("discovery_engine.safe_fetch", return_value=(feed,"https://news.google.com/rss/search")):
                 with patch("discovery_engine.resolve_google_news_url", return_value="https://www.promobit.com.br/oferta/example"):
