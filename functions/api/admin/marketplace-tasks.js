@@ -10,7 +10,7 @@ export async function onRequestGet({request,env}){
  const p=new URL(request.url).searchParams,leadId=p.get("lead_id")||"",status=p.get("status")||"",raw=p.get("limit")||"100",limit=Number(raw);
  if(leadId&&!/^[a-f0-9]{64}$/.test(leadId))return json({error:"invalid_lead_id"},400);
  if(status&&!["pending","searching","no_match","candidate_registered","verified","rejected"].includes(status))return json({error:"invalid_status"},400);
- if(!/^\\d+$/.test(raw)||!Number.isInteger(limit)||limit<1||limit>200)return json({error:"invalid_limit"},400);
+ if(!/^\d+$/.test(raw)||!Number.isInteger(limit)||limit<1||limit>200)return json({error:"invalid_limit"},400);
  try{
   const result=await env.DB.prepare(`SELECT t.id,t.lead_id,t.marketplace,t.status,t.search_query,t.candidate_product_key,t.notes,t.created_at,t.updated_at,l.title AS lead_title,l.detected_price
    FROM marketplace_match_tasks t JOIN discovery_leads l ON l.lead_id=t.lead_id
