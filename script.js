@@ -166,6 +166,7 @@ async function loadPublishedOffers() {
       const productKey = String(item.product_key);
       const titleText = String(item.title).trim();
       const normalizedTitle = titleText.toLocaleLowerCase("pt-BR");
+      const store = item.marketplace || "shopee";
       if (existingKeys.has(productKey) || existingTitles.has(store + ":" + normalizedTitle)) return;
 
       let affiliateUrl, imageUrl;
@@ -180,7 +181,6 @@ async function loadPublishedOffers() {
       const referencePriceValue = Number(item.reference_price);
       const discountValue = Number(item.discount_percent);
       const ratingValue = Number(item.rating);
-      const store = item.marketplace || "shopee";
       const storeLabel = store === "mercado-livre" ? "Mercado Livre" : store === "amazon" ? "Amazon" : "Shopee";
 
       const card = document.createElement("article");
