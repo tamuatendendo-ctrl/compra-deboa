@@ -160,3 +160,13 @@ Em seguida, as observações estruturadas podem ser enviadas com:
     python scripts/ingest_observations.py --input artifacts/discovery/observations.json
 
 A CLI de ingestão valida que o destino pertence ao domínio Cloudflare Pages Preview. Ela grava produtos e histórico, mas não aprova nem publica ofertas.
+
+
+## Detecção conservadora de leads duplicados
+
+- `scripts/lead_deduplication.py` compara leads por marca reconhecida, família de categoria e alta sobreposição dos tokens do título.
+- Quando os dois títulos trazem códigos de modelo diferentes ou cores explicitamente conflitantes, o par não é sugerido como duplicata.
+- A detecção é apenas um alerta de revisão: não apaga, funde, altera preço, escolhe vencedor ou muda status.
+- Cada execução gera `duplicate_lead_candidates.json` no artifact e inclui `duplicate_lead_candidates` no resumo.
+- Exemplo observado na execução de 02/12/2026: Britânia Air Fryer Oven 11L 1800W, encontrada no Derrubou e no Gatry, com valores de R$ 459,00 e R$ 329,00. O caso é sinalizado para revisão, preservando as duas origens e os dois preços.
+- Testes cobrem duplicata entre fontes, divergência de cor, códigos de modelo distintos, marcas/categorias diferentes e títulos vazios.
