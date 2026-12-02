@@ -131,11 +131,19 @@ def product_observation(product, page_url, source):
     offers = product.get("offers", [])
     offers = offers if isinstance(offers, list) else [offers] if isinstance(offers, dict) else []
     offer = next((x for x in offers if isinstance(x, dict)), {})
-    product_url = product.get("url") or offer.get("url") or page_url
-    if isinstance(product_url, dict): product_url = product_url.get("@id") or product_url.get("url") or page_url
-    if not isinstance(product_url, str): product_url = page_url
-    identity = marketplace_identity(product_url, product) or marketplace_identity(page_url, product)
-    if not identity: return None
+    identity = None
+    product_url = None
+    for candidate in (product.get("url"), offer.get("url"), page_url):
+        if isinstance(candidate, dict):
+            candidate = candidate.get("@id") or candidate.get("url")
+        if not isinstance(candidate, str) or not candidate.startswith("https://"):
+            continue
+        candidate_identity = marketplace_identity(candidate, product)
+        if candidate_identity:
+            product_url, identity = candidate, candidate_identity
+            break
+    if not identity:
+        return None
     market, external_id = identity
     if str(offer.get("priceCurrency") or product.get("priceCurrency") or "BRL").upper() != "BRL": return None
     price = parse_brl_price(offer.get("price") or offer.get("lowPrice") or product.get("price"))
