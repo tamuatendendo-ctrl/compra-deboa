@@ -99,7 +99,7 @@ def score_lead(title, source="", detected_price=None, published_at=None):
         score += 15
         signals.append("preco_identificado_no_titulo")
     source_text = normalize_text(source)
-    if "gatry" in source_text:
+    if any(domain in source_text for domain in ("gatry", "derrubou")):
         # A origem é uma listagem dedicada a promoções, não uma menção editorial.
         score += 30
         signals.append("fonte_direta_de_ofertas")
