@@ -45,6 +45,19 @@ class DiscoveryTests(unittest.TestCase):
             self.assertTrue(robots_allowed("https://store.example/public/item", {"store.example"}))
 
 
+    def test_rejects_editorial_roundups_and_buying_guides(self):
+        rejected = [
+            'Black Friday: cinco pontos para conferir antes de comprar geladeira',
+            'A partir de R$ 21: confira 7 ofertas relâmpago do Mercado Livre',
+            'Melhores cartões para aproveitar a Black Friday',
+            'Guia de compra: como escolher ar-condicionado',
+        ]
+        for title in rejected:
+            with self.subTest(title=title):
+                self.assertFalse(is_product_promotion_candidate(title, 'Confira dicas e ofertas'))
+
+    def test_accepts_specific_product_promotion(self):
+        self.assertTrue(is_product_promotion_candidate('Notebook Acer Nitro com RTX 5070 por R$ 5.070 em promoção'))
     def test_ranks_promotional_product_leads(self):
         result = score_lead("Promoção notebook gamer por R$ 2.999,90", "Pelando", 2999.90)
         self.assertGreaterEqual(result["score"], 65)
