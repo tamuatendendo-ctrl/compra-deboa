@@ -24,6 +24,7 @@ class TavilyMarketplaceSearchTests(unittest.TestCase):
              "content": "R$ 2.899,00"},
             {"title": "Matéria sobre promoção", "url": "https://example.com/noticia", "content": "R$ 1,00"},
             {"title": "Página falsa", "url": "https://amazon.com.br.evil.example/dp/B0ABCDE123", "content": "R$ 1,00"},
+            {"title": "Produto sem identificador na URL", "url": "https://www.amazon.com.br/s?k=notebook", "content": "Confira o produto"},
         ]}
         response = MagicMock()
         response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
@@ -33,10 +34,11 @@ class TavilyMarketplaceSearchTests(unittest.TestCase):
         sent = json.loads(request.data)
         self.assertEqual(request.full_url, "https://api.tavily.com/search")
         self.assertEqual(sent["include_domains"], ["amazon.com.br", "shopee.com.br", "mercadolivre.com.br"])
-        self.assertEqual(len(results), 2)
+        self.assertEqual(len(results), 3)
         self.assertEqual({x["marketplace_hint"] for x in results}, {"amazon", "shopee"})
         self.assertEqual(results[0]["product"]["external_id"], "B0ABCDE123")
         self.assertEqual(results[1]["product"]["external_id"], "987654321")
+        self.assertIsNone(results[2]["product"]["external_id"])
         self.assertTrue(all(x["status"] == "search_result_candidate" for x in results))
 
     def test_rotation_makes_at_most_one_provider_query(self):
