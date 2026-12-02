@@ -55,8 +55,8 @@ function authorized(request, env) {
     request.headers.get("authorization") === `Bearer ${env.ADMIN_TOKEN}`;
 }
 
-export async function onRequestPost({
-  if (!previewOnly(request)) return json({ error: "preview_only" }, 403); request, env }) {
+export async function onRequestPost({ request, env }) {
+  if (!previewOnly(request)) return json({ error: "preview_only" }, 403);
   if (!authorized(request, env)) return json({ error: "unauthorized" }, 401);
   if (!env.DB) return json({ error: "database_unavailable" }, 503);
 
