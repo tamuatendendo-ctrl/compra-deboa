@@ -14,6 +14,7 @@ on:
   push:
     branches: [feature/garimpeiro-foundation]
     paths:
+      - "functions/**"
       - "migrations/**"
       - "scripts/**"
       - "tests/**"
