@@ -25,6 +25,14 @@ test("normalizes valid observations to UTC and computes final price", () => {
   assert.equal(result.productKey, "shopee:123456789");
 });
 
+test("allows optional reference and shipping prices to be absent", () => {
+  const result = normalizeObservation(valid({ reference_price: undefined, shipping_price: undefined }));
+  assert.ok(result);
+  assert.equal(result.referencePrice, null);
+  assert.equal(result.shippingPrice, null);
+  assert.equal(result.finalPrice, 80);
+});
+
 test("rejects zero or negative current and reference prices", () => {
   assert.equal(normalizeObservation(valid({ price: 0 })), null);
   assert.equal(normalizeObservation(valid({ price: -1 })), null);
