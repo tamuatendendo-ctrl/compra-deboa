@@ -2,9 +2,9 @@
 
 ## O que o motor faz
 
-O motor pesquisa feeds RSS públicos do Google News com consultas em português e também pode consumir feeds RSS/Atom adicionais configurados. Cada resultado vira um lead com título, URL, fonte, domínio e eventual preço identificado no título.
+O motor pesquisa feeds RSS públicos do Google News com consultas em português e também pode consumir feeds RSS/Atom adicionais configurados. Os links de artigos do Google News são resolvidos capturando somente o cabeçalho de redirecionamento HTTP: o conteúdo do publisher não é baixado nessa etapa. O domínio de destino só é visitado se estiver na allowlist e permitir a coleta em robots.txt. Cada resultado vira um lead com título, URL, fonte, domínio e eventual preço identificado no título.
 
-Quando o domínio da página está explicitamente autorizado, o coletor procura dados estruturados Schema.org Product/Offer em JSON-LD. O coletor respeita robots.txt, exige HTTPS, bloqueia hosts/IPs não públicos e redirects para fora da allowlist. Não executa JavaScript da página e não tenta contornar login, CAPTCHA, paywall, bloqueios ou mecanismos anti-bot.
+Quando o domínio da página está explicitamente autorizado, o coletor procura dados estruturados Schema.org Product/Offer em JSON-LD. O coletor respeita robots.txt, exige HTTPS, bloqueia hosts/IPs não públicos, fixa o IP público validado na conexão TLS para mitigar DNS rebinding e bloqueia redirects de coleta para fora da allowlist. Não executa JavaScript da página e não tenta contornar login, CAPTCHA, paywall, bloqueios ou mecanismos anti-bot.
 
 O motor reconhece identificadores de Amazon Brasil (ASIN), Mercado Livre (MLB) e Shopee quando estão disponíveis na URL ou nos dados estruturados. Também considera a URL de Offer quando o Product não informa sua própria URL. Extrai nota agregada do produto quando disponível e classifica categorias com base no título.
 
