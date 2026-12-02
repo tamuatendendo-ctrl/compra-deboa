@@ -632,7 +632,7 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
             result.feeds_read += 1
             entries.sort(
                 key=lambda item: (
-                    score_lead(item["title"] + " " + item.get("description", ""), item.get("source", ""), parse_brl_price(item["title"] + " " + item.get("description", "")), item.get("published_at"))["score"],
+                    score_lead(item["title"] + " " + item.get("description", ""), item.get("source", ""), parse_brl_price(item["title"]) or parse_brl_price(item.get("description", "")), item.get("published_at"))["score"],
                     item.get("published_at") or "",
                 ),
                 reverse=True,
