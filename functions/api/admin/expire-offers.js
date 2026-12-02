@@ -20,7 +20,7 @@ export async function onRequestPost({ request, env }) {
       SET status = 'expired', updated_at = datetime('now')
       WHERE status = 'published'
         AND expires_at IS NOT NULL
-        AND expires_at <= datetime('now')
+        AND datetime(expires_at) <= datetime('now')
     `).run();
 
     return json({
