@@ -73,7 +73,7 @@ Não se presume histórico anterior à implantação. A comparação de 30/90 di
 - `GET /api/offers`: retorna apenas ofertas com status `published`, produto ativo, link afiliado `verified` e validade vigente. Resposta limitada a 100 itens e cache público curto.
 - `GET /api/admin/affiliate-links`: lista links pendentes; exige `Authorization: Bearer <ADMIN_TOKEN>` e não armazena o segredo no repositório.
 - Ambos exigem binding D1 chamado `DB`. O endpoint administrativo exige secret `ADMIN_TOKEN`.
-- A fila é somente leitura nesta etapa. Não há endpoint que promova link para `verified`: isso só deve ser feito depois da resolução do redirect e da confirmação inequívoca do destino do produto.
+- A fila é somente leitura nesta etapa. O endpoint `POST /api/admin/ingest-observations` aceita lotes autenticados de até 100 observações, valida marketplace/ID externo/preço/estoque/timestamp e grava produto + histórico no D1. Ele não cria ofertas aprovadas nem publica produtos.
 - A integração com o front-end está deliberadamente pendente até que o D1 seja provisionado e a API passe pelos testes de integração. A vitrine atual permanece intacta.
 
 ## Motor de avaliação de ofertas
@@ -100,3 +100,13 @@ O módulo `scripts/affiliate_verifier.py` compara o ID externo esperado com o id
 - Só atualiza para `verified` quando o ID extraído da URL final coincide exatamente com o ID externo armazenado.
 - Destino divergente vira `invalid`; erro de rede, bloqueio, host intermediário não permitido, URL sem padrão reconhecido ou ID externo ausente permanecem `pending`.
 - Essa verificação é propositalmente conservadora: alguns links legítimos podem exigir revisão manual se o marketplace usar uma cadeia de redirects fora da allowlist.
+
+
+## Ingestão autenticada de observações
+- `POST /api/admin/ingest-observations` exige `Authorization: Bearer <ADMIN_TOKEN>` e binding D1 `DB`.
+- Corpo: `{ "observations": [...] }`, com 1 a 100 itens por chamada.
+- Campos obrigatórios por item: `marketplace`, `external_id`, `title`, `price`, `source`; opcionais: `reference_price`, `shipping_price`, `coupon_discount`, `availability`, `observed_at`, `image_url`, `category`, `category_label`.
+- ID externo é validado por padrão de marketplace. Preços precisam ser números finitos e não negativos; cupom não pode superar preço + frete; imagem precisa usar HTTPS.
+- A operação grava/atualiza o produto e insere a observação de preço. Duplicatas com mesma chave (produto, timestamp, origem) são ignoradas.
+- O endpoint deliberadamente não avalia nem publica ofertas. A aprovação ainda depende de histórico, frescor, estoque, preço de referência e link afiliado verificado.
+- O endpoint não coleta dados de marketplace por conta própria. Adaptadores só devem ser ativados quando houver fonte/API autorizada e termos de uso documentados.
