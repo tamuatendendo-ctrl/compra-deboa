@@ -14,6 +14,15 @@ class ProductIdentityTests(unittest.TestCase):
         self.assertFalse(compare_products(a, b)["same_product"])
         self.assertFalse(compare_products(a, b)["merge_allowed"])
 
+    def test_same_model_across_marketplaces_is_a_review_candidate_only(self):
+        a = identify_product("Samsung Galaxy S24 Ultra 256GB", "amazon", "B0ABC12345")
+        b = identify_product("Samsung Galaxy S24 Ultra 256GB", "mercado-livre", "MLB1234567890")
+        comparison = compare_products(a, b)
+        self.assertFalse(comparison["same_product"])
+        self.assertTrue(comparison["candidate_match"])
+        self.assertTrue(comparison["review_required"])
+        self.assertFalse(comparison["merge_allowed"])
+
     def test_title_model_identity_is_review_only(self):
         a = identify_product("Notebook Lenovo IdeaPad 3 15ITL6 8GB")
         b = identify_product("Lenovo IdeaPad 3 15ITL6 8GB")
