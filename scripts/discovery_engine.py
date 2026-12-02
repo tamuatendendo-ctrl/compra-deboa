@@ -18,16 +18,19 @@ DEFAULT_QUERIES = []  # Fontes diretas são coletadas por conectores próprios; 
 CATEGORY_TERMS = {
     "informatica": ("notebook", "laptop", "pc gamer", "computador", "monitor", "ssd", "memoria ram", "placa de video", "cabo usb", "cabo usb c", "cabo usb-c", "cabo lightning", "carregador", "adaptador usb", "hub usb", "teclado"),
     "celulares": ("celular", "smartphone", "iphone", "galaxy", "motorola", "xiaomi", "tablet"),
-    "games": ("playstation", "ps5", "xbox", "nintendo", "controle", "jogo para videogame"),
+    "games": ("playstation", "ps5", "xbox", "nintendo", "controle", "jogo para videogame", "jogo de tabuleiro", "jogo de cartas"),
     "audio_video": ("smart tv", "soundbar", "fone", "fone de ouvido", "headphone", "headset", "microfone", "webcam", "caixa de som", "projetor"),
-    "casa": ("air fryer", "fritadeira", "cafeteira", "aspirador", "liquidificador", "microondas", "geladeira", "fogao", "esponja", "microfibra", "pilha", "pilhas", "bateria recarregavel", "baterias recarregaveis", "xicaras", "xicara", "copo", "prato", "talher", "toalha", "lampada", "luminaria", "garrafa termica", "squeeze", "organizador", "papel toalha"),
+    "casa": ("blender", "liquidificador portátil", "caixa termica", "caixa térmica", "cooler", "air fryer", "fritadeira", "cafeteira", "aspirador", "liquidificador", "microondas", "geladeira", "fogao", "esponja", "microfibra", "pilha", "pilhas", "bateria recarregavel", "baterias recarregaveis", "xicaras", "xicara", "copo", "prato", "talher", "toalha", "lampada", "luminaria", "garrafa termica", "squeeze", "organizador", "papel toalha"),
     "eletrodomesticos": ("maquina de lavar", "lava e seca", "tv", "televisao", "ar condicionado", "ventilador"),
     "cozinha": ("panela", "jogo de panelas", "cafeteira", "air fryer", "fritadeira", "forno eletrico", "microondas", "liquidificador", "xicaras", "xicara", "copo", "prato", "talher", "maionese", "ketchup", "mostarda", "cafe", "azeite", "tempero", "molho"),
     "ferramentas": ("furadeira", "parafusadeira", "serra eletrica", "lavadora de alta pressao", "lixadeira", "esmerilhadeira", "serra tico tico", "chave de impacto"),
     "beleza": ("secador", "chapinha", "escova secadora", "barbeador", "aparador", "perfume", "skincare", "protetor solar", "shampoo", "condicionador", "hidratante", "creme facial"),
     "esporte": ("bicicleta", "esteira", "halter", "dumbbell", "tenis de corrida", "bola de futebol"),
-    "brinquedos": ("lego", "boneca", "hot wheels", "brinquedo", "playmobil", "quebra cabeca", "quebra-cabeca", "action figure", "figura de acao", "miniatura"),
+    "brinquedos": ("lego", "boneca", "hot wheels", "brinquedo", "playmobil", "quebra cabeca", "quebra-cabeca", "action figure", "figura de acao", "miniatura", "bluey", "barbie"),
     "pet": ("racao", "ração", "areia para gatos", "brinquedo para cachorro", "bebedouro pet"),
+    "livros": ("livro", "livros", "box de livros", "biblioteca estoica", "colecao de livros"),
+    "papelaria": ("papel a4", "papel sulfite", "papel reciclado", "papelaria", "lapiseira", "lapis", "caneta", "grafite hb", "caderno", "resma"),
+    "infantil": ("babador", "bebe", "bebê", "fralda", "mamadeira", "chupeta", "cadeirinha infantil"),
     "moda": ("tenis", "tênis", "sapato", "mochila", "relogio", "relógio", "oculos", "óculos", "jaqueta", "camisa", "camiseta", "polo", "calca", "bermuda", "vestido", "roupa", "uniforme"),
 }
 DEAL_TERMS = ("oferta", "promocao", "promoção", "desconto", "cupom", "menor preco", "menor preço", "black friday", "oferta relampago", "oferta relâmpago", "imperdivel", "imperdível", "baixou", "por apenas")
