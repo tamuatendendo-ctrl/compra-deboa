@@ -17,16 +17,22 @@ def main(argv=None):
     observations = [{k:v for k,v in x.items() if k != "product_url"} for x in result.observations]
     (out / "observations.json").write_text(json.dumps(observations, ensure_ascii=False, indent=2), encoding="utf-8")
     summary = {k:getattr(result,k) for k in ("feeds_read","entries_seen","pages_fetched","pages_skipped")}
-    category_counts = {}
+    category_counts, source_counts, status_counts = {}, {}, {}
     for lead in result.leads:
-        category = lead.get("category", "outros")
-        category_counts[category] = category_counts.get(category, 0) + 1
+        for counter, key in ((category_counts, lead.get("category", "outros")),
+                             (source_counts, lead.get("domain") or lead.get("source") or "desconhecida"),
+                             (status_counts, lead.get("status", "unknown"))):
+            counter[key] = counter.get(key, 0) + 1
     scores = [lead.get("discovery_score", 0) for lead in result.leads]
     summary.update({
         "normalized_observations": len(observations),
         "high_priority_leads": sum(1 for score in scores if score >= 60),
         "average_discovery_score": round(sum(scores) / len(scores), 1) if scores else 0,
         "category_counts": category_counts,
+        "source_counts": source_counts,
+        "status_counts": status_counts,
+        "leads_with_detected_price": sum(1 for lead in result.leads if lead.get("detected_price") is not None),
+        "structured_product_leads": sum(1 for lead in result.leads if lead.get("status") == "structured_product_found"),
         "google_news_unresolved": sum(1 for lead in result.leads if lead.get("status") == "google_news_link_unresolved"),
         "errors": result.errors,
     })
