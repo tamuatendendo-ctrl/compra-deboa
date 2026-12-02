@@ -11,6 +11,9 @@ import { onRequestPost as ingestLeads } from "../functions/api/admin/ingest-lead
 import { onRequestGet as getLeads } from "../functions/api/admin/leads.js";
 import { onRequestPost as reviewLead } from "../functions/api/admin/review-lead.js";
 import { onRequestGet as sourcePerformance } from "../functions/api/admin/source-performance.js";
+import { onRequestPost as sessionLogin } from "../functions/api/admin/session/login.js";
+import { onRequestPost as sessionLogout } from "../functions/api/admin/session/logout.js";
+import { onRequestGet as sessionStatus } from "../functions/api/admin/session/status.js";
 
 const handlers = [
   ["affiliate links", getAffiliateLinks],
@@ -162,4 +165,39 @@ test("source performance validates date range and aggregates by domain", async (
   const body = await response.json();
   assert.equal(body.sources[0].domain,"promobit.com.br");
   assert.equal(body.sources[0].average_score,78.5);
+});
+
+
+test("admin session login only accepts preview and sets secure HttpOnly cookie", async () => {
+  const calls=[];
+  const DB={prepare(sql){return {bind(...args){calls.push({sql,args});return {run:async()=>({success:true})}}}}};
+  const request=new Request(PREVIEW+"/api/admin/session/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:"test-token"})});
+  const response=await sessionLogin({request,env:{ADMIN_TOKEN:"test-token",DB}});
+  assert.equal(response.status,200);
+  const cookie=response.headers.get("set-cookie");
+  assert.match(cookie,/HttpOnly/); assert.match(cookie,/Secure/); assert.match(cookie,/SameSite=Strict/); assert.match(cookie,/Max-Age=604800/);
+  assert.equal(calls.length,2);
+  const production=new Request("https://compradeboa.com/api/admin/session/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:"test-token"})});
+  assert.equal((await sessionLogin({request:production,env:{ADMIN_TOKEN:"test-token",DB}})).status,403);
+});
+
+test("admin session login rejects invalid token without setting cookie", async () => {
+  const request=new Request(PREVIEW+"/api/admin/session/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:"wrong"})});
+  const response=await sessionLogin({request,env:{ADMIN_TOKEN:"test-token",DB:{prepare(){throw new Error("must not query")}}}});
+  assert.equal(response.status,401);
+  assert.equal(response.headers.get("set-cookie"),null);
+});
+
+test("admin session status and logout operate on hashed cookie", async () => {
+  let selected=null, deleted=null;
+  const DB={prepare(sql){return {bind(...args){return {first:async()=>{selected={sql,args};return {session_hash:"hash"}},run:async()=>{deleted={sql,args};return {success:true}}}}}}};
+  const cookie="garimpeiro_session="+"a".repeat(64);
+  const request=new Request(PREVIEW+"/api/admin/session/status",{headers:{cookie}});
+  const status=await sessionStatus({request,env:{ADMIN_TOKEN:"test-token"}});
+  assert.equal(status.status,200);
+  const logout=await sessionLogout({request:new Request(PREVIEW+"/api/admin/session/logout",{method:"POST",headers:{cookie}}),env:{DB}});
+  assert.equal(logout.status,200);
+  assert.ok(deleted.sql.includes("DELETE FROM admin_sessions"));
+  assert.equal(selected,null);
+  assert.match(logout.headers.get("set-cookie"),/Max-Age=0/);
 });
