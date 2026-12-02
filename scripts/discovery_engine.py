@@ -20,7 +20,7 @@ MARKETPLACE_HOSTS = {
     "mercado-livre": ("mercadolivre.com.br", "www.mercadolivre.com.br", "produto.mercadolivre.com.br"),
     "shopee": ("shopee.com.br", "www.shopee.com.br"),
 }
-PRICE_RE = re.compile(r"(?:R\$\s*)?(\d{1,3}(?:\.\d{3})*,\d{2}|\d+(?:,\d{2})?)")
+PRICE_RE = re.compile(r"(?:R\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{2})?|\d{1,3}(?:\.\d{3})*,\d{2}|\d+(?:,\d{2})?|\d+\.\d{1,2})")
 
 class DiscoveryResult:
     def __init__(self):
@@ -69,14 +69,23 @@ def safe_fetch(url, allowed, timeout=12, max_bytes=2_000_000):
 def parse_brl_price(value):
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return round(float(value), 2) if value > 0 else None
-    if not isinstance(value, str): return None
-    m = PRICE_RE.search(unescape(value).replace("\xa0", " "))
-    if not m: return None
-    raw = m.group(1).replace(".", "").replace(",", ".")
-    try: price = float(raw)
-    except ValueError: return None
+    if not isinstance(value, str):
+        return None
+    match = PRICE_RE.search(unescape(value).replace("\xa0", " "))
+    if not match:
+        return None
+    raw = match.group(1)
+    if "," in raw:
+        normalized = raw.replace(".", "").replace(",", ".")
+    elif re.fullmatch(r"\d{1,3}(?:\.\d{3})+", raw):
+        normalized = raw.replace(".", "")
+    else:
+        normalized = raw
+    try:
+        price = float(normalized)
+    except ValueError:
+        return None
     return round(price, 2) if price > 0 else None
-
 def walk_json(value):
     if isinstance(value, dict):
         yield value
