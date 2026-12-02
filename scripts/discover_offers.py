@@ -3,6 +3,7 @@
 import argparse, json
 from pathlib import Path
 from discovery_engine import discover, env_config
+from product_identity import find_product_candidates
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
@@ -16,6 +17,14 @@ def main(argv=None):
     result = discover(queries, feeds, domains, args.max_entries, max_google_resolutions=args.max_google_resolutions)
     out = Path(args.output_dir); out.mkdir(parents=True, exist_ok=True)
     (out / "leads.json").write_text(json.dumps(result.leads, ensure_ascii=False, indent=2), encoding="utf-8")
+    discovered_products = [
+        {**lead["product"], "title": lead["product"].get("title"), "marketplace": lead["product"].get("marketplace"), "external_id": lead["product"].get("external_id")}
+        for lead in result.leads if isinstance(lead.get("product"), dict)
+    ]
+    match_candidates = find_product_candidates(discovered_products)
+    (out / "product_match_candidates.json").write_text(
+        json.dumps(match_candidates, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     observations = [{k:v for k,v in x.items() if k != "product_url"} for x in result.observations]
     (out / "observations.json").write_text(json.dumps(observations, ensure_ascii=False, indent=2), encoding="utf-8")
     summary = {k:getattr(result,k) for k in ("feeds_read","entries_seen","pages_fetched","pages_skipped")}
@@ -28,6 +37,7 @@ def main(argv=None):
     scores = [lead.get("discovery_score", 0) for lead in result.leads]
     summary.update({
         "normalized_observations": len(observations),
+        "product_match_candidates": len(match_candidates),
         "google_resolutions_attempted": result.google_resolutions_attempted,
         "google_resolutions_succeeded": result.google_resolutions_succeeded,
         "high_priority_leads": sum(1 for score in scores if score >= 60),
