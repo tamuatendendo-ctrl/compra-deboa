@@ -26,8 +26,8 @@ def _marketplace_for_host(host: str) -> str | None:
 
 
 def build_query(title: str) -> str:
-    clean = re.sub(r'["\\r\\n]+', " ", str(title or "")).strip()
-    clean = re.sub(r"\\s+", " ", clean)[:180]
+    clean = re.sub(r'["\r\n]+', " ", str(title or "")).strip()
+    clean = re.sub(r"\s+", " ", clean)[:180]
     if len(clean) < 5:
         raise ValueError("Título insuficiente para pesquisa")
     return f'"{clean}"'
