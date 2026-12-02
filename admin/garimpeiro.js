@@ -9,16 +9,34 @@
   let leadCursorStack = [];
   let leadPage = 1;
   const selectedLeadStorageKey = "garimpeiro_selected_marketplace_lead";
+  function readSelectedLead() {
+    for (const store of [localStorage, sessionStorage]) {
+      try {
+        const raw = store.getItem(selectedLeadStorageKey);
+        if (raw) {
+          const value = JSON.parse(raw);
+          if (value && typeof value.lead_id === "string" && value.lead_id.trim() && typeof value.title === "string" && value.title.trim()) return value;
+        }
+      } catch {}
+    }
+    return null;
+  }
   function rememberSelectedLead(lead) {
-    try { sessionStorage.setItem(selectedLeadStorageKey, JSON.stringify({lead_id:lead.lead_id,title:lead.title,product:lead.product||null})); } catch {}
+    const value = {lead_id:String(lead.lead_id || ""),title:String(lead.title || ""),product:lead.product || null};
+    if (!value.lead_id || !value.title) return;
+    const raw = JSON.stringify(value);
+    for (const store of [localStorage, sessionStorage]) {
+      try { store.setItem(selectedLeadStorageKey, raw); } catch {}
+    }
   }
   function clearSelectedLead() {
-    try { sessionStorage.removeItem(selectedLeadStorageKey); } catch {}
+    for (const store of [localStorage, sessionStorage]) {
+      try { store.removeItem(selectedLeadStorageKey); } catch {}
+    }
   }
   async function restoreSelectedLead() {
-    let saved;
-    try { saved = JSON.parse(sessionStorage.getItem(selectedLeadStorageKey) || "null"); } catch { return; }
-    if (!saved || !/^[a-f0-9]{64}$/.test(String(saved.lead_id||"")) || !saved.title) return;
+    const saved = readSelectedLead();
+    if (!saved) return;
     await showMarketplaceTask(saved);
   }
   const env = $("environment");
