@@ -26,6 +26,7 @@ export async function onRequestPost({request,env}){
     await env.DB.prepare("INSERT INTO affiliate_links(product_key,marketplace,external_id,affiliate_url,source,verification_status,affiliate_owner_confirmed) VALUES(?,?,?,?,'manual','pending',1)").bind(key,m,eid,aurl).run();
   }
   await env.DB.prepare("INSERT INTO price_observations(product_key,price,original_price,shipping_price,final_price,availability,source) VALUES(?,?,?,?,?,'in_stock','manual_marketplace_check')").bind(key,price,originalPrice,ship,price+ship).run();
+  await env.DB.prepare("UPDATE marketplace_match_tasks SET status='candidate_registered',candidate_product_key=?,updated_at=datetime('now') WHERE lead_id=? AND marketplace=?").bind(key,leadId,m).run();
   return json({registered:true,product_key:key,affiliate_status:"pending",next_step:"verify-affiliate",price_observation_saved:true},201);
  }catch(e){return json({error:"marketplace_match_registration_failed",detail:String(e?.message||"database_error").slice(0,160)},500)}
 }
