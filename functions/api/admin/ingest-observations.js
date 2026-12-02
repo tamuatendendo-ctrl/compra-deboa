@@ -10,6 +10,15 @@ const ID_PATTERNS = {
   shopee: /^\d{5,}$/,
 };
 
+function previewOnly(request) {
+  try {
+    const hostname = new URL(request.url).hostname.toLowerCase();
+    return hostname.endsWith(".compra-deboa.pages.dev") && hostname !== "compra-deboa.pages.dev";
+  } catch {
+    return false;
+  }
+}
+
 function authorized(request, env) {
   return Boolean(env.ADMIN_TOKEN) &&
     request.headers.get("authorization") === `Bearer ${env.ADMIN_TOKEN}`;
@@ -82,7 +91,8 @@ export function normalizeObservation(item) {
   };
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({
+  if (!previewOnly(request)) return json({ error: "preview_only" }, 403); request, env }) {
   if (!authorized(request, env)) return json({ error: "unauthorized" }, 401);
   if (!env.DB) return json({ error: "database_unavailable" }, 503);
 
