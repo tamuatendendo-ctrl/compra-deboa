@@ -185,6 +185,13 @@ class DiscoveryTests(unittest.TestCase):
         from discovery_engine import classify_category
         self.assertEqual(classify_category("Smart TV 55 polegadas OLED"), "audio_video")
 
+    def test_household_utility_products_are_classified(self):
+        from discovery_engine import classify_category
+        self.assertEqual(classify_category("Esponja de microfibra"), "casa")
+        self.assertEqual(classify_category("Kit com 4 pilhas recarregáveis AA"), "casa")
+        self.assertEqual(classify_category("Conjunto 4 xícaras de chá com pires"), "casa")
+
+
     def test_default_search_strategy_uses_only_auxiliary_deal_communities(self):
         self.assertEqual(DEFAULT_QUERIES, [])
 
