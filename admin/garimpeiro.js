@@ -162,6 +162,7 @@
   };
   async function showMarketplaceTask(lead) {
     rememberSelectedLead(lead);
+    let marketplaceForm = null;
     const host=$("marketplace-tasks");host.replaceChildren();
     const title=document.createElement("p");title.textContent=lead.title+" — correspondência independente por marketplace.";host.appendChild(title);
     const searchQueries=marketplaceSearchQueries((lead.product&&lead.product.title)||lead.title);
@@ -187,6 +188,45 @@
           searches.appendChild(search);
         });
         card.appendChild(searches);
+        if (task.marketplace === "mercado-livre") {
+          const searchButton=document.createElement("button");
+          searchButton.type="button";searchButton.className="secondary";
+          searchButton.textContent="Buscar anúncios reais no Mercado Livre";
+          const resultsBox=document.createElement("div");resultsBox.style.display="grid";resultsBox.style.gap="8px";resultsBox.style.marginTop="10px";
+          searchButton.addEventListener("click",async()=>{
+            searchButton.disabled=true;searchButton.textContent="Consultando API do Mercado Livre…";resultsBox.replaceChildren();
+            try{
+              const query=task.search_query||searchQueries[0]||lead.title;
+              const found=await api("/api/admin/marketplace-search?q="+encodeURIComponent(query)+"&limit=10");
+              if(!found.items||!found.items.length){const empty=document.createElement("p");empty.textContent="A API não retornou anúncios para esta busca.";resultsBox.appendChild(empty);}
+              for(const item of found.items||[]){
+                const result=document.createElement("div");result.className="stat";
+                const name=document.createElement("strong");name.style.fontSize="14px";name.textContent=item.title;result.appendChild(name);
+                const details=document.createElement("span");
+                details.textContent="Preço: "+money(item.price)+" · Vendedor: "+(item.seller_name||"não informado")+" · "+(item.condition==="new"?"Novo":item.condition||"Condição não informada")+(item.free_shipping?" · Frete grátis":"");
+                result.appendChild(details);
+                const link=document.createElement("a");link.href=item.permalink;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Conferir anúncio no Mercado Livre";result.appendChild(link);
+                const use=document.createElement("button");use.type="button";use.className="secondary";use.textContent="Usar este anúncio no cadastro";
+                use.addEventListener("click",()=>{
+                  if(!marketplaceForm){setMessage("Formulário de cadastro ainda não está disponível.","error");return;}
+                  marketplaceForm.elements.marketplace.value="mercado-livre";
+                  marketplaceForm.elements.title.value=item.title;
+                  marketplaceForm.elements.external_id.value=item.id;
+                  marketplaceForm.elements.product_url.value=item.permalink;
+                  marketplaceForm.elements.current_price.value=item.price??"";
+                  marketplaceForm.elements.original_price.value=item.original_price??"";
+                  marketplaceForm.elements.seller.value=item.seller_name||"";
+                  setMessage("Anúncio selecionado. Confira identidade, variante, preço e vendedor; depois gere seu link de afiliado no portal.","success");
+                  marketplaceForm.scrollIntoView({behavior:"smooth",block:"center"});
+                });
+                result.appendChild(use);resultsBox.appendChild(result);
+              }
+              setMessage("Resultados recebidos da API pública do Mercado Livre. Eles ainda precisam de validação e link de afiliado próprio.","success");
+            }catch(error){const err=document.createElement("p");err.className="notice error";err.textContent="Falha na busca do Mercado Livre: "+error.message;resultsBox.appendChild(err);}
+            finally{searchButton.disabled=false;searchButton.textContent="Buscar anúncios reais no Mercado Livre";}
+          });
+          card.appendChild(searchButton);card.appendChild(resultsBox);
+        }
         const controls=document.createElement("div");controls.className="actions";controls.style.marginTop="8px";
         const statusButtons=[];
         const locked=["candidate_registered","verified"].includes(task.status);
@@ -214,7 +254,7 @@
     } catch(error) {
       const err=document.createElement("p");err.className="notice error";err.textContent="Não foi possível carregar a fila de correspondências: "+error.message;host.appendChild(err);
     }
-    const form=document.createElement("form");form.style.display="grid";form.style.gridTemplateColumns="repeat(auto-fit,minmax(190px,1fr))";form.style.gap="9px";form.style.marginTop="14px";
+    const form=document.createElement("form");marketplaceForm=form;form.style.display="grid";form.style.gridTemplateColumns="repeat(auto-fit,minmax(190px,1fr))";form.style.gap="9px";form.style.marginTop="14px";
     const add=(label,name,placeholder,type="text")=>{const w=document.createElement("label");w.textContent=label;w.style.display="grid";w.style.gap="5px";const x=document.createElement("input");x.name=name;x.placeholder=placeholder;x.type=type;x.required=true;w.appendChild(x);form.appendChild(w);};
     const mw=document.createElement("label");mw.textContent="Marketplace";mw.style.display="grid";const sel=document.createElement("select");sel.name="marketplace";for(const [v,l] of [["amazon","Amazon"],["shopee","Shopee"],["mercado-livre","Mercado Livre"]]){const o=document.createElement("option");o.value=v;o.textContent=l;sel.appendChild(o)}mw.appendChild(sel);form.appendChild(mw);
     add("Título exato","title","Modelo e variante");add("ID do produto","external_id","ASIN / MLB / ID Shopee");add("URL do anúncio","product_url","https://...");add("Preço atual (R$)","current_price","2999.90","number");add("Preço anterior/de referência (R$)","original_price","3499.90","number");add("Frete (R$)","shipping_price","0","number");add("Vendedor","seller","Nome do vendedor");add("Seu link de afiliado","affiliate_url","Cole o link gerado no portal");const ownerLabel=document.createElement("label");ownerLabel.style.gridColumn="1 / -1";const owner=document.createElement("input");owner.type="checkbox";owner.required=true;owner.name="affiliate_owner_confirmed";ownerLabel.append(owner,document.createTextNode(" Confirmo que gerei este link no meu próprio painel de afiliado e que ele pertence à minha conta."));form.appendChild(ownerLabel);
