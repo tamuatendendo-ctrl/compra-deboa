@@ -19,8 +19,8 @@ function authorized(request, env) {
 
 // Expira apenas ofertas publicadas com prazo definido e vencido.
 // Não aprova, publica ou altera links afiliados.
-export async function onRequestPost({
-  if (!previewOnly(request)) return json({ error: "preview_only" }, 403); request, env }) {
+export async function onRequestPost({ request, env }) {
+  if (!previewOnly(request)) return json({ error: "preview_only" }, 403);
   if (!authorized(request, env)) return json({ error: "unauthorized" }, 401);
   if (!env.DB) return json({ error: "database_unavailable" }, 503);
 
