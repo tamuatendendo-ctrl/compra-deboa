@@ -26,14 +26,14 @@ function destinationId(marketplace, value) {
     try { path = decodeURIComponent(url.pathname); } catch { return null; }
 
     if (marketplace === "amazon" && DESTINATION_HOSTS.amazon.has(host)) {
-      return path.match(/\\/(?:dp|gp\\/product)\\/([A-Z0-9]{10})(?:[/?]|$)/i)?.[1]?.toUpperCase() || null;
+      return path.match(/(?:^|[/])(?:dp|gp[/]product)[/]([A-Z0-9]{10})(?:[/?]|$)/i)?.[1]?.toUpperCase() || null;
     }
     if (marketplace === "mercado-livre" && DESTINATION_HOSTS["mercado-livre"].has(host)) {
       return path.match(/(?:^|[/_-])(MLB-?\\d{6,})(?:[/?._-]|$)/i)?.[1]?.toUpperCase().replace("-", "") || null;
     }
     if (marketplace === "shopee" && DESTINATION_HOSTS.shopee.has(host)) {
-      return path.match(/\\/product\\/\\d+\\/(\\d+)(?:[/?]|$)/)?.[1] ||
-        path.match(/-i\\.\\d+\\.(\\d+)(?:[/?]|$)/)?.[1] || null;
+      return path.match(/(?:^|[/])product[/]\\d+[/](\\d+)(?:[/?]|$)/)?.[1] ||
+        path.match(/-i[.]\\d+[.](\\d+)(?:[/?]|$)/)?.[1] || null;
     }
     return null;
   } catch {
