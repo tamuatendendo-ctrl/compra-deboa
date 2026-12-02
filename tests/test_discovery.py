@@ -196,6 +196,9 @@ class DiscoveryTests(unittest.TestCase):
     def test_discovery_accepts_only_physical_product_promotions(self):
         self.assertTrue(is_product_promotion_candidate("Oferta notebook Lenovo por R$ 2.999"))
         self.assertTrue(is_product_promotion_candidate("Cupom air fryer", "Por apenas R$ 299,90"))
+        self.assertFalse(is_product_promotion_candidate("Notebook Lenovo", "Oferta por apenas R$ 2.999"))
+        self.assertFalse(is_product_promotion_candidate("Notebook Lenovo", "Produto em promoção com desconto"))
+        self.assertFalse(is_product_promotion_candidate("Oferta de notebook Lenovo", "Review e análise completa"))
         self.assertFalse(is_product_promotion_candidate("Notícia sobre novo carro elétrico"))
         self.assertFalse(is_product_promotion_candidate("Review de notebook gamer"))
         self.assertFalse(is_product_promotion_candidate("Promoção de ações da empresa"))
