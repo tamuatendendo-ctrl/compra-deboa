@@ -24,19 +24,18 @@ export async function onRequestGet({ request, env }) {
   const params = new URL(request.url).searchParams;
   const reviewStatus = params.get("review_status") || "new";
   const rawMinScore = params.get("min_score") || "0";
-  const rawLimit = params.get("limit") || "100";
-  const rawAfterScore = params.get("after_score");
-  const afterLeadId = params.get("after_lead_id") || "";
+  const rawLimit = params.get("limit") || "20";
+  const source = (params.get("source") || "").trim().toLowerCase();
+  const search = (params.get("q") || "").trim().slice(0, 160);
+  const beforeSeen = params.get("before_seen");
+  const beforeLeadId = params.get("before_lead_id") || "";
   const minScore = Number(rawMinScore);
   const limit = Number(rawLimit);
-  const afterScore = rawAfterScore === null ? null : Number(rawAfterScore);
 
   if (!["all", "new", "reviewed", "ignored"].includes(reviewStatus)) return json({ error: "invalid_review_status" }, 400);
-  if (!/^\d+$/.test(rawMinScore) || !Number.isInteger(minScore) || minScore < 0 || minScore > 100) return json({ error: "invalid_min_score" }, 400);
-  if (!/^\d+$/.test(rawLimit) || !Number.isInteger(limit) || limit < 1 || limit > 100) return json({ error: "invalid_limit" }, 400);
-  if (rawAfterScore !== null && (!/^\d+$/.test(rawAfterScore) || !Number.isInteger(afterScore) || afterScore < 0 || afterScore > 100 || !/^[a-f0-9]{64}$/.test(afterLeadId))) {
-    return json({ error: "invalid_cursor" }, 400);
-  }
+  if (!/^\\d+$/.test(rawMinScore) || !Number.isInteger(minScore) || minScore < 0 || minScore > 100) return json({ error: "invalid_min_score" }, 400);
+  if (!/^\\d+$/.test(rawLimit) || !Number.isInteger(limit) || limit < 1 || limit > 100) return json({ error: "invalid_limit" }, 400);
+  if (beforeSeen !== null && (!/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/.test(beforeSeen) || !/^[a-f0-9]{64}$/.test(beforeLeadId))) return json({ error: "invalid_cursor" }, 400);
 
   try {
     const sql = [
@@ -45,12 +44,14 @@ export async function onRequestGet({ request, env }) {
       "signals_json, product_json, review_status, first_seen_at, last_seen_at",
       "FROM discovery_leads",
       "WHERE (? = 'all' OR review_status = ?) AND discovery_score >= ?",
-      "AND (? IS NULL OR discovery_score < ? OR (discovery_score = ? AND lead_id > ?))",
-      "ORDER BY discovery_score DESC, lead_id ASC LIMIT ?",
+      "AND (? = '' OR lower(COALESCE(domain, source, '')) = ?)",
+      "AND (? = '' OR lower(title || ' ' || COALESCE(description,'')) LIKE '%' || ? || '%')",
+      "AND (? IS NULL OR last_seen_at < ? OR (last_seen_at = ? AND lead_id < ?))",
+      "ORDER BY last_seen_at DESC, lead_id DESC LIMIT ?",
     ].join(" ");
     const result = await env.DB.prepare(sql).bind(
-      reviewStatus, reviewStatus, minScore,
-      afterScore, afterScore, afterScore, afterLeadId, limit + 1,
+      reviewStatus, reviewStatus, minScore, source, source, search, search,
+      beforeSeen, beforeSeen, beforeSeen, beforeLeadId, limit + 1,
     ).all();
     const rows = result.results || [];
     const hasMore = rows.length > limit;
@@ -62,11 +63,8 @@ export async function onRequestGet({ request, env }) {
     });
     const last = leads[leads.length - 1];
     return json({
-      leads,
-      count: leads.length,
-      review_status: reviewStatus,
-      min_score: minScore,
-      next_cursor: hasMore && last ? {score:last.discovery_score, lead_id:last.lead_id} : null,
+      leads, count: leads.length, review_status: reviewStatus, min_score: minScore,
+      next_cursor: hasMore && last ? {seen:last.last_seen_at, lead_id:last.lead_id} : null,
       has_more: hasMore,
     });
   } catch {
