@@ -106,7 +106,7 @@ O módulo `scripts/affiliate_verifier.py` compara o ID externo esperado com o id
 ## Ingestão autenticada de observações
 - `POST /api/admin/ingest-observations` exige `Authorization: Bearer <ADMIN_TOKEN>` e binding D1 `DB`.
 - Corpo: `{ "observations": [...] }`, com 1 a 100 itens por chamada.
-- Campos obrigatórios por item: `marketplace`, `external_id`, `title`, `price`, `source`; opcionais: `reference_price`, `shipping_price`, `coupon_discount`, `availability`, `observed_at`, `image_url`, `category`, `category_label`.
+- Campos obrigatórios por item: `marketplace`, `external_id`, `title`, `price`, `source`; opcionais: `reference_price`, `shipping_price`, `coupon_discount`, `product_rating` (0 a 5), `availability`, `observed_at`, `image_url`, `category`, `category_label`.
 - ID externo é validado por padrão de marketplace. Preços precisam ser números finitos e não negativos; cupom não pode superar preço + frete; imagem precisa usar HTTPS.
 - A operação grava/atualiza o produto e insere a observação de preço. Duplicatas com mesma chave (produto, timestamp, origem) são ignoradas.
 - O endpoint deliberadamente não avalia nem publica ofertas. A aprovação ainda depende de histórico, frescor, estoque, preço de referência e link afiliado verificado.
@@ -167,3 +167,8 @@ O módulo `scripts/affiliate_verifier.py` compara o ID externo esperado com o id
 - Endpoint é estritamente somente leitura: não aprova, não rejeita, não altera links e não publica ofertas.
 - A ordenação por `offer_id` mantém o cursor estável entre páginas; a resposta informa `next_cursor` e `has_more`.
 
+
+
+## Avaliação de produto
+- A nota do produto é armazenada em `products.rating`, separada de qualquer reputação de vendedor. A ingestão aceita `product_rating` somente como número entre 0 e 5; o importador do catálogo também valida e preserva o campo `rating`.
+- A ausência de nota não impede, isoladamente, a avaliação, mas reduz o score e fica registrada nos motivos da validação. Nota de produto nunca é interpretada como nota do vendedor.
