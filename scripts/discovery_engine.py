@@ -8,11 +8,10 @@ from html import unescape
 from urllib.parse import urlsplit
 
 USER_AGENT = "CompraDeBoa-Garimpeiro/1.0 (+https://compradeboa.com)"
-DEFAULT_FEEDS = [
-    "https://www.pelando.com.br/rss/highlights",
-    "https://www.pelando.com.br/rss/hot",
-    "https://www.pelando.com.br/rss/recents",
-]
+# Pelando documents public RSS feeds, but the GitHub Actions runner currently
+# receives HTTP 403. Do not bypass that restriction; add feeds only if access is
+# explicitly available in the execution environment.
+DEFAULT_FEEDS = []
 EXCLUDED_SOURCE_TERMS = ("promobit",)
 EXCLUDED_SOURCE_DOMAINS = ("promobit.com.br",)
 DEFAULT_QUERIES = [
