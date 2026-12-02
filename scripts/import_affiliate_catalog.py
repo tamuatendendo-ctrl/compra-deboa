@@ -73,8 +73,14 @@ def main():
               "category_label=excluded.category_label, image_url=excluded.image_url, rating=COALESCE(excluded.rating, products.rating), last_seen_at=datetime('now');")
         print("INSERT INTO affiliate_links (product_key, marketplace, external_id, affiliate_url, source, verification_status) VALUES "
               f"({q(key)}, {q(market)}, {q(ext)}, {q(url)}, 'catalog_import', 'pending') "
-              "ON CONFLICT(product_key) DO UPDATE SET affiliate_url=excluded.affiliate_url, "
-              "external_id=excluded.external_id, verification_status='pending', updated_at=datetime('now');")
+              "ON CONFLICT(product_key) DO UPDATE SET "
+              "verification_status=CASE WHEN affiliate_links.affiliate_url=excluded.affiliate_url "
+              "AND affiliate_links.external_id IS excluded.external_id "
+              "AND affiliate_links.verification_status='verified' THEN 'verified' ELSE 'pending' END, "
+              "verified_at=CASE WHEN affiliate_links.affiliate_url=excluded.affiliate_url "
+              "AND affiliate_links.external_id IS excluded.external_id "
+              "AND affiliate_links.verification_status='verified' THEN affiliate_links.verified_at ELSE NULL END, "
+              "affiliate_url=excluded.affiliate_url, external_id=excluded.external_id, updated_at=datetime('now');")
     print("COMMIT;")
     print(f"-- {len(rows)} produtos importados; {len(seen_urls)} URLs individuais; todos pending.")
 
