@@ -76,16 +76,55 @@ class DiscoveryTests(unittest.TestCase):
             canonical_url("https://loja.example/produto?id=123"),
         )
 
-    def test_extracts_product_rating(self):
+    def test_extracts_product_rating_only_with_explicit_in_stock_offer(self):
         product = {
             "@type": "Product", "name": "Notebook", "sku": "B0ABC12345",
             "url": "https://www.amazon.com.br/dp/B0ABC12345",
             "aggregateRating": {"@type": "AggregateRating", "ratingValue": "4.7"},
-            "offers": {"price": "2999.90", "priceCurrency": "BRL"},
+            "offers": {
+                "@type": "Offer", "price": "2999.90", "priceCurrency": "BRL",
+                "availability": "https://schema.org/InStock",
+            },
         }
         obs = product_observation(product, "https://publisher.example/deal", "test")
         self.assertEqual(obs["product_rating"], 4.7)
         self.assertEqual(obs["category"], "informatica")
+
+    def test_rejects_price_without_explicit_offer_evidence(self):
+        cases = [
+            {"@type": "Product", "name": "Notebook", "sku": "B0ABC12345",
+             "url": "https://www.amazon.com.br/dp/B0ABC12345", "price": "2999.90"},
+            {"@type": "Product", "name": "Notebook", "sku": "B0ABC12345",
+             "url": "https://www.amazon.com.br/dp/B0ABC12345",
+             "offers": {"price": "2999.90", "priceCurrency": "BRL"}},
+            {"@type": "Product", "name": "Notebook", "sku": "B0ABC12345",
+             "url": "https://www.amazon.com.br/dp/B0ABC12345",
+             "offers": {"price": "2999.90", "availability": "https://schema.org/InStock"}},
+            {"@type": "Product", "name": "Notebook", "sku": "B0ABC12345",
+             "url": "https://www.amazon.com.br/dp/B0ABC12345",
+             "offers": {"price": "2999.90", "priceCurrency": "BRL",
+                        "availability": "https://schema.org/OutOfStock"}},
+        ]
+        for product in cases:
+            with self.subTest(product=product):
+                self.assertIsNone(product_observation(
+                    product, "https://publisher.example/deal", "test"
+                ))
+
+    def test_selects_in_stock_offer_when_multiple_offers_exist(self):
+        product = {
+            "@type": "Product", "name": "Mouse Gamer", "sku": "B0ABC12345",
+            "url": "https://www.amazon.com.br/dp/B0ABC12345",
+            "offers": [
+                {"price": "79.90", "priceCurrency": "BRL",
+                 "availability": "https://schema.org/OutOfStock"},
+                {"price": "89.90", "priceCurrency": "BRL",
+                 "availability": "https://schema.org/InStock"},
+            ],
+        }
+        obs = product_observation(product, "https://publisher.example/deal", "test")
+        self.assertEqual(obs["price"], 89.90)
+        self.assertEqual(obs["availability"], "in_stock")
 
     def test_discovery_distributes_entries_across_feeds_and_caps_decoding(self):
         feed_one = """<rss><channel><item><title>Oferta notebook gamer R$ 2.000</title><link>https://news.google.com/rss/articles/one</link><source>Publisher One</source></item><item><title>Oferta notebook gamer R$ 1.900</title><link>https://news.google.com/rss/articles/one-b</link></item></channel></rss>""".encode("utf-8")
