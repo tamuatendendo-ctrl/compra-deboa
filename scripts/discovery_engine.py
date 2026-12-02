@@ -439,6 +439,23 @@ def robots_allowed(url, allowed, timeout=12):
         return False
     return policy.can_fetch(USER_AGENT, url)
 
+def fetch_feed_data(feed, feed_allowed, timeout=12):
+    """Retry único e limitado para 429/5xx, respeitando Retry-After quando disponível."""
+    for attempt in range(2):
+        try:
+            return safe_fetch(feed, feed_allowed, timeout)
+        except urllib.error.HTTPError as exc:
+            if attempt or (exc.code != 429 and exc.code not in (500, 502, 503, 504)):
+                raise
+            retry_after = None
+            try:
+                retry_after = float(exc.headers.get("Retry-After", ""))
+            except (TypeError, ValueError, AttributeError):
+                retry_after = None
+            time.sleep(min(3.0, max(1.0, retry_after if retry_after is not None else 1.5)))
+    raise urllib.error.URLError("feed indisponível após retry limitado")
+
+
 def search_feed_url(query):
     query = str(query or "").strip()
     if not re.search(r"\bwhen:\d+[hdw]?", query, re.I):
@@ -461,7 +478,7 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
             if parsed_feed.scheme != "https" or not feed_host:
                 raise ValueError("feed precisa usar HTTPS")
             feed_allowed = {"news.google.com", "www.google.com", "google.com"} if feed_host.endswith("google.com") else {feed_host}
-            data, _ = safe_fetch(feed, feed_allowed, timeout)
+            data, _ = fetch_feed_data(feed, feed_allowed, timeout)
             entries = feed_entries(data)
             result.feeds_read += 1
             entries.sort(
