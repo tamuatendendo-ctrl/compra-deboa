@@ -1,6 +1,6 @@
 """Pesquisa feeds RSS públicos e extrai dados estruturados de páginas autorizadas."""
 from __future__ import annotations
-import http.client, ipaddress, json, os, re, socket, urllib.error, urllib.parse, urllib.request, urllib.robotparser
+import http.client, ipaddress, json, os, re, socket, time, urllib.error, urllib.parse, urllib.request, urllib.robotparser
 import xml.etree.ElementTree as ET
 from product_identity import identify_product
 from datetime import datetime, timezone
@@ -62,6 +62,7 @@ class DiscoveryResult:
     def __init__(self):
         self.leads, self.observations, self.errors = [], [], []
         self.feeds_read = self.entries_seen = self.pages_fetched = self.pages_skipped = 0
+        self.google_resolutions_attempted = self.google_resolutions_succeeded = 0
 
 
 def normalize_text(value):
@@ -455,77 +456,128 @@ def robots_allowed(url, allowed, timeout=12):
         return False
     return policy.can_fetch(USER_AGENT, url)
 
-def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=40, timeout=12):
+def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=40, timeout=12, max_google_resolutions=8):
     result = DiscoveryResult()
     allowed = {d.lower().strip().lstrip(".") for d in (allowed_domains or set()) if d.strip()}
     feeds = [SEARCH_RSS.format(query=urllib.parse.quote_plus(q)) for q in (queries or DEFAULT_QUERIES)] + (extra_feeds or [])
-    seen, product_keys = set(), set()
+    feed_batches = []
+
+    # Lê todas as fontes antes de selecionar leads para evitar que a primeira
+    # consulta monopolize o limite e esconda categorias das consultas seguintes.
     for feed in feeds:
-        if result.entries_seen >= max_entries:
-            break
         try:
-            feed_host = (urlsplit(feed).hostname or "").lower()
+            parsed_feed = urlsplit(feed)
+            feed_host = (parsed_feed.hostname or "").lower()
+            if parsed_feed.scheme != "https" or not feed_host:
+                raise ValueError("feed precisa usar HTTPS")
             feed_allowed = {"news.google.com", "www.google.com", "google.com"} if feed_host.endswith("google.com") else {feed_host}
             data, _ = safe_fetch(feed, feed_allowed, timeout)
-            entries = feed_entries(data); result.feeds_read += 1
+            entries = feed_entries(data)
+            result.feeds_read += 1
+            entries.sort(
+                key=lambda item: (
+                    score_lead(item["title"], item.get("source", ""), parse_brl_price(item["title"]), item.get("published_at"))["score"],
+                    item.get("published_at") or "",
+                ),
+                reverse=True,
+            )
+            feed_batches.append(entries[:max_entries])
         except Exception as exc:
-            result.errors.append(f"feed: {type(exc).__name__}: {str(exc)[:160]}"); continue
-        for entry in entries:
-            if result.entries_seen >= max_entries: break
-            target = unwrap_google(entry["url"])
-            if (urlsplit(target).hostname or "").endswith("news.google.com"):
+            result.errors.append(f"feed: {type(exc).__name__}: {str(exc)[:160]}")
+
+    # Round-robin: uma oportunidade por feed antes de consumir a segunda da mesma fonte.
+    ordered_entries = []
+    for position in range(max_entries):
+        for batch in feed_batches:
+            if position < len(batch):
+                ordered_entries.append(batch[position])
+                if len(ordered_entries) >= max_entries:
+                    break
+        if len(ordered_entries) >= max_entries:
+            break
+
+    seen, product_keys = set(), set()
+    resolutions_attempted = 0
+    for entry in ordered_entries:
+        target = unwrap_google(entry["url"])
+        if (urlsplit(target).hostname or "").endswith("news.google.com"):
+            if resolutions_attempted < max_google_resolutions:
+                if resolutions_attempted:
+                    time.sleep(0.5)
+                resolutions_attempted += 1
                 resolved = resolve_google_news_url(target, timeout)
                 if resolved:
                     target = resolved
-            dedupe_key = canonical_url(target)
-            if dedupe_key in seen: continue
-            seen.add(dedupe_key); result.entries_seen += 1
-            p = urlsplit(target)
-            detected_price = parse_brl_price(entry["title"])
-            ranking = score_lead(entry["title"], entry.get("source", ""), detected_price, entry.get("published_at"))
-            lead = {"title": entry["title"][:500], "url": target, "source": entry["source"][:120],
-                    "domain": (p.hostname or "").lower(), "detected_price": detected_price,
-                    "published_at": entry.get("published_at"), "category": ranking["category"],
-                    "discovery_score": ranking["score"], "signals": ranking["signals"],
-                    "age_hours": ranking["age_hours"], "status": "lead_only"}
-            is_google_redirect = bool(p.hostname and p.hostname.endswith("news.google.com"))
-            if is_google_redirect:
-                result.pages_skipped += 1; lead["status"] = "google_news_link_unresolved"; result.leads.append(lead); continue
-            if not allowed or not host_allowed(p.hostname or "", allowed):
-                result.pages_skipped += 1; result.leads.append(lead); continue
-            if not robots_allowed(target, allowed, timeout):
-                result.pages_skipped += 1; lead["status"] = "blocked_by_robots"; result.leads.append(lead); continue
-            try:
-                fetch_allowlist = allowed | {"news.google.com", "www.google.com", "google.com"}
-                raw, final_url = safe_fetch(target, fetch_allowlist, timeout)
-                final_host = (urlsplit(final_url).hostname or "").lower()
-                if not host_allowed(final_host, allowed):
-                    raise ValueError("página de destino não pertence à allowlist configurada")
-                result.pages_fetched += 1
-                html = raw.decode("utf-8", errors="replace")
-                for product in extract_jsonld_products(html):
-                    obs = product_observation(product, final_url, "rss:" + (urlsplit(final_url).hostname or "source"))
-                    if obs:
-                        key = (obs["marketplace"], obs["external_id"])
-                        if key not in product_keys: product_keys.add(key); result.observations.append(obs)
-                        lead["status"] = "structured_product_found"
-                        identity = identify_product(obs["title"], obs["marketplace"], obs["external_id"])
-                        lead["product"] = {
-                            **{k: obs[k] for k in ("marketplace", "external_id", "title", "price", "product_url")},
-                            "brand": identity["brand"],
-                            "model_tokens": identity["model_tokens"],
-                            "variant_tokens": identity["variant_tokens"],
-                            "identity_key": identity["identity_key"],
-                            "model_variant_key": identity["model_variant_key"],
-                            "identity_basis": identity["identity_basis"],
-                            "auto_merge_safe": identity["auto_merge_safe"],
-                        }
-                        break
-                else: lead["status"] = "page_without_supported_product_data"
-            except Exception as exc:
-                result.errors.append(f"page {p.hostname}: {type(exc).__name__}: {str(exc)[:120]}")
-                lead["status"] = "fetch_failed_or_blocked"
+        dedupe_key = canonical_url(target)
+        if dedupe_key in seen:
+            continue
+        seen.add(dedupe_key)
+        result.entries_seen += 1
+        p = urlsplit(target)
+        detected_price = parse_brl_price(entry["title"])
+        ranking = score_lead(entry["title"], entry.get("source", ""), detected_price, entry.get("published_at"))
+        lead = {
+            "title": entry["title"][:500], "url": target,
+            "source": entry["source"][:120], "domain": (p.hostname or "").lower(),
+            "detected_price": detected_price, "published_at": entry.get("published_at"),
+            "category": ranking["category"], "discovery_score": ranking["score"],
+            "signals": ranking["signals"], "age_hours": ranking["age_hours"],
+            "status": "lead_only",
+        }
+        if p.hostname and p.hostname.endswith("news.google.com"):
+            result.pages_skipped += 1
+            lead["status"] = "google_news_link_unresolved"
             result.leads.append(lead)
+            continue
+        if not allowed or not host_allowed(p.hostname or "", allowed):
+            result.pages_skipped += 1
+            result.leads.append(lead)
+            continue
+        if not robots_allowed(target, allowed, timeout):
+            result.pages_skipped += 1
+            lead["status"] = "blocked_by_robots"
+            result.leads.append(lead)
+            continue
+        try:
+            raw, final_url = safe_fetch(target, allowed, timeout)
+            final_host = (urlsplit(final_url).hostname or "").lower()
+            if not host_allowed(final_host, allowed):
+                raise ValueError("página de destino não pertence à allowlist configurada")
+            result.pages_fetched += 1
+            html = raw.decode("utf-8", errors="replace")
+            for product in extract_jsonld_products(html):
+                obs = product_observation(product, final_url, "rss:" + (urlsplit(final_url).hostname or "source"))
+                if obs:
+                    key = (obs["marketplace"], obs["external_id"])
+                    if key not in product_keys:
+                        product_keys.add(key)
+                        result.observations.append(obs)
+                    identity = identify_product(obs["title"], obs["marketplace"], obs["external_id"])
+                    lead["status"] = "structured_product_found"
+                    lead["product"] = {
+                        **{k: obs[k] for k in ("marketplace", "external_id", "title", "price", "product_url")},
+                        "brand": identity["brand"],
+                        "model_tokens": identity["model_tokens"],
+                        "variant_tokens": identity["variant_tokens"],
+                        "identity_key": identity["identity_key"],
+                        "model_variant_key": identity["model_variant_key"],
+                        "identity_basis": identity["identity_basis"],
+                        "auto_merge_safe": identity["auto_merge_safe"],
+                    }
+                    break
+            else:
+                lead["status"] = "page_without_supported_product_data"
+        except Exception as exc:
+            result.errors.append(f"page {p.hostname}: {type(exc).__name__}: {str(exc)[:120]}")
+            lead["status"] = "fetch_failed_or_blocked"
+        result.leads.append(lead)
+
+    result.google_resolutions_attempted = resolutions_attempted
+    result.google_resolutions_succeeded = sum(
+        1 for lead in result.leads
+        if lead.get("domain") and not lead["domain"].endswith("news.google.com")
+        and lead.get("source") and lead.get("url")
+    )
     result.leads.sort(key=lambda item: (item.get("discovery_score", 0), item.get("published_at") or ""), reverse=True)
     return result
 
