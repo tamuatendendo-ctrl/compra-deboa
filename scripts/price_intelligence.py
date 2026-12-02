@@ -1,6 +1,7 @@
 """Análise conservadora de histórico de preços para o Garimpeiro."""
 from __future__ import annotations
 from datetime import datetime, timedelta, timezone
+from math import isfinite
 from statistics import median
 from typing import Iterable
 
@@ -31,8 +32,8 @@ def analyze_price_history(
     Entradas precisam conter price/final_price e observed_at. Datas futuras,
     preços inválidos e observações fora da janela são ignorados.
     """
-    if isinstance(current_price, bool) or not isinstance(current_price, (int, float)) or current_price <= 0:
-        raise ValueError("current_price precisa ser maior que zero")
+    if isinstance(current_price, bool) or not isinstance(current_price, (int, float)) or not isfinite(current_price) or current_price <= 0:
+        raise ValueError("current_price precisa ser um número finito maior que zero")
     if lookback_days < 1 or min_observations < 2:
         raise ValueError("janela e mínimo de observações inválidos")
     now = as_of or datetime.now(timezone.utc)
@@ -47,7 +48,7 @@ def analyze_price_history(
             continue
         price = item.get("final_price", item.get("price"))
         observed = _timestamp(item.get("observed_at"))
-        if isinstance(price, bool) or not isinstance(price, (int, float)) or price <= 0 or observed is None:
+        if isinstance(price, bool) or not isinstance(price, (int, float)) or not isfinite(price) or price <= 0 or observed is None:
             continue
         if observed < cutoff or observed > now:
             continue
@@ -59,8 +60,13 @@ def analyze_price_history(
     highest = max(values) if values else None
     current_vs_median = round((baseline - current_price) / baseline * 100, 2) if baseline else None
     current_vs_lowest = round((lowest - current_price) / lowest * 100, 2) if lowest else None
+    try:
+        reference_value = float(suspicious_reference_price) if suspicious_reference_price is not None else None
+    except (TypeError, ValueError):
+        reference_value = None
     reference_suspicious = bool(
-        baseline and suspicious_reference_price and suspicious_reference_price > baseline * 1.25
+        baseline and reference_value is not None and isfinite(reference_value)
+        and reference_value > baseline * 1.25
     )
     return {
         "observations_used": len(values),
