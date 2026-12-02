@@ -47,7 +47,17 @@ def check_endpoint(base_url, token, path, timeout=15):
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            body = json.loads(response.read().decode("utf-8"))
+            raw = response.read()
+            try:
+                json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                return {
+                    "endpoint": path,
+                    "ok": False,
+                    "status": response.status,
+                    "error": "invalid_json_response",
+                    "body_preview": raw[:500].decode("utf-8", errors="replace"),
+                }
             return {"endpoint": path, "ok": response.status == 200, "status": response.status, "error": None}
     except urllib.error.HTTPError as exc:
         try:
