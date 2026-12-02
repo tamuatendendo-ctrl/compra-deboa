@@ -186,12 +186,7 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(classify_category("Smart TV 55 polegadas OLED"), "audio_video")
 
     def test_default_search_strategy_uses_only_auxiliary_deal_communities(self):
-        self.assertEqual(len(DEFAULT_QUERIES), 2)
-        self.assertTrue(any("gatry.com" in query for query in DEFAULT_QUERIES))
-        self.assertTrue(any("hardmob.com.br" in query for query in DEFAULT_QUERIES))
-        self.assertTrue(all("site:" in query for query in DEFAULT_QUERIES))
-        self.assertFalse(any("oficinadanet" in query for query in DEFAULT_QUERIES))
-        self.assertFalse(any("promobit.com.br" in query for query in DEFAULT_QUERIES))
+        self.assertEqual(DEFAULT_QUERIES, [])
 
     def test_discovery_accepts_only_physical_product_promotions(self):
         self.assertTrue(is_product_promotion_candidate("Oferta notebook Lenovo por R$ 2.999"))
