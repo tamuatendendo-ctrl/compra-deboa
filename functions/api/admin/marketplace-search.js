@@ -5,7 +5,7 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
 
 function previewOnly(request) {
   try {
-    return /^[a-z0-9-]+\\.compra-deboa\\.pages\\.dev$/.test(new URL(request.url).hostname.toLowerCase());
+    return /^[a-z0-9-]+\.compra-deboa\.pages\.dev$/.test(new URL(request.url).hostname.toLowerCase());
   } catch {
     return false;
   }
@@ -21,11 +21,11 @@ export async function onRequestGet({ request, env }) {
   if (!authorized(request, env)) return json({ error: "unauthorized" }, 401);
 
   const params = new URL(request.url).searchParams;
-  const query = (params.get("q") || "").replace(/\\s+/g, " ").trim();
+  const query = (params.get("q") || "").replace(/\s+/g, " ").trim();
   const rawLimit = params.get("limit") || "10";
   const limit = Number(rawLimit);
   if (query.length < 3 || query.length > 120) return json({ error: "invalid_query" }, 400);
-  if (!/^\\d+$/.test(rawLimit) || !Number.isInteger(limit) || limit < 1 || limit > 20) {
+  if (!/^\d+$/.test(rawLimit) || !Number.isInteger(limit) || limit < 1 || limit > 20) {
     return json({ error: "invalid_limit" }, 400);
   }
 
@@ -59,7 +59,7 @@ export async function onRequestGet({ request, env }) {
       available_quantity: Number.isFinite(Number(item.available_quantity)) ? Number(item.available_quantity) : null,
       free_shipping: Boolean(item.shipping?.free_shipping),
       official_store_name: String(item.official_store_name || ""),
-    })).filter(item => /^MLB-?\\d{6,}$/i.test(item.id) && item.title && /^https:\\/\\/(?:www\\.)?mercadolivre\\.com\\.br\\//i.test(item.permalink));
+    })).filter(item => /^MLB-?\d{6,}$/i.test(item.id) && item.title && /^https:\/\/(?:www\.)?mercadolivre\.com\.br\//i.test(item.permalink));
 
     return json({
       provider: "Mercado Livre",
