@@ -92,3 +92,11 @@ O módulo `scripts/affiliate_verifier.py` compara o ID externo esperado com o id
 - Domínios desconhecidos, URLs encurtadas ainda não resolvidas, IDs ausentes e formatos ambíguos permanecem pendentes.
 - Divergência inequívoca de ID retorna `invalid`; igualdade exata retorna `verified`.
 - O módulo não faz requisições HTTP e não segue redirects. Ele só pode receber uma URL final obtida por uma etapa de rede segura. Assim, não marca links como verificados por mera semelhança de host.
+
+### Verificação online controlada
+- `POST /api/admin/verify-affiliate` recebe `{ "link_id": <id> }` e exige `Authorization: Bearer <ADMIN_TOKEN>`.
+- O endpoint tenta resolver redirects manualmente, com limite de seis requisições e timeout por chamada.
+- Cada salto HTTPS precisa permanecer em hosts previamente permitidos do marketplace correspondente; não segue redirects para hosts arbitrários.
+- Só atualiza para `verified` quando o ID extraído da URL final coincide exatamente com o ID externo armazenado.
+- Destino divergente vira `invalid`; erro de rede, bloqueio, host intermediário não permitido, URL sem padrão reconhecido ou ID externo ausente permanecem `pending`.
+- Essa verificação é propositalmente conservadora: alguns links legítimos podem exigir revisão manual se o marketplace usar uma cadeia de redirects fora da allowlist.
