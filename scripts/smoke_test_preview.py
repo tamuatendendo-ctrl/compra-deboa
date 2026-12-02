@@ -13,7 +13,7 @@ USER_AGENT = "CompraDeBoa-Garimpeiro-PreviewSmoke/1.0"
 ENDPOINTS = (
     "/api/admin/offers?limit=1",
     "/api/admin/affiliate-links?limit=1",
-    "/api/admin/leads?limit=1",
+    "/api/admin/leads?review_status=all&limit=100",
     "/api/admin/source-performance?days=7",
     "/api/admin/marketplace-tasks?limit=1",
 )
@@ -49,7 +49,7 @@ def check_endpoint(base_url, token, path, timeout=15):
         with urllib.request.urlopen(request, timeout=timeout) as response:
             raw = response.read()
             try:
-                json.loads(raw.decode("utf-8"))
+                data = json.loads(raw.decode("utf-8"))
             except (UnicodeDecodeError, json.JSONDecodeError):
                 return {
                     "endpoint": path,
@@ -58,7 +58,20 @@ def check_endpoint(base_url, token, path, timeout=15):
                     "error": "invalid_json_response",
                     "body_preview": raw[:500].decode("utf-8", errors="replace"),
                 }
-            return {"endpoint": path, "ok": response.status == 200, "status": response.status, "error": None}
+            result = {"endpoint": path, "ok": response.status == 200, "status": response.status, "error": None}
+            if path.startswith("/api/admin/leads?"):
+                leads = data.get("leads", []) if isinstance(data, dict) else []
+                hint_count = sum(
+                    1 for lead in leads
+                    if isinstance(lead, dict)
+                    and isinstance(lead.get("product"), dict)
+                    and lead["product"].get("marketplace_hint") in {"amazon", "shopee", "mercado-livre"}
+                )
+                result["marketplace_hints_persisted"] = hint_count
+                if leads and hint_count == 0:
+                    result["ok"] = False
+                    result["error"] = "marketplace_hint_not_persisted"
+            return result
     except urllib.error.HTTPError as exc:
         try:
             body = exc.read(2000).decode("utf-8", errors="replace")
