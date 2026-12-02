@@ -67,15 +67,15 @@ Não se presume histórico anterior à implantação. A comparação de 30/90 di
 - A suíte `tests/test_garimpeiro.py` valida a importação integral do catálogo, unicidade de URLs, bloqueio de publicação com link pendente, consistência marketplace/ID e publicação após verificação.
 - O workflow `.github/workflows/garimpeiro-tests.yml` executa os testes em pushes da branch de desenvolvimento e em pull requests para `main`.
 - Triggers no próprio D1 impedem associar um link a produto de outro marketplace/ID e impedem inserir ou atualizar uma oferta para `published` sem link afiliado `verified`.
-- A suíte ainda precisa executar no GitHub Actions para confirmar o resultado no ambiente CI. A migration deve ser aplicada em banco local antes de qualquer D1 remoto.
+- Última execução confirmada no GitHub Actions: validação de sintaxe Python, sintaxe das Pages Functions, testes Node e testes Python/SQLite concluídos com sucesso. A migration ainda precisa ser aplicada no D1 de preview para validar a integração real.
 
 ## Endpoints iniciais
 - `GET /api/offers`: retorna apenas ofertas com status `published`, produto ativo, link afiliado `verified` e `expires_at` explícito ainda vigente. Ofertas sem prazo de expiração não são exibidas. Resposta limitada a 100 itens e cache público curto.
 - `GET /api/admin/affiliate-links`: lista links pendentes; exige `Authorization: Bearer <ADMIN_TOKEN>` e não armazena o segredo no repositório.
-- `POST /api/admin/expire-offers`: expira ofertas publicadas cujo `expires_at` já venceu; exige `Authorization: Bearer <ADMIN_TOKEN>`. Não publica nem aprova ofertas.
-- Ambos exigem binding D1 chamado `DB`. O endpoint administrativo exige secret `ADMIN_TOKEN`.
+- `POST /api/admin/expire-offers`: expira ofertas publicadas cujo `expires_at` já venceu; converte o valor com `datetime()` para comparar corretamente timestamps ISO 8601 e UTC; exige `Authorization: Bearer <ADMIN_TOKEN>`. Não publica nem aprova ofertas.
+- Os endpoints que consultam o D1 exigem binding chamado `DB`. Os endpoints administrativos exigem secret `ADMIN_TOKEN`.
 - A fila é somente leitura nesta etapa. O endpoint `POST /api/admin/ingest-observations` aceita lotes autenticados de até 100 observações, valida marketplace/ID externo/preço/estoque/timestamp e grava produto + histórico no D1. Ele não cria ofertas aprovadas nem publica produtos.
-- A integração com o front-end está deliberadamente pendente até que o D1 seja provisionado e a API passe pelos testes de integração. A vitrine atual permanece intacta.
+- A integração do front-end com a API dinâmica ainda está pendente: depende do D1 de preview provisionado, de ofertas reais aprovadas e da validação ponta a ponta. A vitrine estática atual permanece intacta e não é substituída automaticamente.
 
 ## Motor de avaliação de ofertas
 O módulo `scripts/offer_engine.py` calcula preço final (incluindo frete e cupom), desconto contra referência, comparação com mediana do histórico, disponibilidade, reputação do vendedor e estado do link afiliado.
@@ -116,7 +116,7 @@ O módulo `scripts/affiliate_verifier.py` compara o ID externo esperado com o id
 ## Expiração de ofertas
 - A rotina autenticada `POST /api/admin/expire-offers` atualiza para `expired` ofertas com status `published` e `expires_at <= datetime('now')`.
 - O endpoint é idempotente: uma oferta expirada deixa de corresponder ao filtro na chamada seguinte.
-- A API pública também exige `expires_at` não nulo e futuro; portanto, uma oferta sem prazo explícito não é exibida mesmo antes da rotina de limpeza.
+- A API pública também exige `expires_at` não nulo e futuro, convertendo ISO 8601 com `datetime()` antes da comparação; portanto, uma oferta sem prazo explícito não é exibida mesmo antes da rotina de limpeza.
 - O endpoint ainda precisa ser conectado a um agendamento no Cloudflare/GitHub Actions após configuração de ambiente. Nenhum agendamento remoto foi ativado nesta etapa.
 
 
