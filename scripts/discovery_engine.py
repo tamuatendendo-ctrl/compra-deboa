@@ -267,10 +267,29 @@ def parse_brl_price(value):
         return round(float(value), 2) if value > 0 else None
     if not isinstance(value, str):
         return None
-    match = PRICE_RE.search(unescape(value).replace("\xa0", " "))
-    if not match:
-        return None
-    raw = match.group(1)
+    text = unescape(value).replace("\xa0", " ")
+
+    # Preço com R$ tem precedência absoluta sobre números de modelo, RAM,
+    # capacidade e especificações. Quando há preço antigo e atual, o último
+    # valor monetário é o preço anunciado após o "por".
+    currency_matches = list(CURRENCY_PRICE_RE.finditer(text))
+    raw = currency_matches[-1].group(1) if currency_matches else None
+
+    if raw is None:
+        # Fallback conservador: valores decimais ou com separador de milhar.
+        # Inteiros soltos (RTX 3050, 16 GB, 144 Hz) não são tratados como preço.
+        fallback_matches = list(FALLBACK_PRICE_RE.finditer(text))
+        if fallback_matches:
+            raw = fallback_matches[-1].group(1)
+        else:
+            plain_price = re.search(r"\b(?:por|preco|preço|valor)\s+(\d{1,6})(?![\w])", text, re.I)
+            if plain_price:
+                raw = plain_price.group(1)
+            elif re.fullmatch(r"\s*\d{1,6}\s*", text):
+                raw = text.strip()
+            else:
+                return None
+
     if "," in raw:
         normalized = raw.replace(".", "").replace(",", ".")
     elif re.fullmatch(r"\d{1,3}(?:\.\d{3})+", raw):
