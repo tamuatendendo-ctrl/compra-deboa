@@ -67,8 +67,8 @@ class GarimpeiroTests(unittest.TestCase):
         with self.assertRaisesRegex(sqlite3.IntegrityError, "verified affiliate"):
             self.db.execute(
                 """INSERT INTO offers
-                (offer_id, product_key, status, current_price)
-                VALUES ('offer-pending', ?, 'published', 10)""",
+                (offer_id, product_key, status, current_price, expires_at)
+                VALUES ('offer-pending', ?, 'published', 10, datetime('now', '+1 day'))""",
                 (product_key,),
             )
 
