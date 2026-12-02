@@ -177,6 +177,38 @@ class GarimpeiroTests(unittest.TestCase):
         with self.assertRaisesRegex(sqlite3.IntegrityError, "requires a valid expiration"):
             self.db.execute("UPDATE offers SET expires_at=NULL WHERE offer_id='offer-expiry'")
 
+    def test_iso8601_expiration_comparison_expires_only_past_offers(self):
+        self.import_catalog()
+        product_key = self.db.execute(
+            "SELECT product_key FROM products LIMIT 1"
+        ).fetchone()[0]
+        self.db.execute(
+            "UPDATE affiliate_links SET verification_status='verified' WHERE product_key=?",
+            (product_key,),
+        )
+        past = self.db.execute(
+            "SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 hour')"
+        ).fetchone()[0]
+        future = self.db.execute(
+            "SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+1 hour')"
+        ).fetchone()[0]
+        self.db.executemany(
+            """INSERT INTO offers
+            (offer_id, product_key, status, current_price, expires_at)
+            VALUES (?, ?, 'published', 10, ?)""",
+            [("offer-iso-past", product_key, past), ("offer-iso-future", product_key, future)],
+        )
+        self.db.execute(
+            """UPDATE offers SET status='expired'
+            WHERE status='published' AND expires_at IS NOT NULL
+              AND datetime(expires_at) <= datetime('now')"""
+        )
+        statuses = dict(self.db.execute(
+            "SELECT offer_id, status FROM offers WHERE offer_id LIKE 'offer-iso-%'"
+        ).fetchall())
+        self.assertEqual(statuses["offer-iso-past"], "expired")
+        self.assertEqual(statuses["offer-iso-future"], "published")
+
     def test_verified_link_allows_publish(self):
         self.import_catalog()
         product_key, marketplace, external_id = self.db.execute(
