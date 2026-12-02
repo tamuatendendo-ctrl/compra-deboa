@@ -70,6 +70,19 @@
   <section class="panel">
     <div class="row"><h2 class="grow">Leads encontrados pelo robô</h2><span class="pill">Fila de revisão</span></div>
     <p class="small muted">Resultados de pesquisa persistidos no D1. Revisar ou ignorar um lead não publica produtos nem cria links afiliados.</p>
+    <div class="notice">
+      <strong>Captura manual de oportunidade</strong>
+      <p class="small">Cole uma promoção encontrada no Gatry, hardMOB ou outra fonte. O sistema registra o lead e prepara a busca nos marketplaces; não coleta a página automaticamente nem publica a oferta.</p>
+      <form id="manual-lead-form" class="row">
+        <select id="manual-lead-source" aria-label="Fonte da oportunidade">
+          <option value="gatry">Gatry</option><option value="hardmob">hardMOB</option><option value="outra">Outra fonte</option>
+        </select>
+        <input id="manual-lead-title" class="grow" required maxlength="500" placeholder="Nome exato do produto / promoção">
+        <input id="manual-lead-url" class="grow" required type="url" placeholder="https:// endereço da promoção">
+        <input id="manual-lead-price" type="number" min="0.01" step="0.01" placeholder="Preço anunciado (R$)">
+        <button id="manual-lead-submit" type="submit">Registrar oportunidade</button>
+      </form>
+    </div>
     <div class="row" style="margin:12px 0">
       <input id="leads-search" class="grow" type="search" placeholder="Buscar produto ou palavra-chave">
       <select id="leads-status" aria-label="Status dos leads"><option value="new">Novos</option><option value="all">Todos</option><option value="reviewed">Revisados</option><option value="ignored">Ignorados</option></select>
