@@ -5,6 +5,8 @@ on:
     branches: [feature/garimpeiro-foundation]
     paths:
       - "scripts/marketplace_search_tasks.py"
+      - "scripts/serpapi_marketplace_search.py"
+      - "tests/test_serpapi_marketplace_search.py"
       - "admin/garimpeiro.html"
       - "admin/garimpeiro.js"
       - "functions/api/admin/register-marketplace-match.js"
@@ -35,6 +37,7 @@ jobs:
       - name: Discover public promotion leads
         env:
           GARIMPEIRO_ALLOWED_DOMAINS: ${{ secrets.GARIMPEIRO_ALLOWED_DOMAINS }}
+          SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
         run: python scripts/discover_offers.py --output-dir artifacts/discovery --max-entries 40
       - name: Ingest normalized observations into Preview
         env:
