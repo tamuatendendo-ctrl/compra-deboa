@@ -260,4 +260,22 @@ class DiscoveryTests(unittest.TestCase):
                 self.assertEqual(classify_category(title), expected)
 
 
+
+    def test_remaining_live_gatry_lead_categories(self):
+        from discovery_engine import classify_category
+        cases = {
+            "Buró, Cocô - O Jogo, 2-5 jogadores": "games",
+            "Coleção Aprenda com Diversão na Selva": "livros",
+            "Papel Recicle A4 Multiuso 75g": "papelaria",
+            "Sérum Facial Nivea Luminous630 Skin Glow": "beleza",
+            "Barbatanas de mão especiais de silicone": "esporte",
+            "John Frieda Go Blonder Lightening Shamp-245Ml": "beleza",
+            "John Frieda Soro Regular 50ml": "beleza",
+            "Coleção Minhas Primeiras 101 Palavras - Box com 3 Livrinhos": "livros",
+        }
+        for title, expected in cases.items():
+            with self.subTest(title=title):
+                self.assertEqual(classify_category(title), expected)
+
+
 if __name__ == "__main__": unittest.main()
