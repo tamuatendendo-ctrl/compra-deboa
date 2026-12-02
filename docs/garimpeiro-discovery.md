@@ -14,7 +14,8 @@ A identidade de produto extrai marca, modelo, capacidade e variante. Correspond�
 
 ## Arquivos
 
-- scripts/discovery_engine.py: pesquisa Google News e feeds RSS/Atom configurados, valida domínios, respeita robots.txt, extrai descrições e JSON-LD e normaliza produtos.
+- scripts/discovery_engine.py: pesquisa feeds RSS/Atom configurados, valida domínios, respeita robots.txt, extrai descrições e JSON-LD e normaliza produtos.
+- scripts/serpapi_marketplace_search.py: adaptador opcional de busca Google via SerpApi; pesquisa no máximo um lead por execução em rotação, aceita somente links diretos dos três marketplaces e registra candidatos para conferência, sem gerar observações ou publicar.
 - scripts/discover_offers.py: CLI que gera leads.json, observations.json e summary.json, incluindo métricas por fonte, categoria e status.
 - scripts/product_identity.py: normalização de marca/modelo/capacidade/variante e comparação conservadora de identidades, sem mesclagem automática por título.
 - scripts/price_intelligence.py: baseline de preços com mediana, menor/maior valor observado, desconto contra histórico e detecção de referência inflada.
@@ -36,6 +37,7 @@ A identidade de produto extrai marca, modelo, capacidade e variante. Correspond�
 Secrets opcionais no GitHub:
 
 - GARIMPEIRO_SEARCH_QUERIES: uma consulta por linha; se ausente, usa consultas padrão em português.
+- SERPAPI_API_KEY: opcional; habilita uma consulta de busca Google por execução, em rotação, usando o provedor externo SerpApi. O plano gratuito divulgado oferece 250 buscas/mês; a execução não consome buscas se o secret estiver ausente.
 - GARIMPEIRO_EXTRA_FEEDS: URLs HTTPS de feeds RSS/Atom adicionais, uma por linha.
 - GARIMPEIRO_ALLOWED_DOMAINS: domínios autorizados para leitura de páginas, separados por vírgula.
 - GARIMPEIRO_API_URL e GARIMPEIRO_ADMIN_TOKEN: endpoint e token do Preview para ingestão.
@@ -55,7 +57,7 @@ O produto descoberto não recebe link afiliado automaticamente. Sem link individ
 - Muitas páginas não expõem JSON-LD Product/Offer; nesses casos, o resultado fica como lead para revisão e não é cadastrado com dados incompletos.
 - A cobertura e a qualidade dependem das consultas, dos feeds, da indexação e dos domínios que autorizarem leitura automatizada.
 - A pesquisa de anúncios pode abrir buscas externas nos sites dos marketplaces para conferência humana. O sistema não deve apresentar essas páginas como resultados estruturados, nem afirmar que encontrou preço, estoque ou vendedor sem evidência efetivamente coletada.
-- Provedores independentes de dados de busca podem ser avaliados como camada opcional, desde que não exijam acesso às APIs oficiais dos marketplaces. Eles exigem credenciais próprias e podem ter custos; nenhum provedor está contratado ou configurado. A cobertura de Google Shopping não garante cobertura completa ou equivalência com os catálogos de Amazon, Shopee e Mercado Livre.
+- O adaptador SerpApi é opcional e usa o mecanismo Google Search para localizar páginas indexadas nos domínios dos marketplaces. Exige uma chave própria de SerpApi; não exige credenciais dos marketplaces. O adaptador faz no máximo uma consulta por execução, rotaciona os leads e só aceita links diretos com domínio de marketplace. A chave ainda precisa ser configurada no secret SERPAPI_API_KEY; sem ela, a rotina permanece desativada. O plano gratuito divulgado é de 250 buscas/mês. A indexação não garante cobertura completa, preço atualizado ou estoque.
 - Não fazer scraping de páginas de marketplace nem contornar login, CAPTCHA, paywall, robots.txt ou mecanismos anti-bot. Só coletar páginas quando houver autorização explícita e os controles de acesso permitirem.
 - A geração do link afiliado continua manual pelo portal correspondente. Nenhum provedor de busca cria ou comprova atribuição de afiliado.
 
