@@ -30,6 +30,18 @@ def main(argv=None):
     known = {x.get('lead_id') for x in result.leads}
     result.leads.extend(x for x in gatry_leads if x.get('lead_id') not in known)
     result.errors.extend(gatry_errors)
+
+    # Provedor externo opcional: uma consulta por execução, em rotação, sem APIs dos marketplaces.
+    from serpapi_marketplace_search import discover_one_rotating
+    serpapi_key = os.getenv("SERPAPI_API_KEY", "").strip()
+    if serpapi_key:
+        serpapi_leads, serpapi_status = discover_one_rotating(result.leads, serpapi_key, rotation_seed)
+        known.update(x.get("lead_id") for x in result.leads)
+        result.leads.extend(x for x in serpapi_leads if x.get("lead_id") not in known)
+    else:
+        serpapi_leads = []
+        serpapi_status = {"status": "not_configured", "queries": 0, "results": 0}
+
     out = Path(args.output_dir); out.mkdir(parents=True, exist_ok=True)
     (out / "leads.json").write_text(json.dumps(result.leads, ensure_ascii=False, indent=2), encoding="utf-8")
     # Sem APIs dos marketplaces: gerar URLs de busca para localização manual do anúncio exato.
@@ -50,6 +62,7 @@ def main(argv=None):
     summary["direct_sources"] = {
         "gatry": {"status": "ok" if gatry_ok else "error", "leads": len(gatry_leads), "errors": gatry_errors},
         "hardmob": {"status": "disabled_pending_public_access_and_policy_check", "leads": 0},
+        "serpapi_google": {**serpapi_status, "leads": len(serpapi_leads)},
     }
     summary["marketplace_hint_counts"] = {hint: sum(1 for lead in result.leads if lead.get("marketplace_hint") == hint) for hint in ("amazon", "shopee", "mercado-livre")}
     summary["lead_samples"] = [{"title": lead.get("title"), "price": lead.get("detected_price"), "marketplace_hint": lead.get("marketplace_hint"), "url": lead.get("url")} for lead in result.leads[:10]]
