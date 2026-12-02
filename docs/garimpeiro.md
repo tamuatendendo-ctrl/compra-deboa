@@ -134,3 +134,14 @@ O módulo `scripts/affiliate_verifier.py` compara o ID externo esperado com o id
 - Não existe requisição HTTP, scraping ou coleta implícita. Um adaptador real só poderá ser registrado explicitamente após a fonte autorizada, autenticação e limites de uso serem definidos.
 - O coletor apenas retorna observações; persistência continua separada no endpoint autenticado de ingestão. Coletar não aprova nem publica ofertas.
 - Testes cobrem o estado desabilitado padrão, registro explícito, prevenção de duplicidade e rejeição de marketplaces não suportados.
+
+
+## Avaliação de ofertas a partir do D1
+- `POST /api/admin/evaluate-offers` exige `Authorization: Bearer <ADMIN_TOKEN>` e o binding D1 `DB`.
+- O endpoint busca a observação mais recente de cada produto, calcula histórico com até 30 observações e avalia desconto contra preço de referência e mediana histórica, idade do preço, estoque, avaliação do produto e verificação do link afiliado.
+- Processa até 100 produtos por chamada, em ordem de `product_key`. Para continuar, envie `after_product_key` com o valor de `next_cursor` retornado.
+- Cria/atualiza ofertas com identificador determinístico `auto:<product_key>`, evitando duplicação a cada execução.
+- Atualiza somente ofertas existentes em `candidate`, `pending_affiliate` ou `approved`; não reabre ofertas expiradas/rejeitadas nem sobrescreve publicadas.
+- O resultado possível é `candidate`, `pending_affiliate` ou `approved`. A aprovação não publica: `publishable=false` e `published=0`.
+- O avaliador JavaScript é independente e coberto por testes Node no CI, incluindo preço vencido/futuro, histórico insuficiente, cupom, estoque e link afiliado.
+- O endpoint não foi executado contra D1 remoto; requer a migration aplicada e secret `ADMIN_TOKEN`.
