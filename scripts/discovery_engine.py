@@ -15,36 +15,28 @@ DEFAULT_FEEDS = []
 EXCLUDED_SOURCE_TERMS = ("promobit",)
 EXCLUDED_SOURCE_DOMAINS = ("promobit.com.br",)
 DEFAULT_QUERIES = [
-    '"oferta" OR "promoção" eletrônicos Brasil',
-    'site:hardmob.com.br/promocoes oferta OR cupom',
-    'site:pelando.com.br oferta',
-    'site:gatry.com/promocoes oferta OR cupom',
-    'desconto notebook OR laptop OR computador gamer Brasil',
-    'promoção smartphone OR celular OR tablet Brasil',
-    'oferta monitor OR teclado OR mouse gamer Brasil',
-    'promoção geladeira OR máquina de lavar OR air fryer Brasil',
-    'cupom desconto informática OR videogame Brasil',
-    '"menor preço" eletrônicos OR eletrodomésticos Brasil',
-    'promoção SSD OR memória RAM OR placa de vídeo Brasil',
-    'oferta notebook Lenovo OR Dell OR Acer OR Asus Brasil',
-    'promoção iPhone OR Samsung Galaxy OR Motorola Brasil',
-    'oferta TV 4K OR OLED OR QLED Brasil',
-    'promoção fone bluetooth OR headset OR soundbar Brasil',
-    'cupom cadeira gamer OR monitor gamer Brasil',
-    'oferta console PlayStation 5 OR Xbox OR Nintendo Switch Brasil',
-    'promoção ar condicionado OR ventilador Brasil',
-    'oferta máquina de lavar OR lava e seca Brasil',
-    'promoção cafeteira OR aspirador OR air fryer Brasil',
-    'oferta geladeira frost free Brasil',
-    'cupom desconto periféricos Logitech OR Razer OR HyperX Brasil',
-    'promoção impressora OR roteador OR webcam Brasil',
-    'oferta tablet Samsung OR iPad Brasil',
-    'preço baixo processador Ryzen OR Intel Core Brasil',
-    'oferta placa de vídeo RTX OR Radeon Brasil',
-    '"baixou de preço" eletrônicos Brasil',
-    '"menor preço histórico" notebook OR celular Brasil',
-    '"cupom funcionando" tecnologia Brasil',
-    '"oferta relâmpago" informática OR games Brasil',
+    'site:gatry.com/promocoes produto oferta desconto',
+    'site:hardmob.com.br/promocoes produto cupom desconto',
+    'oferta notebook gamer preço promoção',
+    'promoção smartphone celular preço desconto',
+    'oferta monitor teclado mouse gamer preço',
+    'promoção SSD memória RAM placa de vídeo preço',
+    'oferta console PlayStation Xbox Nintendo Switch preço',
+    'promoção TV 4K OLED QLED preço',
+    'oferta fone bluetooth headset soundbar preço',
+    'promoção geladeira máquina de lavar lava e seca preço',
+    'oferta air fryer cafeteira aspirador preço',
+    'promoção ar condicionado ventilador preço',
+    'cupom desconto ferramenta furadeira parafusadeira',
+    'promoção perfume secador barbeador preço',
+    'oferta bicicleta tênis corrida halter preço',
+    'promoção brinquedo LEGO Hot Wheels preço',
+    'oferta ração acessórios pet preço',
+    'promoção pneu acessórios automotivos preço',
+    'oferta mochila relógio tênis preço desconto',
+    'cupom produto eletrônico loja online Brasil',
+    'produto em promoção menor preço histórico Brasil',
+    'oferta relâmpago produto preço Brasil',
 ]
 CATEGORY_TERMS = {
     "informatica": ("notebook", "laptop", "pc gamer", "computador", "monitor", "ssd", "memoria ram", "placa de video"),
@@ -53,6 +45,14 @@ CATEGORY_TERMS = {
     "audio_video": ("smart tv", "soundbar", "fone", "caixa de som", "projetor"),
     "casa": ("air fryer", "fritadeira", "cafeteira", "aspirador", "liquidificador", "microondas", "geladeira", "fogao"),
     "eletrodomesticos": ("maquina de lavar", "lava e seca", "tv", "televisao", "ar condicionado", "ventilador"),
+    "cozinha": ("panela", "jogo de panelas", "cafeteira", "air fryer", "fritadeira", "forno eletrico", "microondas", "liquidificador"),
+    "ferramentas": ("furadeira", "parafusadeira", "serra eletrica", "lavadora de alta pressao", "ferramenta"),
+    "beleza": ("secador", "chapinha", "escova secadora", "barbeador", "aparador", "perfume", "skincare"),
+    "esporte": ("bicicleta", "esteira", "halter", "dumbbell", "tenis de corrida", "bola de futebol"),
+    "brinquedos": ("lego", "boneca", "hot wheels", "brinquedo", "playmobil"),
+    "pet": ("racao", "ração", "areia para gatos", "brinquedo para cachorro", "bebedouro pet"),
+    "acessorios_automotivos": ("pneu", "pneu aro", "multimidia automotiva", "camera veicular", "compressor automotivo", "acessorio automotivo"),
+    "moda": ("tenis", "tênis", "sapato", "mochila", "relogio", "relógio", "oculos", "óculos", "jaqueta"),
 }
 DEAL_TERMS = ("oferta", "promocao", "promoção", "desconto", "cupom", "menor preco", "menor preço", "black friday", "oferta relampago", "oferta relâmpago", "imperdivel", "imperdível", "baixou", "por apenas")
 EDITORIAL_TERMS = ("analise", "análise", "review", "unboxing", "vale a pena", "noticia", "notícia", "lancamento", "lançamento", "comparativo")
@@ -122,6 +122,15 @@ def score_lead(title, source="", detected_price=None, published_at=None):
         except (ValueError, TypeError):
             pass
     return {"score": max(0, min(100, score)), "category": category, "signals": signals, "age_hours": round(age_hours, 1) if age_hours is not None else None}
+
+
+def is_product_promotion_candidate(title, description=""):
+    """Aceita somente menções a produto físico identificável com intenção promocional."""
+    text = normalize_text(str(title or "") + " " + str(description or ""))
+    category = classify_category(text)
+    has_deal_signal = any(normalize_text(term) in text for term in DEAL_TERMS)
+    has_editorial_signal = any(normalize_text(term) in text for term in EDITORIAL_TERMS)
+    return category != "outros" and has_deal_signal and not has_editorial_signal
 
 
 def canonical_url(url):
@@ -513,6 +522,7 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
             entries = [
                 entry for entry in feed_entries(data)
                 if not any(term in normalize_text(entry.get("source", "")) for term in EXCLUDED_SOURCE_TERMS)
+                and is_product_promotion_candidate(entry.get("title", ""), entry.get("description", ""))
             ]
             result.feeds_read += 1
             entries.sort(
