@@ -416,6 +416,7 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
                             "model_tokens": identity["model_tokens"],
                             "variant_tokens": identity["variant_tokens"],
                             "identity_key": identity["identity_key"],
+                            "model_variant_key": identity["model_variant_key"],
                             "identity_basis": identity["identity_basis"],
                             "auto_merge_safe": identity["auto_merge_safe"],
                         }
