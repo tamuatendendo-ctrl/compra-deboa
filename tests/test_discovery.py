@@ -1,4 +1,7 @@
 import unittest
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from discovery_engine import extract_jsonld_products, marketplace_identity, parse_brl_price, product_observation
 
 class DiscoveryTests(unittest.TestCase):
@@ -15,6 +18,21 @@ class DiscoveryTests(unittest.TestCase):
     def test_marketplace_url_ids(self):
         self.assertEqual(marketplace_identity("https://produto.mercadolivre.com.br/MLB-1234567890-item", {}), ("mercado-livre","MLB1234567890"))
         self.assertEqual(marketplace_identity("https://shopee.com.br/item-i.12345.987654321", {}), ("shopee","987654321"))
+    def test_offer_url_identifies_marketplace_when_product_url_is_missing(self):
+        product = {
+            "@type": "Product",
+            "name": "Mouse Gamer",
+            "offers": {
+                "url": "https://www.amazon.com.br/dp/B0ABC12345",
+                "price": "89.90",
+                "priceCurrency": "BRL",
+                "availability": "https://schema.org/InStock",
+            },
+        }
+        obs = product_observation(product, "https://ofertas.example/promo", "rss:ofertas.example")
+        self.assertEqual((obs["marketplace"], obs["external_id"], obs["price"]),
+                         ("amazon", "B0ABC12345", 89.90))
+
     def test_non_marketplace_is_not_ingested(self):
         self.assertIsNone(product_observation({"@type":"Product","name":"X","offers":{"price":"20"}}, "https://loja.example/p", "test"))
     def test_non_brl_is_not_ingested(self):
