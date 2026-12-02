@@ -164,6 +164,11 @@ O módulo `scripts/affiliate_verifier.py` compara o ID externo esperado com o id
 - O endpoint não foi executado contra D1 remoto; requer a migration aplicada e secret `ADMIN_TOKEN`.
 
 
+### Avaliação completa em lotes pelo computador
+- `scripts/evaluate_offers.py` percorre todos os produtos observados, seguindo automaticamente o cursor de `POST /api/admin/evaluate-offers` em lotes de até 100.
+- Usa `GARIMPEIRO_API_URL` e `GARIMPEIRO_ADMIN_TOKEN`; valida o domínio antes de enviar o segredo.
+- Resume aprovadas, candidatas e pendentes de afiliado. O script não publica ofertas.
+
 ## Revalidação de links afiliados
 - O endpoint autenticado `POST /api/admin/verify-affiliate` também aceita links já `verified`, permitindo revalidar o destino individualmente.
 - Se o destino ainda corresponder ao ID exato do produto, o vínculo permanece verificado e o horário de verificação é renovado.
