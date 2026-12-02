@@ -172,7 +172,9 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
     seen, product_keys = set(), set()
     for feed in feeds:
         try:
-            data, _ = safe_fetch(feed, {"news.google.com", "www.google.com", "google.com"}, timeout)
+            feed_host = (urlsplit(feed).hostname or "").lower()
+            feed_allowed = {"news.google.com", "www.google.com", "google.com"} if feed_host.endswith("google.com") else {feed_host}
+            data, _ = safe_fetch(feed, feed_allowed, timeout)
             entries = feed_entries(data); result.feeds_read += 1
         except Exception as exc:
             result.errors.append(f"feed: {type(exc).__name__}: {str(exc)[:160]}"); continue
@@ -184,10 +186,15 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
             p = urlsplit(target)
             lead = {"title": entry["title"][:500], "url": target, "source": entry["source"][:120],
                     "domain": (p.hostname or "").lower(), "detected_price": parse_brl_price(entry["title"]), "status": "lead_only"}
-            if not allowed or not host_allowed(p.hostname or "", allowed):
+            is_google_redirect = bool(p.hostname and p.hostname.endswith("news.google.com"))
+            if not allowed or (not is_google_redirect and not host_allowed(p.hostname or "", allowed)):
                 result.pages_skipped += 1; result.leads.append(lead); continue
             try:
-                raw, final_url = safe_fetch(target, allowed, timeout)
+                fetch_allowlist = allowed | {"news.google.com", "www.google.com", "google.com"}
+                raw, final_url = safe_fetch(target, fetch_allowlist, timeout)
+                final_host = (urlsplit(final_url).hostname or "").lower()
+                if not host_allowed(final_host, allowed):
+                    raise ValueError("página de destino não pertence à allowlist configurada")
                 result.pages_fetched += 1
                 html = raw.decode("utf-8", errors="replace")
                 for product in extract_jsonld_products(html):
