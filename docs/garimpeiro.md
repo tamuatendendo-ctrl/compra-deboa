@@ -70,8 +70,9 @@ Não se presume histórico anterior à implantação. A comparação de 30/90 di
 - A suíte ainda precisa executar no GitHub Actions para confirmar o resultado no ambiente CI. A migration deve ser aplicada em banco local antes de qualquer D1 remoto.
 
 ## Endpoints iniciais
-- `GET /api/offers`: retorna apenas ofertas com status `published`, produto ativo, link afiliado `verified` e validade vigente. Resposta limitada a 100 itens e cache público curto.
+- `GET /api/offers`: retorna apenas ofertas com status `published`, produto ativo, link afiliado `verified` e `expires_at` explícito ainda vigente. Ofertas sem prazo de expiração não são exibidas. Resposta limitada a 100 itens e cache público curto.
 - `GET /api/admin/affiliate-links`: lista links pendentes; exige `Authorization: Bearer <ADMIN_TOKEN>` e não armazena o segredo no repositório.
+- `POST /api/admin/expire-offers`: expira ofertas publicadas cujo `expires_at` já venceu; exige `Authorization: Bearer <ADMIN_TOKEN>`. Não publica nem aprova ofertas.
 - Ambos exigem binding D1 chamado `DB`. O endpoint administrativo exige secret `ADMIN_TOKEN`.
 - A fila é somente leitura nesta etapa. O endpoint `POST /api/admin/ingest-observations` aceita lotes autenticados de até 100 observações, valida marketplace/ID externo/preço/estoque/timestamp e grava produto + histórico no D1. Ele não cria ofertas aprovadas nem publica produtos.
 - A integração com o front-end está deliberadamente pendente até que o D1 seja provisionado e a API passe pelos testes de integração. A vitrine atual permanece intacta.
@@ -110,3 +111,10 @@ O módulo `scripts/affiliate_verifier.py` compara o ID externo esperado com o id
 - A operação grava/atualiza o produto e insere a observação de preço. Duplicatas com mesma chave (produto, timestamp, origem) são ignoradas.
 - O endpoint deliberadamente não avalia nem publica ofertas. A aprovação ainda depende de histórico, frescor, estoque, preço de referência e link afiliado verificado.
 - O endpoint não coleta dados de marketplace por conta própria. Adaptadores só devem ser ativados quando houver fonte/API autorizada e termos de uso documentados.
+
+
+## Expiração de ofertas
+- A rotina autenticada `POST /api/admin/expire-offers` atualiza para `expired` ofertas com status `published` e `expires_at <= datetime('now')`.
+- O endpoint é idempotente: uma oferta expirada deixa de corresponder ao filtro na chamada seguinte.
+- A API pública também exige `expires_at` não nulo e futuro; portanto, uma oferta sem prazo explícito não é exibida mesmo antes da rotina de limpeza.
+- O endpoint ainda precisa ser conectado a um agendamento no Cloudflare/GitHub Actions após configuração de ambiente. Nenhum agendamento remoto foi ativado nesta etapa.
