@@ -25,6 +25,7 @@ class DiscoveryTests(unittest.TestCase):
         product = {
             "@type": "Product",
             "name": "Mouse Gamer",
+            "url": "https://ofertas.example/promo",
             "offers": {
                 "url": "https://www.amazon.com.br/dp/B0ABC12345",
                 "price": "89.90",
