@@ -15,7 +15,7 @@ jobs:
       GARIMPEIRO_API_URL: ${{ secrets.GARIMPEIRO_API_URL }}
       GARIMPEIRO_ADMIN_TOKEN: ${{ secrets.GARIMPEIRO_ADMIN_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Informar ausência de configuração
         if: ${{ env.GARIMPEIRO_API_URL == '' || env.GARIMPEIRO_ADMIN_TOKEN == '' }}
         run: echo "::notice::Configure GARIMPEIRO_API_URL e GARIMPEIRO_ADMIN_TOKEN nos secrets do GitHub para ativar a expiração do preview."
