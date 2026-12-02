@@ -29,7 +29,7 @@ for (const [name, handler] of handlers) {
     const request = new Request("https://compradeboa.com/api/admin/test", {
       method: [getAffiliateLinks, getAdminOffers, getPriceHistory, getLeads].includes(handler) ? "GET" : "POST",
       headers: {"content-type":"application/json"},
-      body: [getAffiliateLinks, getAdminOffers, getPriceHistory].includes(handler) ? undefined : "{}",
+      body: [getAffiliateLinks, getAdminOffers, getPriceHistory, getLeads].includes(handler) ? undefined : "{}",
     });
     const response = await handler({request, env:{ADMIN_TOKEN:"test-token"}});
     assert.equal(response.status, 403);
