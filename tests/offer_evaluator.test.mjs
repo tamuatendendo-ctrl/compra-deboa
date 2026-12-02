@@ -52,3 +52,10 @@ test("invalid numbers and oversized coupons are rejected", () => {
   assert.throws(() => good({ couponDiscount: 200 }), /Cupom supera subtotal/);
   assert.throws(() => good({ priceHistory: [10, 9, NaN] }), /Histórico inválido/);
 });
+
+test("inflated reference price is flagged and cannot approve", () => {
+  const result = good({ referencePrice: 150, priceHistory: [100, 98, 105, 100, 102, 99] });
+  assert.equal(result.referencePriceSuspicious, true);
+  assert.equal(result.status, "candidate");
+  assert.ok(result.reasons.includes("preco_referencia_suspeito"));
+});
