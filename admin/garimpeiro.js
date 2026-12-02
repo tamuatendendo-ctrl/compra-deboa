@@ -21,7 +21,8 @@
   const api = async (path, options = {}) => {
     const response = await fetch(path, {
       ...options,
-      headers: {"Authorization":"Bearer " + token, "Content-Type":"application/json", ...(options.headers || {})},
+      headers: {"Content-Type":"application/json", ...(options.headers || {})},
+      credentials:"same-origin",
       cache:"no-store",
     });
     const data = await response.json().catch(() => ({}));
@@ -257,12 +258,28 @@
   $("close-history").addEventListener("click", () => { $("history-panel").style.display="none"; });
   $("connect").addEventListener("click", async () => {
     if (!previewHost) return;
-    token=$("token").value.trim();
-    if (!token) { setMessage("Informe o token administrativo do Preview.","error"); return; }
-    try { await loadData(); setConnected(true); $("token").value=""; }
-    catch(error) { token=""; setConnected(false); setMessage("Não foi possível conectar: "+error.message,"error"); }
+    const suppliedToken=$("token").value.trim();
+    if (!suppliedToken) { setMessage("Informe o token administrativo do Preview.","error"); return; }
+    $("connect").disabled=true;
+    try {
+      const response=await fetch("/api/admin/session/login",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",cache:"no-store",body:JSON.stringify({token:suppliedToken})});
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok) throw new Error(result.error||("HTTP "+response.status));
+      $("token").value="";
+      await loadData();
+      setConnected(true);
+      setMessage("Conectado. A sessão segura será lembrada neste navegador por até 7 dias.","success");
+    } catch(error) {
+      setConnected(false);
+      setMessage("Não foi possível conectar: "+error.message,"error");
+    } finally { $("token").value=""; $("connect").disabled=false; }
   });
-  $("disconnect").addEventListener("click", () => { token=""; setConnected(false); $("count-all").textContent=$("count-approved").textContent=$("count-candidate").textContent=$("count-pending").textContent=$("count-leads").textContent="—"; setMessage("Sessão desconectada."); });
+  $("disconnect").addEventListener("click", async () => {
+    try { await fetch("/api/admin/session/logout",{method:"POST",credentials:"same-origin",cache:"no-store"}); } catch {}
+    setConnected(false);
+    $("count-all").textContent=$("count-approved").textContent=$("count-candidate").textContent=$("count-pending").textContent=$("count-leads").textContent="—";
+    setMessage("Sessão encerrada neste navegador.");
+  });
   $("refresh").addEventListener("click", async () => { try { await loadData(); } catch(error) { setMessage(error.message,"error"); } });
   $("evaluate").addEventListener("click", async () => {
     $("evaluate").disabled=true; let cursor=""; let total=0; let batches=0;
@@ -284,6 +301,20 @@
     catch(error) { setMessage("Falha na expiração: "+error.message,"error"); }
     finally { $("expire").disabled=false; }
   });
-  if (previewHost) env.textContent="Ambiente Preview detectado. As ações administrativas estão habilitadas após autenticação.";
-  else { env.textContent="Bloqueado: este painel só funciona em um subdomínio Cloudflare Pages Preview (*.compra-deboa.pages.dev). Nenhuma chamada administrativa será realizada."; env.classList.add("error"); $("connect").disabled=true; }
+  if (previewHost) {
+    env.textContent="Ambiente Preview detectado. A sessão administrativa é protegida por cookie seguro e expira em até 7 dias.";
+    fetch("/api/admin/session/status",{credentials:"same-origin",cache:"no-store"})
+      .then(async response => {
+        if(!response.ok) throw new Error("Sessão ausente ou expirada");
+        const status=await response.json();
+        if(!status.authenticated) throw new Error("Sessão inválida");
+        await loadData();
+        setConnected(true);
+        setMessage("Sessão restaurada automaticamente neste navegador.","success");
+      })
+      .catch(() => { setConnected(false); setMessage("Conecte-se ao Preview para consultar os dados."); });
+  } else {
+    env.textContent="Bloqueado: este painel só funciona em um subdomínio Cloudflare Pages Preview (*.compra-deboa.pages.dev). Nenhuma chamada administrativa será realizada.";
+    env.classList.add("error"); $("connect").disabled=true;
+  }
 })();
