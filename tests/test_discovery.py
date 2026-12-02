@@ -1,8 +1,9 @@
 import unittest
+from unittest.mock import patch
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from discovery_engine import extract_jsonld_products, marketplace_identity, parse_brl_price, product_observation
+from discovery_engine import _ROBOTS_CACHE, extract_jsonld_products, marketplace_identity, parse_brl_price, product_observation, robots_allowed
 
 class DiscoveryTests(unittest.TestCase):
     def test_brl_prices(self):
@@ -32,6 +33,13 @@ class DiscoveryTests(unittest.TestCase):
         obs = product_observation(product, "https://ofertas.example/promo", "rss:ofertas.example")
         self.assertEqual((obs["marketplace"], obs["external_id"], obs["price"]),
                          ("amazon", "B0ABC12345", 89.90))
+
+    def test_respects_robots_txt_disallow_rules(self):
+        _ROBOTS_CACHE.clear()
+        robots = b"User-agent: *\nDisallow: /private\n"
+        with patch("discovery_engine.safe_fetch", return_value=(robots, "https://store.example/robots.txt")):
+            self.assertFalse(robots_allowed("https://store.example/private/item", {"store.example"}))
+            self.assertTrue(robots_allowed("https://store.example/public/item", {"store.example"}))
 
     def test_non_marketplace_is_not_ingested(self):
         self.assertIsNone(product_observation({"@type":"Product","name":"X","offers":{"price":"20"}}, "https://loja.example/p", "test"))
