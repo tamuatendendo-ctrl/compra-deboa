@@ -553,6 +553,19 @@ def fetch_feed_data(feed, feed_allowed, timeout=12):
     raise urllib.error.URLError("feed indisponível após retry limitado")
 
 
+def feed_marketplace_hint(feed_url):
+    """Extrai a loja somente de um feed por loja explicitamente identificado."""
+    path = urlsplit(str(feed_url or "")).path.lower()
+    match = re.fullmatch(r"/feed/loja/([a-z0-9-]+)\\.xml", path)
+    if not match:
+        return None
+    return {
+        "amazon": "amazon",
+        "mercado-livre": "mercado-livre",
+        "shopee": "shopee",
+    }.get(match.group(1))
+
+
 def search_feed_url(query):
     query = str(query or "").strip()
     if not re.search(r"\bwhen:\d+[hdw]?", query, re.I):
