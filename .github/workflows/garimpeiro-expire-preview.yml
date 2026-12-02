@@ -1,0 +1,24 @@
+name: Garimpeiro - expirar ofertas do preview
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  expire-preview-offers:
+    runs-on: ubuntu-latest
+    env:
+      GARIMPEIRO_API_URL: ${{ secrets.GARIMPEIRO_API_URL }}
+      GARIMPEIRO_ADMIN_TOKEN: ${{ secrets.GARIMPEIRO_ADMIN_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Informar ausência de configuração
+        if: ${{ env.GARIMPEIRO_API_URL == '' || env.GARIMPEIRO_ADMIN_TOKEN == '' }}
+        run: echo "::notice::Configure GARIMPEIRO_API_URL e GARIMPEIRO_ADMIN_TOKEN nos secrets do GitHub para ativar a expiração do preview."
+      - name: Expirar ofertas vencidas no preview
+        if: ${{ env.GARIMPEIRO_API_URL != '' && env.GARIMPEIRO_ADMIN_TOKEN != '' }}
+        run: python scripts/expire_offers.py
