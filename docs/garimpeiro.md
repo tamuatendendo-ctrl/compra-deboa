@@ -122,6 +122,11 @@ O módulo `scripts/affiliate_verifier.py` compara o ID externo esperado com o id
 - O endpoint não coleta dados de marketplace por conta própria. Adaptadores só devem ser ativados quando houver fonte/API autorizada e termos de uso documentados.
 
 
+### Ingestão em lote pelo computador
+- `scripts/ingest_observations.py --input observacoes.json` envia um JSON local com observações normalizadas para `POST /api/admin/ingest-observations`, em lotes de até 100 registros.
+- Usa `GARIMPEIRO_API_URL` e `GARIMPEIRO_ADMIN_TOKEN`, valida que o destino pertence ao domínio Compra de Boa/Cloudflare Pages e não imprime o token.
+- A API valida os dados e grava produto/histórico; o processo não aprova nem publica ofertas.
+
 ## Expiração de ofertas
 - A rotina autenticada `POST /api/admin/expire-offers` atualiza para `expired` ofertas com status `published` e `expires_at <= datetime('now')`.
 - O endpoint é idempotente: uma oferta expirada deixa de corresponder ao filtro na chamada seguinte.
