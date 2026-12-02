@@ -66,9 +66,22 @@
     <div class="table-wrap"><table><thead><tr><th>Produto</th><th>Marketplace / ID</th><th>Link</th><th>Ação</th></tr></thead><tbody id="links-body"><tr><td colspan="4" class="muted">Sem dados carregados.</td></tr></tbody></table></div>
   </section>
 
+  <section class="panel" id="history-panel" style="display:none">
+    <div class="row"><h2 class="grow">Histórico de preços</h2><button id="close-history" class="secondary">Fechar</button></div>
+    <p id="history-product" class="small muted"></p>
+    <div class="stats">
+      <div class="stat"><strong id="history-count">—</strong><span>Observações</span></div>
+      <div class="stat"><strong id="history-median">—</strong><span>Mediana histórica</span></div>
+      <div class="stat"><strong id="history-min">—</strong><span>Menor preço observado</span></div>
+      <div class="stat"><strong id="history-max">—</strong><span>Maior preço observado</span></div>
+    </div>
+    <div id="history-message" class="notice">Selecione um produto para consultar o histórico.</div>
+    <div class="table-wrap"><table><thead><tr><th>Data</th><th>Preço</th><th>Referência</th><th>Frete</th><th>Preço final</th><th>Estoque</th><th>Fonte</th></tr></thead><tbody id="history-body"><tr><td colspan="7" class="muted">Nenhum histórico consultado.</td></tr></tbody></table></div>
+  </section>
+
   <section class="panel">
     <div class="row"><h2 class="grow">Ofertas avaliadas</h2><span class="pill">Somente leitura</span></div>
-    <div class="table-wrap"><table><thead><tr><th>Produto</th><th>Status</th><th>Preço</th><th>Desconto</th><th>Score</th><th>Link afiliado</th></tr></thead><tbody id="offers-body"><tr><td colspan="6" class="muted">Sem dados carregados.</td></tr></tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>Produto</th><th>Status</th><th>Preço</th><th>Desconto</th><th>Score</th><th>Link afiliado</th><th>Histórico</th></tr></thead><tbody id="offers-body"><tr><td colspan="7" class="muted">Sem dados carregados.</td></tr></tbody></table></div>
   </section>
 </main>
 <script src="/admin/garimpeiro.js" defer></script>
