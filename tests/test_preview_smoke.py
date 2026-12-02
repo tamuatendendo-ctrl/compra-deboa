@@ -12,7 +12,8 @@ class PreviewSmokeTests(unittest.TestCase):
         self.assertFalse(validate_preview_url("https://feature.compra-deboa.pages.dev.evil.example"))
 
     def test_smoke_test_is_read_only_and_covers_admin_queues(self):
-        self.assertEqual(len(ENDPOINTS), 4)
+        self.assertEqual(len(ENDPOINTS), 5)
+        self.assertTrue(any("marketplace-tasks" in endpoint for endpoint in ENDPOINTS))
         self.assertTrue(all(endpoint.startswith("/api/admin/") for endpoint in ENDPOINTS))
         self.assertFalse(any("POST" in endpoint for endpoint in ENDPOINTS))
 
