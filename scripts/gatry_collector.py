@@ -57,7 +57,8 @@ def collect_gatry(timeout=15):
         title = _plain(anchor["text"])[:500]
         if len(title) < 8:
             continue
-        price = parse_brl_price(context)
+        currency_match = re.search(r"R\\$\\s*([0-9.]+(?:,[0-9]{2})?)", context, re.I)
+        price = parse_brl_price(currency_match.group(0)) if currency_match else None
         if price is None:
             continue
         normalized = normalize_text(context)
