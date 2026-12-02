@@ -53,7 +53,7 @@ test("revalidates an already verified link and refreshes its verification timest
     : new Response(null, { status: 200 });
   try {
     const response = await onRequestPost({
-      request: new Request("https://example.test/api/admin/verify-affiliate", {
+      request: new Request("https://feature-garimpeiro-foundation.compra-deboa.pages.dev/api/admin/verify-affiliate", {
         method: "POST",
         headers: { authorization: "Bearer secret", "content-type": "application/json" },
         body: JSON.stringify({ link_id: 7 }),
