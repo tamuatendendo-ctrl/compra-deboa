@@ -31,6 +31,7 @@ def main(argv=None):
     result.errors.extend(gatry_errors)
     if not gatry_errors:
         result.feeds_read += 1  # uma fonte direta consultada com sucesso
+    out = Path(args.output_dir); out.mkdir(parents=True, exist_ok=True)
     (out / "leads.json").write_text(json.dumps(result.leads, ensure_ascii=False, indent=2), encoding="utf-8")
     # Sem APIs dos marketplaces: gerar URLs de busca para localização manual do anúncio exato.
     import subprocess, sys
