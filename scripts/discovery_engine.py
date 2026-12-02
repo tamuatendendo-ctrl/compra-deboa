@@ -463,7 +463,7 @@ def search_feed_url(query):
     return SEARCH_RSS.format(query=urllib.parse.quote_plus(query))
 
 
-def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=40, timeout=12, max_google_resolutions=8):
+def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=40, timeout=12, max_google_resolutions=8, rotation_seed=0):
     result = DiscoveryResult()
     allowed = {d.lower().strip().lstrip(".") for d in (allowed_domains or set()) if d.strip()}
     feeds = [search_feed_url(q) for q in (queries or DEFAULT_QUERIES)] + (extra_feeds or [])
@@ -503,19 +503,32 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
         if len(ordered_entries) >= max_entries:
             break
 
+    google_indexes = [
+        index for index, entry in enumerate(ordered_entries)
+        if (urlsplit(unwrap_google(entry["url"])).hostname or "").endswith("news.google.com")
+    ]
+    if isinstance(rotation_seed, bool) or not isinstance(rotation_seed, int) or rotation_seed < 0:
+        raise ValueError("rotation_seed precisa ser inteiro não negativo")
+    selected_google_indexes = set()
+    if google_indexes and max_google_resolutions:
+        offset = (rotation_seed * max_google_resolutions) % len(google_indexes)
+        selected_google_indexes = {
+            google_indexes[(offset + position) % len(google_indexes)]
+            for position in range(min(max_google_resolutions, len(google_indexes)))
+        }
+
     seen, product_keys = set(), set()
     resolutions_attempted = resolutions_succeeded = 0
-    for entry in ordered_entries:
+    for entry_index, entry in enumerate(ordered_entries):
         target = unwrap_google(entry["url"])
-        if (urlsplit(target).hostname or "").endswith("news.google.com"):
-            if resolutions_attempted < max_google_resolutions:
-                if resolutions_attempted:
-                    time.sleep(0.5)
-                resolutions_attempted += 1
-                resolved = resolve_google_news_url(target, timeout)
-                if resolved:
-                    target = resolved
-                    resolutions_succeeded += 1
+        if entry_index in selected_google_indexes:
+            if resolutions_attempted:
+                time.sleep(0.5)
+            resolutions_attempted += 1
+            resolved = resolve_google_news_url(target, timeout)
+            if resolved:
+                target = resolved
+                resolutions_succeeded += 1
         dedupe_key = canonical_url(target)
         if dedupe_key in seen:
             continue
