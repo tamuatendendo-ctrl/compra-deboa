@@ -147,7 +147,7 @@ def has_specific_product_identity(title):
     meaningful = [
         token for token in tokens
         if token not in generic
-        and not re.fullmatch(r"\\d+(?:gb|tb|mb|ram|hz|w|v|mah|litros?|l|ml|cm|mm|polegadas?)?", token)
+        and not re.fullmatch(r"\d+(?:gb|tb|mb|ram|hz|w|v|mah|litros?|l|ml|cm|mm|polegadas?)?", token)
     ]
     return bool(meaningful)
 
