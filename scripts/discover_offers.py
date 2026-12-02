@@ -39,7 +39,9 @@ def main(argv=None):
     )
     observations = [{k:v for k,v in x.items() if k != "product_url"} for x in result.observations]
     (out / "observations.json").write_text(json.dumps(observations, ensure_ascii=False, indent=2), encoding="utf-8")
-    summary = {k:getattr(result,k) for k in ("feeds_read","entries_seen","pages_fetched","pages_skipped")}\n    summary["direct_gatry_leads"] = sum(1 for lead in result.leads if lead.get("source") == "gatry.com")\n    summary["hardmob_status"] = "disabled_pending_public_access_and_policy_check"
+    summary = {k:getattr(result,k) for k in ("feeds_read","entries_seen","pages_fetched","pages_skipped")}
+    summary["direct_gatry_leads"] = sum(1 for lead in result.leads if lead.get("source") == "gatry.com")
+    summary["hardmob_status"] = "disabled_pending_public_access_and_policy_check"
     category_counts, source_counts, status_counts = {}, {}, {}
     for lead in result.leads:
         for counter, key in ((category_counts, lead.get("category", "outros")),
