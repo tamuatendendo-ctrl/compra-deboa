@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { onRequestPost } from "../functions/api/admin/evaluate-offers.js";
 
-const makeRequest = (token = "secret") => new Request("https://example.test/api/admin/evaluate-offers", {
+const makeRequest = (token = "secret") => new Request("https://feature-garimpeiro-foundation.compra-deboa.pages.dev/api/admin/evaluate-offers", {
   method: "POST",
   headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
   body: "{}",
