@@ -22,7 +22,7 @@ npx wrangler d1 execute compra-deboa-preview --remote --file=migrations/0004_adm
 npx wrangler d1 execute compra-deboa-preview --remote --file=migrations/0005_marketplace_match_tasks.sql
 ```
 
-Se o banco tiver outro nome, substitua `compra-deboa-preview`. A ordem é obrigatória.
+Se o banco tiver outro nome, substitua `compra-deboa-preview`. A ordem é obrigatória: as migrations 0003, 0004 e 0005 adicionam, respectivamente, a confirmação declaratória de titularidade do link, as sessões administrativas e a fila de correspondência por marketplace. Não pule nenhuma migration.
 
 ## 3. Configurar autenticação do Pages Preview
 
