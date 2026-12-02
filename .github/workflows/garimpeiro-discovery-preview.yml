@@ -70,14 +70,22 @@ jobs:
           fi
       - name: Smoke test administrativo do Preview (somente GET)
         env:
-          GARIMPEIRO_API_URL: ${{ secrets.GARIMPEIRO_API_URL }}
           GARIMPEIRO_ADMIN_TOKEN: ${{ secrets.GARIMPEIRO_ADMIN_TOKEN }}
         run: |
-          if [ -n "$GARIMPEIRO_API_URL" ] && [ -n "$GARIMPEIRO_ADMIN_TOKEN" ]; then
-            python scripts/smoke_test_preview.py
-          else
-            echo "Secrets do Preview ausentes; smoke test ignorado."
+          if [ -z "$GARIMPEIRO_ADMIN_TOKEN" ]; then
+            echo "Secret GARIMPEIRO_ADMIN_TOKEN ausente; smoke test ignorado."
+            exit 0
           fi
+          preview_url="https://feature-garimpeiro-foundatio.compra-deboa.pages.dev"
+          for attempt in $(seq 1 18); do
+            if python scripts/smoke_test_preview.py --url "$preview_url"; then
+              exit 0
+            fi
+            echo "Preview ainda propagando ou endpoint indisponível; tentativa $attempt/18."
+            sleep 10
+          done
+          echo "Smoke test não concluiu após 3 minutos."
+          exit 1
       - name: Upload discovery report
         if: always()
         uses: actions/upload-artifact@v4
