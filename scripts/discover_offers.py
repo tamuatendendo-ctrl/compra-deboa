@@ -8,10 +8,12 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", default="artifacts/discovery")
     parser.add_argument("--max-entries", type=int, default=40)
+    parser.add_argument("--max-google-resolutions", type=int, default=8)
     args = parser.parse_args(argv)
     if not 1 <= args.max_entries <= 200: raise SystemExit("--max-entries deve estar entre 1 e 200")
+    if not 0 <= args.max_google_resolutions <= args.max_entries: raise SystemExit("--max-google-resolutions deve estar entre 0 e max-entries")
     queries, feeds, domains = env_config()
-    result = discover(queries, feeds, domains, args.max_entries)
+    result = discover(queries, feeds, domains, args.max_entries, max_google_resolutions=args.max_google_resolutions)
     out = Path(args.output_dir); out.mkdir(parents=True, exist_ok=True)
     (out / "leads.json").write_text(json.dumps(result.leads, ensure_ascii=False, indent=2), encoding="utf-8")
     observations = [{k:v for k,v in x.items() if k != "product_url"} for x in result.observations]
@@ -26,6 +28,8 @@ def main(argv=None):
     scores = [lead.get("discovery_score", 0) for lead in result.leads]
     summary.update({
         "normalized_observations": len(observations),
+        "google_resolutions_attempted": result.google_resolutions_attempted,
+        "google_resolutions_succeeded": result.google_resolutions_succeeded,
         "high_priority_leads": sum(1 for score in scores if score >= 60),
         "average_discovery_score": round(sum(scores) / len(scores), 1) if scores else 0,
         "category_counts": category_counts,
