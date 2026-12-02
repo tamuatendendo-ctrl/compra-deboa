@@ -11,7 +11,7 @@ function previewOnly(request) {
   }
 }
 
-function authorized(request, env) {
+function numericOrNull(value) {\n  return value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);\n}\n\nfunction authorized(request, env) {
   return Boolean(env.ADMIN_TOKEN) &&
     request.headers.get("authorization") === "Bearer " + env.ADMIN_TOKEN;
 }
@@ -48,15 +48,15 @@ export async function onRequestGet({ request, env }) {
     const items = results.map(item => ({
       id: String(item.id || ""),
       title: String(item.title || ""),
-      price: Number.isFinite(Number(item.price)) ? Number(item.price) : null,
-      original_price: Number.isFinite(Number(item.original_price)) ? Number(item.original_price) : null,
+      price: numericOrNull(item.price),
+      original_price: numericOrNull(item.original_price),
       currency_id: String(item.currency_id || "BRL"),
       permalink: String(item.permalink || ""),
       thumbnail: String(item.thumbnail || ""),
       seller_id: item.seller?.id == null ? null : String(item.seller.id),
       seller_name: String(item.seller?.nickname || ""),
       condition: String(item.condition || ""),
-      available_quantity: Number.isFinite(Number(item.available_quantity)) ? Number(item.available_quantity) : null,
+      available_quantity: numericOrNull(item.available_quantity),
       free_shipping: Boolean(item.shipping?.free_shipping),
       official_store_name: String(item.official_store_name || ""),
     })).filter(item => /^MLB-?\d{6,}$/i.test(item.id) && item.title && /^https:\/\/(?:www\.)?mercadolivre\.com\.br\//i.test(item.permalink));
