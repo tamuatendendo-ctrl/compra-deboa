@@ -26,11 +26,10 @@ def main(argv=None):
     )
     # Fonte auxiliar direta: Gatry. hardMOB fica desativado até haver acesso público permitido sem desafio.
     gatry_leads, gatry_errors = collect_gatry()
+    gatry_ok = not gatry_errors
     known = {x.get('lead_id') for x in result.leads}
     result.leads.extend(x for x in gatry_leads if x.get('lead_id') not in known)
     result.errors.extend(gatry_errors)
-    if not gatry_errors:
-        result.feeds_read += 1  # uma fonte direta consultada com sucesso
     out = Path(args.output_dir); out.mkdir(parents=True, exist_ok=True)
     (out / "leads.json").write_text(json.dumps(result.leads, ensure_ascii=False, indent=2), encoding="utf-8")
     # Sem APIs dos marketplaces: gerar URLs de busca para localização manual do anúncio exato.
@@ -48,7 +47,10 @@ def main(argv=None):
     (out / "observations.json").write_text(json.dumps(observations, ensure_ascii=False, indent=2), encoding="utf-8")
     summary = {k:getattr(result,k) for k in ("feeds_read","entries_seen","pages_fetched","pages_skipped")}
     summary["direct_gatry_leads"] = sum(1 for lead in result.leads if lead.get("source") == "gatry.com")
-    summary["hardmob_status"] = "disabled_pending_public_access_and_policy_check"
+    summary["direct_sources"] = {
+        "gatry": {"status": "ok" if gatry_ok else "error", "leads": len(gatry_leads), "errors": gatry_errors},
+        "hardmob": {"status": "disabled_pending_public_access_and_policy_check", "leads": 0},
+    }
     summary["marketplace_hint_counts"] = {hint: sum(1 for lead in result.leads if lead.get("marketplace_hint") == hint) for hint in ("amazon", "shopee", "mercado-livre")}
     summary["lead_samples"] = [{"title": lead.get("title"), "price": lead.get("detected_price"), "marketplace_hint": lead.get("marketplace_hint"), "url": lead.get("url")} for lead in result.leads[:10]]
     category_counts, source_counts, status_counts = {}, {}, {}
@@ -77,7 +79,7 @@ def main(argv=None):
     (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     print("Sem links afiliados criados; sem aprovação ou publicação.")
-    if result.feeds_read == 0:
-        raise SystemExit("Nenhum feed pôde ser consultado; execução marcada como falha para não mascarar ausência de coleta.")
+    if result.feeds_read == 0 and not gatry_ok:
+        raise SystemExit("Nenhum feed RSS nem fonte direta pôde ser consultado; execução marcada como falha.")
 
 if __name__ == "__main__": main()
