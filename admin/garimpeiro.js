@@ -31,6 +31,51 @@
     row.appendChild(td);
     return td;
   };
+  const median = (values) => {
+    const sorted = [...values].sort((a,b) => a-b);
+    if (!sorted.length) return null;
+    const middle = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+  };
+  async function showPriceHistory(productKey, title) {
+    const panel = $("history-panel");
+    panel.style.display = "block";
+    $("history-product").textContent = title + " — " + productKey + " — últimos 90 dias";
+    $("history-message").textContent = "Consultando histórico…";
+    $("history-body").replaceChildren();
+    try {
+      const data = await api("/api/admin/price-history?product_key=" + encodeURIComponent(productKey) + "&days=90&limit=1000");
+      const observations = data.observations || [];
+      const values = observations.map(item => Number(item.final_price)).filter(value => Number.isFinite(value) && value > 0);
+      $("history-count").textContent = values.length;
+      $("history-median").textContent = money(median(values));
+      $("history-min").textContent = money(values.length ? Math.min(...values) : null);
+      $("history-max").textContent = money(values.length ? Math.max(...values) : null);
+      $("history-message").textContent = observations.length
+        ? "Histórico consultado. A mediana usa somente as observações retornadas neste período."
+        : "Nenhuma observação encontrada para este produto nos últimos 90 dias.";
+      for (const item of observations) {
+        const tr = document.createElement("tr");
+        let date = item.observed_at || "—";
+        try { date = new Date(String(item.observed_at).replace(" ", "T") + (String(item.observed_at).endsWith("Z") ? "" : "Z")).toLocaleString("pt-BR"); } catch {}
+        cell(tr,date);
+        cell(tr,money(item.price));
+        cell(tr,money(item.original_price));
+        cell(tr,money(item.shipping_price));
+        cell(tr,money(item.final_price));
+        cell(tr,item.availability);
+        cell(tr,item.source);
+        $("history-body").appendChild(tr);
+      }
+      if (!observations.length) {
+        const tr=document.createElement("tr"); cell(tr,"Sem observações."); $("history-body").appendChild(tr);
+      }
+      panel.scrollIntoView({behavior:"smooth",block:"start"});
+    } catch(error) {
+      $("history-message").textContent = "Não foi possível consultar o histórico: " + error.message;
+      $("history-message").className = "notice error";
+    }
+  }
   const linkCell = (row, url, label) => {
     const td = document.createElement("td");
     try {
@@ -63,6 +108,13 @@
       cell(tr,item.discount_percent == null ? "—" : Number(item.discount_percent).toFixed(1)+"%");
       cell(tr,item.score);
       linkCell(tr,item.affiliate_url,"Abrir afiliado");
+      const historyCell = cell(tr,"");
+      const historyButton = document.createElement("button");
+      historyButton.className = "secondary";
+      historyButton.textContent = "Ver histórico";
+      historyButton.disabled = !item.product_key;
+      historyButton.addEventListener("click", () => showPriceHistory(item.product_key,item.title));
+      historyCell.appendChild(historyButton);
       offerBody.appendChild(tr);
     }
     const linkBody = $("links-body"); linkBody.replaceChildren();
@@ -87,6 +139,7 @@
     }
     setMessage("Dados atualizados. A fila de ofertas mostra até 100 registros por consulta.", "success");
   }
+  $("close-history").addEventListener("click", () => { $("history-panel").style.display="none"; });
   $("connect").addEventListener("click", async () => {
     if (!previewHost) return;
     token=$("token").value.trim();
