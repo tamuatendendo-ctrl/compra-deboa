@@ -103,6 +103,7 @@ export async function onRequestPost({ request, env }) {
         reasons: result.reasons,
         history_median: result.historyMedian,
         history_discount_percent: result.historyDiscountPercent,
+        reference_price_suspicious: result.referencePriceSuspicious,
         price_age_hours: result.priceAgeHours,
         policy: result.policy,
         evaluated_at: new Date(now).toISOString(),
