@@ -108,3 +108,57 @@ CREATE TABLE IF NOT EXISTS source_runs (
 
 CREATE INDEX IF NOT EXISTS idx_source_runs_source_started
   ON source_runs(source, started_at DESC);
+
+-- Mantém marketplace e ID externo do vínculo consistentes com o produto.
+CREATE TRIGGER IF NOT EXISTS trg_affiliate_link_product_match_insert
+BEFORE INSERT ON affiliate_links
+WHEN NOT EXISTS (
+  SELECT 1 FROM products p
+  WHERE p.product_key = NEW.product_key
+    AND p.marketplace = NEW.marketplace
+    AND p.external_id IS NEW.external_id
+)
+BEGIN
+  SELECT RAISE(ABORT, 'affiliate link does not match product identity');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_affiliate_link_product_match_update
+BEFORE UPDATE OF product_key, marketplace, external_id ON affiliate_links
+WHEN NOT EXISTS (
+  SELECT 1 FROM products p
+  WHERE p.product_key = NEW.product_key
+    AND p.marketplace = NEW.marketplace
+    AND p.external_id IS NEW.external_id
+)
+BEGIN
+  SELECT RAISE(ABORT, 'affiliate link does not match product identity');
+END;
+
+-- Defesa no próprio banco: uma oferta nunca pode entrar em published sem link verificado.
+CREATE TRIGGER IF NOT EXISTS trg_offer_publish_requires_verified_affiliate_insert
+BEFORE INSERT ON offers
+WHEN NEW.status = 'published'
+ AND NOT EXISTS (
+   SELECT 1
+   FROM affiliate_links al
+   WHERE al.product_key = NEW.product_key
+     AND al.verification_status = 'verified'
+     AND al.affiliate_url IS NOT NULL
+ )
+BEGIN
+  SELECT RAISE(ABORT, 'cannot publish offer without verified affiliate link');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_offer_publish_requires_verified_affiliate_update
+BEFORE UPDATE OF status, product_key ON offers
+WHEN NEW.status = 'published'
+ AND NOT EXISTS (
+   SELECT 1
+   FROM affiliate_links al
+   WHERE al.product_key = NEW.product_key
+     AND al.verification_status = 'verified'
+     AND al.affiliate_url IS NOT NULL
+ )
+BEGIN
+  SELECT RAISE(ABORT, 'cannot publish offer without verified affiliate link');
+END;
