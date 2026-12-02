@@ -66,7 +66,7 @@ export async function onRequestPost({ request, env }) {
   if (!Number.isSafeInteger(linkId) || linkId <= 0) return json({ error: "invalid_link_id" }, 400);
 
   const row = await env.DB.prepare(`
-    SELECT al.id, al.marketplace, al.external_id, al.affiliate_url, al.verification_status, al.affiliate_owner_confirmed
+    SELECT al.id, al.product_key, al.marketplace, al.external_id, al.affiliate_url, al.verification_status, al.affiliate_owner_confirmed
     FROM affiliate_links al WHERE al.id = ?
   `).bind(linkId).first();
   if (!row) return json({ error: "link_not_found" }, 404);
@@ -133,6 +133,7 @@ export async function onRequestPost({ request, env }) {
       WHERE id=? AND marketplace=? AND external_id=? AND verification_status IN ('pending', 'verified')
     `).bind(linkId, row.marketplace, row.external_id).run();
     if (!updated.meta?.changes) return json({ status: "pending", reason: "link_state_changed_during_verification" }, 409);
+    await env.DB.prepare("UPDATE marketplace_match_tasks SET status='verified',updated_at=datetime('now') WHERE candidate_product_key=? AND marketplace=?").bind(row.product_key,row.marketplace).run();
     return json({ status: "verified", product_id: actualId, revalidated: wasVerified });
   } catch {
     return json({ status: "pending", reason: "redirect_resolution_failed" }, 200);
