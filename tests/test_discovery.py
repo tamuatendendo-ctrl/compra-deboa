@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from discovery_engine import DEFAULT_QUERIES, _ROBOTS_CACHE, canonical_url, discover, extract_jsonld_products, marketplace_identity, parse_brl_price, parse_google_batch_response, product_observation, resolve_google_news_url, robots_allowed, resolve_public_ip, score_lead, search_feed_url
+from discovery_engine import DEFAULT_QUERIES, _ROBOTS_CACHE, canonical_url, discover, extract_jsonld_products, fetch_feed_data, marketplace_identity, parse_brl_price, parse_google_batch_response, product_observation, resolve_google_news_url, robots_allowed, resolve_public_ip, score_lead, search_feed_url
 
 class DiscoveryTests(unittest.TestCase):
     def test_brl_prices(self):
@@ -123,6 +123,17 @@ class DiscoveryTests(unittest.TestCase):
         with patch("discovery_engine.socket.getaddrinfo", return_value=[public_record, private_record]):
             with self.assertRaises(Exception):
                 resolve_public_ip("store.example")
+
+    def test_feed_fetch_retries_rate_limit_once_and_respects_retry_after(self):
+        error = __import__("urllib.error").error.HTTPError(
+            "https://news.google.com/rss/search?q=test", 429, "Too Many Requests",
+            {"Retry-After":"2"}, None,
+        )
+        with patch("discovery_engine.safe_fetch", side_effect=[error, (b"<rss/>", "https://news.google.com/rss/search?q=test")]):
+            with patch("discovery_engine.time.sleep") as sleep:
+                result = fetch_feed_data("https://news.google.com/rss/search?q=test", {"news.google.com"})
+        self.assertEqual(result[0], b"<rss/>")
+        sleep.assert_called_once_with(2.0)
 
     def test_search_queries_default_to_recent_seven_days_and_preserve_custom_window(self):
         recent = search_feed_url("notebook promoção")
