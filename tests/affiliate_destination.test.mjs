@@ -25,3 +25,49 @@ test("rejects unsupported hosts, HTTP and malformed encoded paths", () => {
 test("rejects unsupported marketplace", () => {
   assert.equal(destinationId("magalu", "https://magalu.com.br/123"), null);
 });
+
+test("revalidates an already verified link and refreshes its verification timestamp", async () => {
+  const { onRequestPost } = await import("../functions/api/admin/verify-affiliate.js");
+  const updates = [];
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...args) {
+          return {
+            first: async () => ({
+              id: 7, marketplace: "amazon", external_id: "B0ABC12345",
+              affiliate_url: "https://amzn.to/example", verification_status: "verified",
+            }),
+            run: async () => {
+              updates.push({ sql, args });
+              return { meta: { changes: 1 } };
+            },
+          };
+        },
+      };
+    },
+  };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => url === "https://amzn.to/example"
+    ? new Response(null, { status: 302, headers: { location: "https://www.amazon.com.br/dp/B0ABC12345" } })
+    : new Response(null, { status: 200 });
+  try {
+    const response = await onRequestPost({
+      request: new Request("https://example.test/api/admin/verify-affiliate", {
+        method: "POST",
+        headers: { authorization: "Bearer secret", "content-type": "application/json" },
+        body: JSON.stringify({ link_id: 7 }),
+      }),
+      env: { ADMIN_TOKEN: "secret", DB: db },
+    });
+    const payload = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(payload.status, "verified");
+    assert.equal(payload.revalidated, true);
+    assert.equal(updates.length, 1);
+    assert.match(updates[0].sql, /verification_status IN \\('pending', \'verified\'\\)/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
