@@ -65,7 +65,7 @@ Não se presume histórico anterior à implantação. A comparação de 30/90 di
 ## Próximas etapas operacionais (dependem do ambiente)
 
 1. Provisionar/selecionar um D1 de preview e configurar o binding Pages `DB`.
-2. Criar o secret `ADMIN_TOKEN` no ambiente Preview e aplicar, nesta ordem, `migrations/0001_garimpeiro.sql` e `migrations/0002_discovery_leads.sql`.
+2. Criar o secret `ADMIN_TOKEN` no ambiente Preview e aplicar, nesta ordem, todas as migrations `0001` a `0005`: base do Garimpeiro, fila de leads, confirmação declaratória de titularidade afiliada, sessões administrativas e fila de correspondência por marketplace.
 3. Executar `scripts/import_affiliate_catalog.py` e importar o SQL gerado no D1.
 4. Executar `scripts/verify_affiliate_catalog.py` para validar destinos; revisar manualmente os vínculos que permanecerem pendentes ou inválidos.
 5. Configurar uma fonte independente de dados de anúncios/preços (se houver credencial de provedor externo) ou manter a localização assistida; enviar observações somente depois de validar produto, anúncio, preço e disponibilidade.
