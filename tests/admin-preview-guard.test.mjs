@@ -192,7 +192,7 @@ test("admin session status and logout operate on hashed cookie", async () => {
   let selected=null, deleted=null;
   const DB={prepare(sql){return {bind(...args){return {first:async()=>{selected={sql,args};return {session_hash:"hash"}},run:async()=>{deleted={sql,args};return {success:true}}}}}}};
   const cookie="garimpeiro_session="+"a".repeat(64);
-  const request=new Request(PREVIEW+"/api/admin/session/status",{headers:{cookie}});
+  const request=new Request(PREVIEW+"/api/admin/session/status",{headers:{cookie,authorization:"Bearer test-token"}});
   const status=await sessionStatus({request,env:{ADMIN_TOKEN:"test-token"}});
   assert.equal(status.status,200);
   const logout=await sessionLogout({request:new Request(PREVIEW+"/api/admin/session/logout",{method:"POST",headers:{cookie}}),env:{DB}});
