@@ -350,31 +350,84 @@ class CapturePublicRedirect(urllib.request.HTTPRedirectHandler):
         raise GoogleNewsRedirect(newurl)
 
 
-def resolve_google_news_url(url, timeout=10):
-    """Resolve somente o Location do Google News; não acessa o conteúdo externo."""
+def parse_google_batch_response(raw):
+    """Extrai a URL de publisher da resposta batchexecute sem avaliar JavaScript."""
+    text = raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else str(raw)
+    start = text.find("[")
+    if start < 0:
+        return None
+    try:
+        rows = json.loads(text[start:])
+    except (json.JSONDecodeError, TypeError):
+        return None
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, list) or len(row) < 3 or row[0] != "wrb.fr":
+            continue
+        try:
+            payload = json.loads(row[2]) if isinstance(row[2], str) else row[2]
+        except (json.JSONDecodeError, TypeError):
+            continue
+        if isinstance(payload, list) and len(payload) >= 2 and payload[0] == "garturlres":
+            target = payload[1]
+            parsed = urlsplit(target) if isinstance(target, str) else None
+            if parsed and parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password:
+                return target
+    return None
+
+
+def resolve_google_news_url(url, timeout=15):
+    """Resolve o publisher via RPC público não documentado do Google News.
+
+    Não acessa o conteúdo do publisher. Usa somente a página do artigo para
+    obter assinatura/timestamp e o endpoint batchexecute para resolver a URL.
+    Resolução é limitada pelo chamador e falhas/rate limits deixam o lead intacto.
+    """
     parsed = urlsplit(url)
     if not parsed.hostname or not parsed.hostname.endswith("news.google.com"):
         return url
-    opener = urllib.request.build_opener(
-        urllib.request.ProxyHandler({}), CapturePublicRedirect(), PinnedHTTPSHandler()
-    )
+    match = re.search(r"/(?:rss/)?articles/([^/?#]+)", parsed.path)
+    if not match:
+        return None
+    article_id = match.group(1)
+    try:
+        page, _ = safe_fetch(url, {"news.google.com"}, timeout=timeout, max_bytes=1_500_000)
+    except Exception:
+        return None
+    html = page.decode("utf-8", errors="replace")
+    signature = re.search(r'data-n-a-sg="([^"]+)"', html)
+    timestamp = re.search(r'data-n-a-ts="(\d+)"', html)
+    if not signature or not timestamp:
+        return None
+    inner = [
+        "garturlreq",
+        [["X", "X", ["X", "X"], None, None, 1, 1, "BR:pt-419", None, 1,
+          None, None, None, None, None, 0, 1], "X", "X", 1, [1, 1, 1],
+         1, 1, None, 0, 0, None, 0],
+        article_id, int(timestamp.group(1)), signature.group(1),
+    ]
+    form = urllib.parse.urlencode({
+        "f.req": json.dumps([[["Fbv4je", json.dumps(inner, separators=(",", ":")), None, "generic"]]], separators=(",", ":"))
+    }).encode("utf-8")
+    endpoint = "https://news.google.com/_/DotsSplashUi/data/batchexecute"
     request = urllib.request.Request(
-        url, headers={"User-Agent": USER_AGENT, "Accept": "text/html,application/rss+xml"}
+        endpoint, data=form, method="POST",
+        headers={
+            "User-Agent": USER_AGENT,
+            "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+            "Accept": "*/*",
+            "Origin": "https://news.google.com",
+            "Referer": url,
+        },
     )
     try:
+        opener = urllib.request.build_opener(
+            urllib.request.ProxyHandler({}), SafeRedirect({"news.google.com"}), PinnedHTTPSHandler()
+        )
         with opener.open(request, timeout=timeout) as response:
-            final_url = response.geturl()
-            final = urlsplit(final_url)
-            if final.scheme == "https" and final.hostname and not final.hostname.endswith("news.google.com"):
-                return final_url
-    except GoogleNewsRedirect as redirect:
-        target = urlsplit(redirect.target)
-        if target.scheme == "https" and target.hostname and not target.hostname.endswith("news.google.com"):
-            return redirect.target
-    except (urllib.error.URLError, TimeoutError, OSError):
+            raw = response.read(512_000)
+        return parse_google_batch_response(raw)
+    except Exception:
         return None
-    return None
-
 
 _ROBOTS_CACHE = {}
 
