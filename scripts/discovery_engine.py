@@ -126,8 +126,34 @@ def is_editorial_content(title, description=""):
     ) or any(re.search(pattern, combined_text) for pattern in EDITORIAL_FORMAT_PATTERNS)
 
 
+def has_specific_product_identity(title):
+    """Exige marca, modelo ou identificador além da categoria genérica."""
+    normalized = normalize_text(title)
+    specific_families = ("ps5", "playstation 5", "xbox series", "nintendo switch", "iphone", "galaxy", "airpods")
+    if any(normalize_text(item) in normalized for item in specific_families):
+        return True
+    generic = {
+        "oferta", "ofertas", "promocao", "desconto", "cupom", "black", "friday",
+        "imperdivel", "baixou", "preco", "por", "apenas", "com", "para", "de",
+        "da", "do", "em", "no", "na", "e", "um", "uma", "novo", "nova",
+        "notebook", "laptop", "computador", "monitor", "celular", "smartphone",
+        "tablet", "air", "fryer", "geladeira", "refrigerador", "ar", "condicionado",
+        "ventilador", "tv", "televisao", "fone", "headset", "fone", "caixa",
+        "som", "cafeteira", "liquidificador", "aspirador", "microondas",
+        "maquina", "lavar", "lava", "seca", "tenis", "sapato", "perfume",
+        "shampoo", "panela", "jogo", "kit", "un", "unidades",
+    }
+    tokens = re.findall(r"[a-z0-9]+", normalized)
+    meaningful = [
+        token for token in tokens
+        if token not in generic
+        and not re.fullmatch(r"\\d+(?:gb|tb|mb|ram|hz|w|v|mah|litros?|l|ml|cm|mm|polegadas?)?", token)
+    ]
+    return bool(meaningful)
+
+
 def is_product_promotion_candidate(title, description=""):
-    """Filtra pela manchete: a oferta e o produto precisam estar explícitos no título."""
+    """Exige sinal promocional, categoria e identidade específica de produto no título."""
     title_text = normalize_text(title)
     description_text = normalize_text(description)
     category = classify_category(title_text)
@@ -142,7 +168,7 @@ def is_product_promotion_candidate(title, description=""):
         normalize_text(term) in title_text or normalize_text(term) in description_text
         for term in excluded_non_product_topics
     )
-    return category != "outros" and has_deal_signal and not has_editorial_signal and not has_excluded_topic
+    return category != "outros" and has_deal_signal and has_specific_product_identity(title) and not has_editorial_signal and not has_excluded_topic
 
 
 def canonical_url(url):
