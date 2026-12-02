@@ -56,6 +56,39 @@ class GarimpeiroTests(unittest.TestCase):
         ).fetchone()[0]
         self.assertEqual(rating, item["rating"])
 
+    def test_reimport_preserves_verified_link_only_when_identity_is_unchanged(self):
+        self.import_catalog()
+        product_key, affiliate_url, external_id = self.db.execute(
+            "SELECT product_key, affiliate_url, external_id FROM affiliate_links LIMIT 1"
+        ).fetchone()
+        self.db.execute(
+            "UPDATE affiliate_links SET verification_status='verified', verified_at=datetime('now') WHERE product_key=?",
+            (product_key,),
+        )
+        self.import_catalog()
+        status = self.db.execute(
+            "SELECT verification_status FROM affiliate_links WHERE product_key=?",
+            (product_key,),
+        ).fetchone()[0]
+        self.assertEqual(status, "verified")
+
+        catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
+        item = next(item for item in catalog if f"{item['store']}:{item['id']}" == product_key)
+        item["affiliateUrl"] = item["affiliateUrl"] + "?changed=1"
+        with tempfile.NamedTemporaryFile("w", suffix=".json", encoding="utf-8") as f:
+            json.dump([item], f)
+            f.flush()
+            generated = subprocess.run(
+                [sys.executable, str(IMPORTER), f.name],
+                check=True, capture_output=True, text=True,
+            )
+        self.db.executescript(generated.stdout)
+        status = self.db.execute(
+            "SELECT verification_status FROM affiliate_links WHERE product_key=?",
+            (product_key,),
+        ).fetchone()[0]
+        self.assertEqual(status, "pending")
+
     def test_importer_rejects_product_rating_outside_range(self):
         catalog = json.loads(CATALOG.read_text(encoding="utf-8"))[:1]
         catalog[0]["rating"] = 5.5
