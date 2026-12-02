@@ -24,7 +24,7 @@ def api_request(base_url, token, path, payload=None):
         headers["Content-Type"] = "application/json"
     request = urllib.request.Request(base_url.rstrip("/") + path, data=body, headers=headers,
                                      method="GET" if body is None else "POST")
-    with urllib.request.urlopen(request, timeout=25) as response:
+    with urllib.request.urlopen(request, timeout=75) as response:
         return json.loads(response.read().decode("utf-8"))
 
 
