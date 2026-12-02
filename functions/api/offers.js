@@ -18,7 +18,8 @@ export async function onRequestGet({ env }) {
         AND p.active = 1
         AND al.verification_status = 'verified'
         AND al.affiliate_url IS NOT NULL
-        AND (o.expires_at IS NULL OR o.expires_at > datetime('now'))
+        AND o.expires_at IS NOT NULL
+        AND o.expires_at > datetime('now')
       ORDER BY o.score DESC, o.detected_at DESC
       LIMIT 100
     `).all();
