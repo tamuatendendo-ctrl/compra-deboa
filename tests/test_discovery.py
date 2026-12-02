@@ -185,12 +185,12 @@ class DiscoveryTests(unittest.TestCase):
         from discovery_engine import classify_category
         self.assertEqual(classify_category("Smart TV 55 polegadas OLED"), "audio_video")
 
-    def test_default_search_strategy_covers_multiple_categories(self):
-        self.assertGreaterEqual(len(DEFAULT_QUERIES), 20)
-        self.assertTrue(any("placa de vídeo" in query for query in DEFAULT_QUERIES))
-        self.assertTrue(any("air fryer" in query for query in DEFAULT_QUERIES))
+    def test_default_search_strategy_uses_only_auxiliary_deal_communities(self):
+        self.assertEqual(len(DEFAULT_QUERIES), 2)
         self.assertTrue(any("gatry.com" in query for query in DEFAULT_QUERIES))
         self.assertTrue(any("hardmob.com.br" in query for query in DEFAULT_QUERIES))
+        self.assertTrue(all("site:" in query for query in DEFAULT_QUERIES))
+        self.assertFalse(any("oficinadanet" in query for query in DEFAULT_QUERIES))
         self.assertFalse(any("promobit.com.br" in query for query in DEFAULT_QUERIES))
 
     def test_discovery_accepts_only_physical_product_promotions(self):
