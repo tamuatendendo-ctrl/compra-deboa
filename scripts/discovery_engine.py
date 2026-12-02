@@ -556,7 +556,7 @@ def fetch_feed_data(feed, feed_allowed, timeout=12):
 def feed_marketplace_hint(feed_url):
     """Extrai a loja somente de um feed por loja explicitamente identificado."""
     path = urlsplit(str(feed_url or "")).path.lower()
-    match = re.fullmatch(r"/feed/loja/([a-z0-9-]+)\\.xml", path)
+    match = re.fullmatch(r"/feed/loja/([a-z0-9-]+)\.xml", path)
     if not match:
         return None
     return {
