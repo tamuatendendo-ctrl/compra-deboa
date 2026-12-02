@@ -310,10 +310,18 @@ def product_observation(product, page_url, source):
         "category_label": None, "product_rating": rating, "product_url": product_url,
     }
 
+def clean_feed_text(value):
+    value = unescape(str(value or ""))
+    value = re.sub(r"<[^>]+>", " ", value)
+    return re.sub(r"\s+", " ", value).strip()
+
+
 def feed_entries(xml_data):
-    root = ET.fromstring(xml_data); entries = []
+    root = ET.fromstring(xml_data)
+    entries = []
     for item in root.findall(".//item"):
         title, link = item.findtext("title") or "", item.findtext("link") or ""
+        description = item.findtext("description") or item.findtext("{http://purl.org/rss/1.0/modules/content/}encoded") or ""
         src = item.find("source")
         if title and link:
             published = item.findtext("pubDate") or item.findtext("{http://purl.org/dc/elements/1.1/}date")
@@ -324,16 +332,29 @@ def feed_entries(xml_data):
                     published_at = parsedate_to_datetime(published).astimezone(timezone.utc).isoformat()
                 except (TypeError, ValueError, OverflowError):
                     published_at = None
-            entries.append({"title": title.strip(), "url": link.strip(), "source": (src.text if src is not None and src.text else "rss"), "published_at": published_at})
+            entries.append({
+                "title": clean_feed_text(title)[:500],
+                "description": clean_feed_text(description)[:2000],
+                "url": link.strip(),
+                "source": clean_feed_text(src.text if src is not None and src.text else "rss")[:120],
+                "published_at": published_at,
+            })
     ns = {"a": "http://www.w3.org/2005/Atom"}
     for entry in root.findall(".//a:entry", ns):
-        title = entry.findtext("a:title", default="", namespaces=ns); node = entry.find("a:link", ns)
+        title = entry.findtext("a:title", default="", namespaces=ns)
+        node = entry.find("a:link", ns)
         link = node.get("href", "") if node is not None else ""
+        description = entry.findtext("a:summary", default="", namespaces=ns) or entry.findtext("a:content", default="", namespaces=ns)
         if title and link:
             published = entry.findtext("a:published", default="", namespaces=ns) or entry.findtext("a:updated", default="", namespaces=ns)
-            entries.append({"title": title.strip(), "url": link.strip(), "source": "atom", "published_at": published or None})
+            entries.append({
+                "title": clean_feed_text(title)[:500],
+                "description": clean_feed_text(description)[:2000],
+                "url": link.strip(),
+                "source": "atom",
+                "published_at": published or None,
+            })
     return entries
-
 def unwrap_google(url):
     p = urlsplit(url)
     if p.hostname and p.hostname.endswith("news.google.com"):
@@ -497,7 +518,7 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
             result.feeds_read += 1
             entries.sort(
                 key=lambda item: (
-                    score_lead(item["title"], item.get("source", ""), parse_brl_price(item["title"]), item.get("published_at"))["score"],
+                    score_lead(item["title"] + " " + item.get("description", ""), item.get("source", ""), parse_brl_price(item["title"] + " " + item.get("description", "")), item.get("published_at"))["score"],
                     item.get("published_at") or "",
                 ),
                 reverse=True,
@@ -552,11 +573,12 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
         if p.hostname and any(p.hostname == domain or p.hostname.endswith("." + domain) for domain in EXCLUDED_SOURCE_DOMAINS):
             result.pages_skipped += 1
             continue
-        detected_price = parse_brl_price(entry["title"])
-        ranking = score_lead(entry["title"], entry.get("source", ""), detected_price, entry.get("published_at"))
+        combined_text = entry["title"] + " " + entry.get("description", "")
+        detected_price = parse_brl_price(combined_text)
+        ranking = score_lead(combined_text, entry.get("source", ""), detected_price, entry.get("published_at"))
         lead = {
             "lead_id": hashlib.sha256(dedupe_key.encode("utf-8")).hexdigest(),
-            "title": entry["title"][:500], "url": target,
+            "title": entry["title"][:500], "description": entry.get("description", "")[:2000], "url": target,
             "source": entry["source"][:120], "domain": (p.hostname or "").lower(),
             "detected_price": detected_price, "published_at": entry.get("published_at"),
             "category": ranking["category"], "discovery_score": ranking["score"],
