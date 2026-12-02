@@ -32,10 +32,10 @@ jobs:
   discover:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.ref }}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Discover public promotion leads
@@ -93,7 +93,7 @@ jobs:
           exit 1
       - name: Upload discovery report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: garimpeiro-discovery-${{ github.run_id }}
           path: artifacts/discovery/
