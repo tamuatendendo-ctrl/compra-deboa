@@ -85,6 +85,7 @@ Não se presume histórico anterior à implantação. A comparação de 30/90 di
 - `GET /api/admin/leads`: consulta fila de leads por estado de revisão e score, com paginação estável.
 - `POST /api/admin/review-lead`: marca um lead como novo, revisado ou ignorado; não cria produto nem publica.
 - `GET /api/admin/price-history`: consulta observações de preço de um produto por janela de até 365 dias.
+- `GET /api/admin/source-performance`: agrega volume, score médio, leads prioritários e triagem por domínio.
 - `POST /api/admin/expire-offers`: expira ofertas publicadas cujo `expires_at` já venceu; converte o valor com `datetime()` para comparar corretamente timestamps ISO 8601 e UTC; exige `Authorization: Bearer <ADMIN_TOKEN>`. Não publica nem aprova ofertas.
 - Todos os endpoints administrativos exigem `ADMIN_TOKEN`, binding `DB` quando consultam o banco e host Cloudflare Pages Preview; as APIs administrativas rejeitam chamadas em produção no próprio servidor.
 - A fila é somente leitura nesta etapa. O endpoint `POST /api/admin/ingest-observations` aceita lotes autenticados de até 100 observações, valida marketplace/ID externo/preço/estoque/timestamp e grava produto + histórico no D1. Ele não cria ofertas aprovadas nem publica produtos.
