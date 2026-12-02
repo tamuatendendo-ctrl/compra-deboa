@@ -162,3 +162,21 @@ WHEN NEW.status = 'published'
 BEGIN
   SELECT RAISE(ABORT, 'cannot publish offer without verified affiliate link');
 END;
+
+
+-- Defesa adicional: oferta publicada precisa ter expiração explícita.
+CREATE TRIGGER IF NOT EXISTS trg_offer_publish_requires_expiry_insert
+BEFORE INSERT ON offers
+WHEN NEW.status = 'published'
+ AND (NEW.expires_at IS NULL OR datetime(NEW.expires_at) IS NULL)
+BEGIN
+  SELECT RAISE(ABORT, 'published offer requires a valid expiration');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_offer_publish_requires_expiry_update
+BEFORE UPDATE OF status, expires_at ON offers
+WHEN NEW.status = 'published'
+ AND (NEW.expires_at IS NULL OR datetime(NEW.expires_at) IS NULL)
+BEGIN
+  SELECT RAISE(ABORT, 'published offer requires a valid expiration');
+END;
