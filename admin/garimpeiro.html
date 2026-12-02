@@ -52,6 +52,7 @@
       <div class="stat"><strong id="count-approved">—</strong><span>Aprovadas pelo avaliador</span></div>
       <div class="stat"><strong id="count-candidate">—</strong><span>Candidatas</span></div>
       <div class="stat"><strong id="count-pending">—</strong><span>Links afiliados pendentes</span></div>
+      <div class="stat"><strong id="count-leads">—</strong><span>Leads novos para revisão</span></div>
     </div>
     <div class="actions" style="margin-top:14px">
       <button id="evaluate" disabled>Avaliar produtos (todos os lotes)</button>
@@ -64,6 +65,12 @@
     <div class="row"><h2 class="grow">Links afiliados pendentes</h2><span class="pill">Verificação individual</span></div>
     <p class="small muted">A verificação segue redirecionamentos permitidos e compara o ID final com o produto cadastrado. Links sem identidade confirmada permanecem pendentes.</p>
     <div class="table-wrap"><table><thead><tr><th>Produto</th><th>Marketplace / ID</th><th>Link</th><th>Ação</th></tr></thead><tbody id="links-body"><tr><td colspan="4" class="muted">Sem dados carregados.</td></tr></tbody></table></div>
+  </section>
+
+  <section class="panel">
+    <div class="row"><h2 class="grow">Leads encontrados pelo robô</h2><span class="pill">Fila de revisão</span></div>
+    <p class="small muted">Resultados de pesquisa persistidos no D1. Revisar ou ignorar um lead não publica produtos nem cria links afiliados.</p>
+    <div class="table-wrap"><table><thead><tr><th>Oportunidade</th><th>Categoria / Fonte</th><th>Preço</th><th>Score</th><th>Estado da coleta</th><th>Ação</th></tr></thead><tbody id="leads-body"><tr><td colspan="6" class="muted">Sem leads carregados.</td></tr></tbody></table></div>
   </section>
 
   <section class="panel" id="history-panel" style="display:none">
