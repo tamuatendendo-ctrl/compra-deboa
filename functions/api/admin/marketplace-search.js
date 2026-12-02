@@ -11,7 +11,11 @@ function previewOnly(request) {
   }
 }
 
-function numericOrNull(value) {\n  return value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);\n}\n\nfunction authorized(request, env) {
+function numericOrNull(value) {
+  return value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);
+}
+
+function authorized(request, env) {
   return Boolean(env.ADMIN_TOKEN) &&
     request.headers.get("authorization") === "Bearer " + env.ADMIN_TOKEN;
 }
