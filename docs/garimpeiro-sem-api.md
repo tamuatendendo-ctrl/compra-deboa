@@ -35,3 +35,20 @@ O artefato não cria links de afiliado nem aprova produtos. Ele reduz o trabalho
 A seção **Captura manual de oportunidade** aceita a origem (Gatry, hardMOB ou outra), o título, a URL HTTPS e o preço anunciado opcional. O lead é enviado à fila de revisão com score inicial neutro de 50 e sinais `captura_manual` e `revisao_humana`.
 
 Esse score não significa que a oferta foi verificada. O preço informado é apenas um dado declarado pelo operador; a conferência do anúncio, da variante, do preço atual e da disponibilidade ocorre na etapa de pesquisa do marketplace.
+## Fila persistente de correspondência por marketplace
+
+A migration `0005_marketplace_match_tasks.sql` cria uma tarefa independente por combinação de lead e marketplace (Amazon, Shopee e Mercado Livre). A criação é idempotente: repetir a ação não duplica tarefas.
+
+Estados:
+- `pending`: pesquisa ainda não iniciada.
+- `searching`: operador iniciou a pesquisa.
+- `no_match`: não encontrou anúncio compatível.
+- `candidate_registered`: anúncio e dados comerciais foram cadastrados; link afiliado aguarda verificação.
+- `verified`: o verificador confirmou que o destino do link corresponde ao ID do produto.
+- `rejected`: operador descartou a correspondência.
+
+A API `/api/admin/marketplace-tasks` permite criar e consultar tarefas e atualizar somente estados operacionais do operador (`searching`, `no_match`, `rejected`). Os estados `candidate_registered` e `verified` são controlados pelo fluxo de cadastro e verificação, não pelo navegador.
+
+A verificação de destino não confirma atribuição de comissão. A confirmação de titularidade continua sendo uma declaração do operador e deve ser conferida no painel oficial do programa de afiliados.
+
+Antes de usar a fila no Preview, aplicar `0005_marketplace_match_tasks.sql` ao banco D1 `compra-deboa-preview`. Não aplicar em produção nem em bancos de outros projetos.
