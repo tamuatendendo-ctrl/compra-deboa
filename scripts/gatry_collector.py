@@ -51,9 +51,15 @@ def collect_gatry(timeout=15):
         if href in seen:
             continue
         seen.add(href)
-        # A informação de preço/loja pode estar em elementos irmãos do título.
+        # Captura somente o trecho após o título e antes do próximo anúncio.
+        # Usar uma janela anterior mistura preços/lojas de cards vizinhos.
         pos = html.find(anchor["href"])
-        context = _plain(html[max(0, pos-1800):min(len(html), pos+2600)]) if pos >= 0 else anchor["text"]
+        anchor_end = html.find("</a>", pos) if pos >= 0 else -1
+        next_pos = html.find('href="/promocoes/', anchor_end + 4) if anchor_end >= 0 else -1
+        if anchor_end < 0:
+            continue
+        context_html = html[anchor_end + 4:next_pos if next_pos >= 0 else min(len(html), anchor_end + 1800)]
+        context = _plain(context_html)
         title = _plain(anchor["text"])[:500]
         if len(title) < 8:
             continue
