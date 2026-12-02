@@ -75,3 +75,11 @@ Não se presume histórico anterior à implantação. A comparação de 30/90 di
 - Ambos exigem binding D1 chamado `DB`. O endpoint administrativo exige secret `ADMIN_TOKEN`.
 - A fila é somente leitura nesta etapa. Não há endpoint que promova link para `verified`: isso só deve ser feito depois da resolução do redirect e da confirmação inequívoca do destino do produto.
 - A integração com o front-end está deliberadamente pendente até que o D1 seja provisionado e a API passe pelos testes de integração. A vitrine atual permanece intacta.
+
+## Motor de avaliação de ofertas
+O módulo `scripts/offer_engine.py` calcula preço final (incluindo frete e cupom), desconto contra referência, comparação com mediana do histórico, disponibilidade, reputação do vendedor e estado do link afiliado.
+- Política inicial conservadora: mínimo de 5 observações históricas, desconto mínimo de 15% contra referência e 10% contra mediana histórica, disponibilidade confirmada e score mínimo 70.
+- Esses parâmetros são configuráveis por `OfferPolicy` e devem ser calibrados com dados reais antes da ativação.
+- Sem histórico suficiente ou preço de referência, a oferta permanece `candidate`; sem link verificado, fica `pending_affiliate`.
+- O motor nunca publica diretamente: sempre retorna `publishable=false`. A publicação continua sujeita à API e às travas do banco.
+- Testes unitários cobrem descontos, frete/cupom, estoque, histórico e bloqueio de afiliado.
