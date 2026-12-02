@@ -4,6 +4,7 @@ on:
   push:
     branches: [feature/garimpeiro-foundation]
     paths:
+      - "scripts/marketplace_search_tasks.py"
       - "scripts/discovery_engine.py"
       - "scripts/discover_offers.py"
       - "scripts/product_identity.py"
