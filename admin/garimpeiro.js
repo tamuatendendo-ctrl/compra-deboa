@@ -93,18 +93,50 @@
     row.appendChild(td);
     return td;
   };
-  function showMarketplaceTask(lead) {
+  async function showMarketplaceTask(lead) {
     const host=$("marketplace-tasks");host.replaceChildren();
-    const title=document.createElement("p");title.textContent=lead.title+" — localize o anúncio exato.";host.appendChild(title);
+    const title=document.createElement("p");title.textContent=lead.title+" — correspondência independente por marketplace.";host.appendChild(title);
     const q=encodeURIComponent((lead.product&&lead.product.title)||lead.title);
-    for(const [name,url] of [["Amazon","https://www.amazon.com.br/s?k="+q],["Shopee","https://shopee.com.br/search?keyword="+q],["Mercado Livre","https://lista.mercadolivre.com.br/"+q]]){const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Pesquisar na "+name;a.style.marginRight="14px";host.appendChild(a);}
+    const searchUrls={
+      amazon:"https://www.amazon.com.br/s?k="+q,
+      shopee:"https://shopee.com.br/search?keyword="+q,
+      "mercado-livre":"https://lista.mercadolivre.com.br/"+q
+    };
+    const labels={amazon:"Amazon",shopee:"Shopee","mercado-livre":"Mercado Livre"};
+    try {
+      const created=await api("/api/admin/marketplace-tasks",{method:"POST",body:JSON.stringify({action:"create",lead_id:lead.lead_id})});
+      const tasks=created.tasks||[];
+      const queue=document.createElement("div");queue.className="stats";queue.style.margin="12px 0";
+      for(const task of tasks){
+        const card=document.createElement("div");card.className="stat";
+        const heading=document.createElement("strong");heading.style.fontSize="16px";heading.textContent=labels[task.marketplace]||task.marketplace;card.appendChild(heading);
+        const status=document.createElement("span");status.textContent="Status: "+task.status;card.appendChild(status);
+        const search=document.createElement("a");search.href=searchUrls[task.marketplace];search.target="_blank";search.rel="noopener noreferrer";search.textContent="Abrir pesquisa";search.style.display="block";search.style.marginTop="8px";card.appendChild(search);
+        const controls=document.createElement("div");controls.className="actions";controls.style.marginTop="8px";
+        for(const [value,label] of [["searching","Em pesquisa"],["no_match","Sem correspondência"]]){
+          const button=document.createElement("button");button.className="secondary";button.textContent=label;button.disabled=["candidate_registered","verified"].includes(task.status);
+          button.addEventListener("click",async()=>{
+            button.disabled=true;
+            try{
+              await api("/api/admin/marketplace-tasks",{method:"POST",body:JSON.stringify({action:"update",lead_id:lead.lead_id,task_id:task.id,status:value})});
+              status.textContent="Status: "+value;setMessage(labels[task.marketplace]+": status atualizado.","success");
+            }catch(error){setMessage("Falha ao atualizar fila: "+error.message,"error");button.disabled=false;}
+          });
+          controls.appendChild(button);
+        }
+        card.appendChild(controls);queue.appendChild(card);
+      }
+      host.appendChild(queue);
+    } catch(error) {
+      const err=document.createElement("p");err.className="notice error";err.textContent="Não foi possível carregar a fila de correspondências: "+error.message;host.appendChild(err);
+    }
     const form=document.createElement("form");form.style.display="grid";form.style.gridTemplateColumns="repeat(auto-fit,minmax(190px,1fr))";form.style.gap="9px";form.style.marginTop="14px";
     const add=(label,name,placeholder,type="text")=>{const w=document.createElement("label");w.textContent=label;w.style.display="grid";w.style.gap="5px";const x=document.createElement("input");x.name=name;x.placeholder=placeholder;x.type=type;x.required=true;w.appendChild(x);form.appendChild(w);};
     const mw=document.createElement("label");mw.textContent="Marketplace";mw.style.display="grid";const sel=document.createElement("select");sel.name="marketplace";for(const [v,l] of [["amazon","Amazon"],["shopee","Shopee"],["mercado-livre","Mercado Livre"]]){const o=document.createElement("option");o.value=v;o.textContent=l;sel.appendChild(o)}mw.appendChild(sel);form.appendChild(mw);
     add("Título exato","title","Modelo e variante");add("ID do produto","external_id","ASIN / MLB / ID Shopee");add("URL do anúncio","product_url","https://...");add("Preço atual (R$)","current_price","2999.90","number");add("Preço anterior/de referência (R$)","original_price","3499.90","number");add("Frete (R$)","shipping_price","0","number");add("Vendedor","seller","Nome do vendedor");add("Seu link de afiliado","affiliate_url","Cole o link gerado no portal");const ownerLabel=document.createElement("label");ownerLabel.style.gridColumn="1 / -1";const owner=document.createElement("input");owner.type="checkbox";owner.required=true;owner.name="affiliate_owner_confirmed";ownerLabel.append(owner,document.createTextNode(" Confirmo que gerei este link no meu próprio painel de afiliado e que ele pertence à minha conta."));form.appendChild(ownerLabel);
     const btn=document.createElement("button");btn.type="submit";btn.textContent="Registrar produto e link pendente";form.appendChild(btn);
-    const note=document.createElement("p");note.className="small muted";note.textContent="Informe o preço anterior exibido no mesmo anúncio. O registro não aprova a oferta. O ID do anúncio será comparado ao ID informado e a confirmação da sua conta será registrada. O link ficará pendente até a validação do destino.";form.appendChild(note);
-    form.addEventListener("submit",async e=>{e.preventDefault();btn.disabled=true;try{const values=Object.fromEntries(new FormData(form).entries());values.affiliate_owner_confirmed=owner.checked;values.lead_id=lead.lead_id;await api("/api/admin/register-marketplace-match",{method:"POST",body:JSON.stringify(values)});setMessage("Produto cadastrado; link pendente de verificação.","success");await loadData();}catch(err){setMessage("Falha no cadastro: "+err.message,"error");btn.disabled=false;}});
+    const note=document.createElement("p");note.className="small muted";note.textContent="O registro vincula o anúncio ao marketplace selecionado. A tarefa só será marcada como verificada depois da verificação do destino do link. A confirmação de titularidade é declaratória e não comprova atribuição de comissão.";form.appendChild(note);
+    form.addEventListener("submit",async e=>{e.preventDefault();btn.disabled=true;try{const values=Object.fromEntries(new FormData(form).entries());values.affiliate_owner_confirmed=owner.checked;values.lead_id=lead.lead_id;await api("/api/admin/register-marketplace-match",{method:"POST",body:JSON.stringify(values)});setMessage("Produto cadastrado; tarefa vinculada e link pendente de verificação.","success");await loadData();await showMarketplaceTask(lead);}catch(err){setMessage("Falha no cadastro: "+err.message,"error");btn.disabled=false;}});
     host.appendChild(form);host.scrollIntoView({behavior:"smooth",block:"start"});
   }
   async function loadData(cursor = null, page = 1) {
