@@ -3,7 +3,7 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
   headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
 });
 
-const SHORT_HOSTS = {
+const DESTINATION_HOSTS = {\n  amazon: new Set(["amazon.com.br", "www.amazon.com.br"]),\n  "mercado-livre": new Set(["mercadolivre.com.br", "www.mercadolivre.com.br", "produto.mercadolivre.com.br"]),\n  shopee: new Set(["shopee.com.br", "www.shopee.com.br"]),\n};\n\nconst SHORT_HOSTS = {
   amazon: new Set(["link.amazon", "amzn.to", "amazon.com.br", "www.amazon.com.br"]),
   "mercado-livre": new Set(["meli.la", "mercadolivre.com.br", "www.mercadolivre.com.br", "produto.mercadolivre.com.br"]),
   shopee: new Set(["s.shopee.com.br", "shopee.com.br", "www.shopee.com.br"]),
@@ -61,13 +61,28 @@ export async function onRequestPost({ request, env }) {
   }
 
   try {
-    const response = await fetch(source.toString(), {
-      method: "GET",
-      redirect: "follow",
-      headers: { "user-agent": "CompraDeBoaAffiliateVerifier/1.0", "range": "bytes=0-0" },
-      signal: AbortSignal.timeout(10000),
-    });
-    const finalUrl = response.url;
+    let currentUrl = source;
+    let response;
+    for (let hop = 0; hop < 6; hop++) {
+      const allowedHosts = new Set([
+        ...SHORT_HOSTS[row.marketplace],
+        ...DESTINATION_HOSTS[row.marketplace],
+      ]);
+      if (currentUrl.protocol !== "https:" || !allowedHosts.has(currentUrl.hostname.toLowerCase())) {
+        return json({ status: "pending", reason: "redirect_host_not_allowlisted" }, 200);
+      }
+      response = await fetch(currentUrl.toString(), {
+        method: "GET",
+        redirect: "manual",
+        headers: { "user-agent": "CompraDeBoaAffiliateVerifier/1.0", "range": "bytes=0-0" },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (![301, 302, 303, 307, 308].includes(response.status)) break;
+      const location = response.headers.get("location");
+      if (!location || hop === 5) return json({ status: "pending", reason: "redirect_limit_or_missing_location" }, 200);
+      currentUrl = new URL(location, currentUrl);
+    }
+    const finalUrl = currentUrl.toString();
     const actualId = destinationId(row.marketplace, finalUrl);
     if (!actualId) return json({ status: "pending", reason: "destination_unrecognized", http_status: response.status }, 200);
     if (actualId.toLowerCase() !== String(row.external_id).toLowerCase()) {
