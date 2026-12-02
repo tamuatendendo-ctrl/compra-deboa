@@ -8,6 +8,19 @@
   let leadCursor = null;
   let leadCursorStack = [];
   let leadPage = 1;
+  const selectedLeadStorageKey = "garimpeiro_selected_marketplace_lead";
+  function rememberSelectedLead(lead) {
+    try { sessionStorage.setItem(selectedLeadStorageKey, JSON.stringify({lead_id:lead.lead_id,title:lead.title,product:lead.product||null})); } catch {}
+  }
+  function clearSelectedLead() {
+    try { sessionStorage.removeItem(selectedLeadStorageKey); } catch {}
+  }
+  async function restoreSelectedLead() {
+    let saved;
+    try { saved = JSON.parse(sessionStorage.getItem(selectedLeadStorageKey) || "null"); } catch { return; }
+    if (!saved || !/^[a-f0-9]{64}$/.test(String(saved.lead_id||"")) || !saved.title) return;
+    await showMarketplaceTask(saved);
+  }
   const env = $("environment");
   const message = $("message");
   const protectedButtons = ["refresh", "evaluate", "expire"];
@@ -94,6 +107,7 @@
     return td;
   };
   async function showMarketplaceTask(lead) {
+    rememberSelectedLead(lead);
     const host=$("marketplace-tasks");host.replaceChildren();
     const title=document.createElement("p");title.textContent=lead.title+" — correspondência independente por marketplace.";host.appendChild(title);
     const q=encodeURIComponent((lead.product&&lead.product.title)||lead.title);
@@ -113,15 +127,24 @@
         const status=document.createElement("span");status.textContent="Status: "+task.status;card.appendChild(status);
         const search=document.createElement("a");search.href=searchUrls[task.marketplace];search.target="_blank";search.rel="noopener noreferrer";search.textContent="Abrir pesquisa";search.style.display="block";search.style.marginTop="8px";card.appendChild(search);
         const controls=document.createElement("div");controls.className="actions";controls.style.marginTop="8px";
+        const statusButtons=[];
+        const locked=["candidate_registered","verified"].includes(task.status);
         for(const [value,label] of [["searching","Em pesquisa"],["no_match","Sem correspondência"]]){
-          const button=document.createElement("button");button.className="secondary";button.textContent=label;button.disabled=["candidate_registered","verified"].includes(task.status);
+          const button=document.createElement("button");button.className="secondary";button.textContent=label;button.disabled=locked;
+          button.setAttribute("aria-pressed",String(task.status===value));
           button.addEventListener("click",async()=>{
-            button.disabled=true;
+            if(locked)return;
+            statusButtons.forEach(item=>item.disabled=true);
             try{
-              await api("/api/admin/marketplace-tasks",{method:"POST",body:JSON.stringify({action:"update",lead_id:lead.lead_id,task_id:task.id,status:value})});
-              status.textContent="Status: "+value;setMessage(labels[task.marketplace]+": status atualizado.","success");
-            }catch(error){setMessage("Falha ao atualizar fila: "+error.message,"error");button.disabled=false;}
+              const result=await api("/api/admin/marketplace-tasks",{method:"POST",body:JSON.stringify({action:"update",lead_id:lead.lead_id,task_id:task.id,status:value})});
+              if(!result.updated)throw new Error("O servidor não confirmou a atualização.");
+              status.textContent="Status: "+result.status;
+              statusButtons.forEach((item,index)=>item.setAttribute("aria-pressed",String((index===0?"searching":"no_match")===result.status)));
+              setMessage(labels[task.marketplace]+": status atualizado para "+(value==="searching"?"Em pesquisa":"Sem correspondência")+".","success");
+            }catch(error){setMessage("Falha ao atualizar fila: "+error.message,"error");}
+            finally{statusButtons.forEach(item=>item.disabled=locked);}
           });
+          statusButtons.push(button);
           controls.appendChild(button);
         }
         card.appendChild(controls);queue.appendChild(card);
@@ -326,6 +349,7 @@
       $("token").value="";
       await loadData();
       setConnected(true);
+      await restoreSelectedLead();
       setMessage("Conectado. A sessão segura será lembrada neste navegador por até 7 dias.","success");
     } catch(error) {
       setConnected(false);
@@ -335,6 +359,8 @@
   $("disconnect").addEventListener("click", async () => {
     try { await fetch("/api/admin/session/logout",{method:"POST",credentials:"same-origin",cache:"no-store"}); } catch {}
     setConnected(false);
+    clearSelectedLead();
+    $("marketplace-tasks").replaceChildren();
     $("count-all").textContent=$("count-approved").textContent=$("count-candidate").textContent=$("count-pending").textContent=$("count-leads").textContent="—";
     setMessage("Sessão encerrada neste navegador.");
   });
@@ -368,6 +394,7 @@
         if(!status.authenticated) throw new Error("Sessão inválida");
         await loadData();
         setConnected(true);
+        await restoreSelectedLead();
         setMessage("Sessão restaurada automaticamente neste navegador.","success");
       })
       .catch(() => { setConnected(false); setMessage("Conecte-se ao Preview para consultar os dados."); });
