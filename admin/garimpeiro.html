@@ -70,6 +70,17 @@
   <section class="panel">
     <div class="row"><h2 class="grow">Leads encontrados pelo robô</h2><span class="pill">Fila de revisão</span></div>
     <p class="small muted">Resultados de pesquisa persistidos no D1. Revisar ou ignorar um lead não publica produtos nem cria links afiliados.</p>
+    <div class="row" style="margin:12px 0">
+      <input id="leads-search" class="grow" type="search" placeholder="Buscar produto ou palavra-chave">
+      <select id="leads-status" aria-label="Status dos leads"><option value="new">Novos</option><option value="all">Todos</option><option value="reviewed">Revisados</option><option value="ignored">Ignorados</option></select>
+      <select id="leads-min-score" aria-label="Pontuação mínima"><option value="0">Qualquer score</option><option value="50">Score ≥ 50</option><option value="75">Score ≥ 75</option><option value="90">Score ≥ 90</option></select>
+      <input id="leads-source" placeholder="Filtrar domínio (ex.: gatry.com)">
+      <button id="leads-filter" class="secondary">Filtrar</button>
+    </div>
+    <div class="row" style="justify-content:space-between;margin:8px 0">
+      <span id="leads-page-info" class="small muted">Página 1</span>
+      <div class="actions"><button id="leads-prev" class="secondary" disabled>Anterior</button><button id="leads-next" class="secondary" disabled>Próxima</button></div>
+    </div>
     <div class="table-wrap"><table><thead><tr><th>Oportunidade</th><th>Categoria / Fonte</th><th>Preço</th><th>Score</th><th>Estado da coleta</th><th>Ação</th></tr></thead><tbody id="leads-body"><tr><td colspan="6" class="muted">Sem leads carregados.</td></tr></tbody></table></div>
   </section>
 
@@ -80,8 +91,14 @@
   </section>
 
   <section class="panel">
-    <div class="row"><h2 class="grow">Desempenho das fontes</h2><span class="pill">Últimos 30 dias</span></div>
+    <div class="row"><h2 class="grow">Desempenho das fontes</h2><span class="pill">Indicadores de aquisição</span></div>
     <p class="small muted">Volume e qualidade média dos leads por domínio. Revisados e ignorados refletem a triagem manual, não conversões comerciais.</p>
+    <div class="row" style="margin:12px 0">
+      <label class="small">Período <select id="sources-days"><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option><option value="180">180 dias</option><option value="365">1 ano</option></select></label>
+      <input id="sources-search" class="grow" type="search" placeholder="Filtrar fonte/domínio">
+      <select id="sources-sort" aria-label="Ordenar fontes"><option value="leads_total">Maior volume</option><option value="average_score">Maior score médio</option><option value="high_priority_count">Mais alta prioridade</option><option value="reviewed_count">Mais revisados</option><option value="ignored_count">Mais ignorados</option></select>
+      <button id="sources-filter" class="secondary">Aplicar</button>
+    </div>
     <div class="table-wrap"><table><thead><tr><th>Fonte</th><th>Leads</th><th>Score médio</th><th>Prioridade alta</th><th>Revisados</th><th>Ignorados</th><th>Última coleta</th></tr></thead><tbody id="sources-body"><tr><td colspan="7" class="muted">Sem dados de fontes carregados.</td></tr></tbody></table></div>
   </section>
 
