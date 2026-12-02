@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from discovery_engine import DEFAULT_QUERIES, GoogleNewsRedirect, _ROBOTS_CACHE, canonical_url, discover, extract_jsonld_products, marketplace_identity, parse_brl_price, product_observation, resolve_google_news_url, robots_allowed, resolve_public_ip, score_lead
+from discovery_engine import DEFAULT_QUERIES, _ROBOTS_CACHE, canonical_url, discover, extract_jsonld_products, marketplace_identity, parse_brl_price, parse_google_batch_response, product_observation, resolve_google_news_url, robots_allowed, resolve_public_ip, score_lead
 
 class DiscoveryTests(unittest.TestCase):
     def test_brl_prices(self):
@@ -90,22 +90,30 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(resolver.call_count, 1)
         self.assertEqual({lead["status"] for lead in result.leads}, {"lead_only", "google_news_link_unresolved"})
 
-    def test_google_news_redirect_is_resolved_without_fetching_publisher(self):
-        fake_opener = MagicMock()
-        fake_opener.open.side_effect = GoogleNewsRedirect("https://publisher.example/deal")
-        with patch("discovery_engine.urllib.request.build_opener", return_value=fake_opener):
-            with patch("discovery_engine.resolve_public_ip", return_value="8.8.8.8"):
-                result = resolve_google_news_url("https://news.google.com/rss/articles/example")
-        self.assertEqual(result, "https://publisher.example/deal")
-        fake_opener.open.assert_called_once()
+    def test_google_batch_response_extracts_https_publisher_url(self):
+        payload = ')]}' + '\\n' + '[["wrb.fr","Fbv4je","[\\\"garturlres\\\",\\\"https://publisher.example/deal\\\",1]",null,null,null,"generic"]]'
+        self.assertEqual(parse_google_batch_response(payload), "https://publisher.example/deal")
 
-    def test_google_news_redirect_rejects_non_https_target(self):
-        fake_opener = MagicMock()
-        fake_opener.open.side_effect = GoogleNewsRedirect("http://publisher.example/deal")
-        with patch("discovery_engine.urllib.request.build_opener", return_value=fake_opener):
-            with patch("discovery_engine.resolve_public_ip", return_value="8.8.8.8"):
-                result = resolve_google_news_url("https://news.google.com/rss/articles/example")
-        self.assertIsNone(result)
+    def test_google_batch_response_rejects_non_https_publisher_url(self):
+        payload = ')]}' + '\\n' + '[["wrb.fr","Fbv4je","[\\\"garturlres\\\",\\\"http://publisher.example/deal\\\",1]",null,null,null,"generic"]]'
+        self.assertIsNone(parse_google_batch_response(payload))
+
+    def test_google_news_resolver_uses_signature_and_rpc_without_fetching_publisher(self):
+        page = b'<html data-n-a-sg="signed" data-n-a-ts="12345"></html>'
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = (
+            b')]}\\' + b'\\n' +
+            b'[["wrb.fr","Fbv4je","[\\\"garturlres\\\",\\\"https://publisher.example/deal\\\",1]",null,null,null,"generic"]]'
+        )
+        opener = MagicMock()
+        opener.open.return_value = response
+        with patch("discovery_engine.safe_fetch", return_value=(page, "https://news.google.com/rss/articles/id")):
+            with patch("discovery_engine.urllib.request.build_opener", return_value=opener):
+                result = resolve_google_news_url("https://news.google.com/rss/articles/id")
+        self.assertEqual(result, "https://publisher.example/deal")
+        request = opener.open.call_args.args[0]
+        self.assertEqual(request.full_url, "https://news.google.com/_/DotsSplashUi/data/batchexecute")
+        self.assertEqual(request.get_method(), "POST")
 
     def test_dns_resolution_rejects_private_or_mixed_addresses(self):
         public_record = (2, 1, 6, "", ("8.8.8.8", 443))
