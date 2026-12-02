@@ -3,6 +3,7 @@
 CREATE TABLE IF NOT EXISTS discovery_leads (
   lead_id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
+  description TEXT,
   url TEXT NOT NULL,
   source TEXT,
   domain TEXT,
