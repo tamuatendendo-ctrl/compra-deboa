@@ -20,7 +20,7 @@ function validMoney(value, { optional = false } = {}) {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : NaN;
 }
 
-function normalizeObservation(item) {
+export function normalizeObservation(item) {
   if (!item || typeof item !== "object" || Array.isArray(item)) return null;
   const marketplace = item.marketplace;
   const externalId = String(item.external_id || "").trim();
@@ -41,6 +41,7 @@ function normalizeObservation(item) {
   if (!MARKETS.has(marketplace) || !ID_PATTERNS[marketplace].test(externalId)) return null;
   if (!title || title.length > 500 || !source || source.length > 80) return null;
   if (![price, referencePrice, shippingPrice, couponDiscount].every(Number.isFinite)) return null;
+  if (price <= 0 || referencePrice === 0) return null;
   if (couponDiscount > price + (shippingPrice || 0)) return null;
   if (!["in_stock", "out_of_stock", "unknown"].includes(availability)) return null;
   if (!observedAt) return null;
