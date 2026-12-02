@@ -5,6 +5,9 @@
     location.hostname !== "compra-deboa.pages.dev";
   const $ = (id) => document.getElementById(id);
   let token = "";
+  let leadCursor = null;
+  let leadCursorStack = [];
+  let leadPage = 1;
   const env = $("environment");
   const message = $("message");
   const protectedButtons = ["refresh", "evaluate", "expire"];
@@ -103,18 +106,33 @@
     form.addEventListener("submit",async e=>{e.preventDefault();btn.disabled=true;try{const values=Object.fromEntries(new FormData(form).entries());values.affiliate_owner_confirmed=owner.checked;values.lead_id=lead.lead_id;await api("/api/admin/register-marketplace-match",{method:"POST",body:JSON.stringify(values)});setMessage("Produto cadastrado; link pendente de verificação.","success");await loadData();}catch(err){setMessage("Falha no cadastro: "+err.message,"error");btn.disabled=false;}});
     host.appendChild(form);host.scrollIntoView({behavior:"smooth",block:"start"});
   }
-  async function loadData() {
+  async function loadData(cursor = null, page = 1) {
     const [offers, links] = await Promise.all([
       api("/api/admin/offers?status=all&limit=100"),
       api("/api/admin/affiliate-links?limit=100"),
     ]);
     let leads = {leads:[]};
     let leadsError = null;
-    try { leads = await api("/api/admin/leads?review_status=new&min_score=0&limit=100"); }
+    try {
+      const params = new URLSearchParams({
+        review_status: $("leads-status").value,
+        min_score: $("leads-min-score").value,
+        limit: "20",
+        q: $("leads-search").value.trim(),
+        source: $("leads-source").value.trim().toLowerCase(),
+      });
+      if (cursor) { params.set("before_seen", cursor.seen); params.set("before_lead_id", cursor.lead_id); }
+      leads = await api("/api/admin/leads?" + params.toString());
+      leadCursor = leads.next_cursor || null;
+      leadPage = page;
+      $("leads-page-info").textContent = "Página " + leadPage + " · " + (leads.count || 0) + " leads nesta página";
+      $("leads-prev").disabled = leadPage <= 1;
+      $("leads-next").disabled = !leadCursor;
+    }
     catch(error) { leadsError = error; }
     let sources = {sources:[]};
     let sourcesError = null;
-    try { sources = await api("/api/admin/source-performance?days=30"); }
+    try { sources = await api("/api/admin/source-performance?days=" + encodeURIComponent($("sources-days").value)); }
     catch(error) { sourcesError = error; }
     $("count-all").textContent = offers.count ?? 0;
     $("count-approved").textContent = (offers.offers || []).filter(x => x.status === "approved").length;
@@ -183,7 +201,12 @@
       const tr=document.createElement("tr"); cell(tr,"Métricas de fontes indisponíveis: "+sourcesError.message); sourcesBody.appendChild(tr);
     } else if (!(sources.sources || []).length) {
       const tr=document.createElement("tr"); cell(tr,"Nenhum histórico de fontes nos últimos 30 dias."); sourcesBody.appendChild(tr);
-    } else for (const source of sources.sources) {
+    } else {
+      const sourceQuery = $("sources-search").value.trim().toLowerCase();
+      const sortKey = $("sources-sort").value;
+      const filteredSources = (sources.sources || []).filter(item => String(item.domain || "").toLowerCase().includes(sourceQuery));
+      filteredSources.sort((a,b) => Number(b[sortKey] || 0) - Number(a[sortKey] || 0));
+      for (const source of filteredSources) {
       const tr=document.createElement("tr");
       cell(tr,source.domain);
       cell(tr,source.leads_total);
@@ -193,6 +216,7 @@
       cell(tr,source.ignored_count);
       cell(tr,source.last_seen_at);
       sourcesBody.appendChild(tr);
+      }
     }
     const linkBody = $("links-body"); linkBody.replaceChildren();
     if (!(links.pending || []).length) {
@@ -215,8 +239,21 @@
       action.appendChild(button); linkBody.appendChild(tr);
     }
     if (leadsError || sourcesError) setMessage("Ofertas e links atualizados. Verifique a migration 0002_discovery_leads.sql e os endpoints de leads/fontes: "+(leadsError || sourcesError).message,"error");
-    else setMessage("Dados atualizados. Ofertas e leads mostram até 100 registros por consulta.", "success");
+    else setMessage("Dados atualizados. Leads exibidos em páginas de 20 registros; fontes filtráveis por período, domínio e indicador.", "success");
   }
+  $("leads-filter").addEventListener("click", async () => { leadCursorStack=[]; try { await loadData(null,1); } catch(error) { setMessage(error.message,"error"); } });
+  $("leads-next").addEventListener("click", async () => {
+    if (!leadCursor) return;
+    leadCursorStack.push(leadCursor);
+    try { await loadData(leadCursor,leadPage+1); } catch(error) { leadCursorStack.pop(); setMessage(error.message,"error"); }
+  });
+  $("leads-prev").addEventListener("click", async () => {
+    if (leadPage <= 1) return;
+    leadCursorStack.pop();
+    const previous = leadCursorStack.length ? leadCursorStack[leadCursorStack.length-1] : null;
+    try { await loadData(previous,leadPage-1); } catch(error) { setMessage(error.message,"error"); }
+  });
+  $("sources-filter").addEventListener("click", async () => { try { await loadData(); } catch(error) { setMessage(error.message,"error"); } });
   $("close-history").addEventListener("click", () => { $("history-panel").style.display="none"; });
   $("connect").addEventListener("click", async () => {
     if (!previewHost) return;
