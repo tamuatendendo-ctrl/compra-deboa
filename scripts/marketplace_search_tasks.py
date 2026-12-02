@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 from urllib.parse import quote_plus
+from product_search_query import normalize_product_query
 
 MARKETPLACES = {
     "amazon": lambda q: "https://www.amazon.com.br/s?k=" + quote_plus(q),
@@ -18,7 +19,9 @@ def build_tasks(leads):
         if not title:
             continue
         product = lead.get("product") if isinstance(lead.get("product"), dict) else {}
-        query = str(product.get("title") or title).strip()
+        query = normalize_product_query(product.get("title") or title)
+        if not query:
+            continue
         tasks.append({
             "lead_id": lead.get("lead_id"),
             "lead_title": title,
