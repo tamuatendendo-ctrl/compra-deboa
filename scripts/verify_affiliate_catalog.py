@@ -33,8 +33,13 @@ def main():
     token = os.environ.get("GARIMPEIRO_ADMIN_TOKEN", "").strip()
     if not base_url or not token:
         raise SystemExit("Defina GARIMPEIRO_API_URL e GARIMPEIRO_ADMIN_TOKEN no ambiente.")
-    if not base_url.startswith("https://"):
-        raise SystemExit("GARIMPEIRO_API_URL precisa usar HTTPS.")
+    parsed_base = urllib.parse.urlsplit(base_url)
+    allowed_host = (
+        parsed_base.hostname in {"compradeboa.com", "www.compradeboa.com"}
+        or bool(parsed_base.hostname and parsed_base.hostname.endswith(".compra-deboa.pages.dev"))
+    )
+    if parsed_base.scheme != "https" or not allowed_host or parsed_base.username or parsed_base.password:
+        raise SystemExit("GARIMPEIRO_API_URL precisa ser HTTPS e pertencer ao domínio Compra de Boa/Cloudflare Pages.")
 
     counts = {"verified": 0, "invalid": 0, "pending": 0, "errors": 0}
     after_id = 0
