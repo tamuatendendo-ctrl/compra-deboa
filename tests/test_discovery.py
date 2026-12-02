@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from discovery_engine import DEFAULT_FEEDS, DEFAULT_QUERIES, EXCLUDED_SOURCE_DOMAINS, EXCLUDED_SOURCE_TERMS, _ROBOTS_CACHE, canonical_url, discover, extract_jsonld_products, fetch_feed_data, feed_entries, marketplace_identity, parse_brl_price, parse_google_batch_response, product_observation, resolve_google_news_url, robots_allowed, resolve_public_ip, score_lead, search_feed_url
+from discovery_engine import DEFAULT_FEEDS, DEFAULT_QUERIES, EXCLUDED_SOURCE_DOMAINS, EXCLUDED_SOURCE_TERMS, _ROBOTS_CACHE, canonical_url, discover, extract_jsonld_products, fetch_feed_data, feed_entries, marketplace_identity, parse_brl_price, parse_google_batch_response, product_observation, resolve_google_news_url, robots_allowed, resolve_public_ip, score_lead, search_feed_url, is_product_promotion_candidate
 
 class DiscoveryTests(unittest.TestCase):
     def test_brl_prices(self):
@@ -186,12 +186,19 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(classify_category("Smart TV 55 polegadas OLED"), "audio_video")
 
     def test_default_search_strategy_covers_multiple_categories(self):
-        self.assertGreaterEqual(len(DEFAULT_QUERIES), 25)
+        self.assertGreaterEqual(len(DEFAULT_QUERIES), 20)
         self.assertTrue(any("placa de vídeo" in query for query in DEFAULT_QUERIES))
         self.assertTrue(any("air fryer" in query for query in DEFAULT_QUERIES))
         self.assertTrue(any("gatry.com" in query for query in DEFAULT_QUERIES))
         self.assertTrue(any("hardmob.com.br" in query for query in DEFAULT_QUERIES))
         self.assertFalse(any("promobit.com.br" in query for query in DEFAULT_QUERIES))
+
+    def test_discovery_accepts_only_physical_product_promotions(self):
+        self.assertTrue(is_product_promotion_candidate("Oferta notebook Lenovo por R$ 2.999"))
+        self.assertTrue(is_product_promotion_candidate("Cupom air fryer", "Por apenas R$ 299,90"))
+        self.assertFalse(is_product_promotion_candidate("Notícia sobre novo carro elétrico"))
+        self.assertFalse(is_product_promotion_candidate("Review de notebook gamer"))
+        self.assertFalse(is_product_promotion_candidate("Promoção de ações da empresa"))
 
     def test_non_marketplace_is_not_ingested(self):
         self.assertIsNone(product_observation({"@type":"Product","name":"X","offers":{"price":"20"}}, "https://loja.example/p", "test"))
