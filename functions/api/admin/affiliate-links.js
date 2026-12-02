@@ -3,13 +3,23 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
   headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
 });
 
+function previewOnly(request) {
+  try {
+    const hostname = new URL(request.url).hostname.toLowerCase();
+    return hostname.endsWith(".compra-deboa.pages.dev") && hostname !== "compra-deboa.pages.dev";
+  } catch {
+    return false;
+  }
+}
+
 function authorized(request, env) {
   const expected = env.ADMIN_TOKEN;
   const supplied = request.headers.get("authorization") || "";
   return Boolean(expected) && supplied === `Bearer ${expected}`;
 }
 
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet({
+  if (!previewOnly(request)) return json({ error: "preview_only" }, 403); request, env }) {
   if (!authorized(request, env)) return json({ error: "unauthorized" }, 401);
   if (!env.DB) return json({ error: "database_unavailable" }, 503);
 
