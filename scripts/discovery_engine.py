@@ -20,7 +20,7 @@ MARKETPLACE_HOSTS = {
     "mercado-livre": ("mercadolivre.com.br", "www.mercadolivre.com.br", "produto.mercadolivre.com.br"),
     "shopee": ("shopee.com.br", "www.shopee.com.br"),
 }
-PRICE_RE = re.compile(r"(?:R\\$\\s*)?(\\d{1,3}(?:\\.\\d{3})*,\\d{2}|\\d+(?:,\\d{2})?)")
+PRICE_RE = re.compile(r"(?:R\$\s*)?(\d{1,3}(?:\.\d{3})*,\d{2}|\d+(?:,\d{2})?)")
 
 class DiscoveryResult:
     def __init__(self):
@@ -70,7 +70,7 @@ def parse_brl_price(value):
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return round(float(value), 2) if value > 0 else None
     if not isinstance(value, str): return None
-    m = PRICE_RE.search(unescape(value).replace("\\xa0", " "))
+    m = PRICE_RE.search(unescape(value).replace("\xa0", " "))
     if not m: return None
     raw = m.group(1).replace(".", "").replace(",", ".")
     try: price = float(raw)
@@ -85,7 +85,7 @@ def walk_json(value):
         for child in value: yield from walk_json(child)
 
 def extract_jsonld_products(html):
-    blocks = re.findall(r"""<script[^>]+type=["']application/ld\\+json["'][^>]*>(.*?)</script>""", html, re.I | re.S)
+    blocks = re.findall(r"""<script[^>]+type=["']application/ld\+json["'][^>]*>(.*?)</script>""", html, re.I | re.S)
     products = []
     for block in blocks:
         try: parsed = json.loads(unescape(block).strip())
@@ -105,27 +105,29 @@ def marketplace_identity(url, product):
         m = re.search(r"/(?:dp|gp/product)/([A-Z0-9]{10})(?:[/?]|$)", path, re.I)
         external_id = m.group(1).upper() if m else None
     elif market == "mercado-livre":
-        m = re.search(r"(MLB-?\\d{6,})", path, re.I)
+        m = re.search(r"(MLB-?\d{6,})", path, re.I)
         external_id = m.group(1).replace("-", "").upper() if m else None
     else:
-        m = re.search(r"-i\\.\\d+\\.(\\d+)(?:[/?]|$)", path) or re.search(r"/product/\\d+/(\\d+)(?:[/?]|$)", path)
+        m = re.search(r"-i\.\d+\.(\d+)(?:[/?]|$)", path) or re.search(r"/product/\d+/(\d+)(?:[/?]|$)", path)
         external_id = m.group(1) if m else None
     if not external_id:
         sku = product.get("sku") or product.get("productID")
         if isinstance(sku, (str, int)):
             sku = str(sku).strip()
-            patterns = {"amazon": r"[A-Z0-9]{10}", "mercado-livre": r"MLB\\d{6,}", "shopee": r"\\d{5,}"}
+            patterns = {"amazon": r"[A-Z0-9]{10}", "mercado-livre": r"MLB\d{6,}", "shopee": r"\d{5,}"}
             if re.fullmatch(patterns[market], sku, re.I): external_id = sku.upper() if market != "shopee" else sku
     return (market, external_id) if external_id else None
 
 def product_observation(product, page_url, source):
-    product_url = product.get("url") if isinstance(product.get("url"), str) else page_url
-    identity = marketplace_identity(product_url, product) or marketplace_identity(page_url, product)
-    if not identity: return None
-    market, external_id = identity
     offers = product.get("offers", [])
     offers = offers if isinstance(offers, list) else [offers] if isinstance(offers, dict) else []
     offer = next((x for x in offers if isinstance(x, dict)), {})
+    product_url = product.get("url") or offer.get("url") or page_url
+    if isinstance(product_url, dict): product_url = product_url.get("@id") or product_url.get("url") or page_url
+    if not isinstance(product_url, str): product_url = page_url
+    identity = marketplace_identity(product_url, product) or marketplace_identity(page_url, product)
+    if not identity: return None
+    market, external_id = identity
     if str(offer.get("priceCurrency") or product.get("priceCurrency") or "BRL").upper() != "BRL": return None
     price = parse_brl_price(offer.get("price") or offer.get("lowPrice") or product.get("price"))
     title = str(product.get("name") or "").strip()
