@@ -46,7 +46,7 @@ export async function onRequestGet({ request, env }) {
       "SELECT id, observed_at, price, original_price, shipping_price,",
       "coupon_discount, final_price, availability, source",
       "FROM price_observations",
-      "WHERE product_key = ? AND observed_at >= datetime('now', ?)",
+      "WHERE product_key = ? AND datetime(observed_at) >= datetime('now', ?)",
       "ORDER BY observed_at ASC, id ASC LIMIT ?",
     ].join(" ");
     const result = await env.DB.prepare(query).bind(productKey, "-" + days + " days", limit).all();
