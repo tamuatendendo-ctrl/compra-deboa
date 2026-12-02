@@ -23,7 +23,7 @@ export async function onRequestPost({ request, env }) {
 
   try {
     const productsResult = await env.DB.prepare(`
-      SELECT p.product_key, p.rating,
+      SELECT p.product_key, p.rating, o.id AS latest_observation_id,
         o.price, o.original_price, o.shipping_price, o.coupon_discount,
         o.availability, o.observed_at,
         EXISTS (
@@ -50,9 +50,9 @@ export async function onRequestPost({ request, env }) {
     for (const product of products) {
       const historyResult = await env.DB.prepare(`
         SELECT final_price FROM price_observations
-        WHERE product_key = ?
+        WHERE product_key = ? AND id != ?
         ORDER BY observed_at DESC, id DESC LIMIT 30
-      `).bind(product.product_key).all();
+      `).bind(product.product_key, product.latest_observation_id).all();
       const history = (historyResult.results || []).map(row => Number(row.final_price));
       const result = evaluateObservedOffer({
         currentPrice: Number(product.price),
