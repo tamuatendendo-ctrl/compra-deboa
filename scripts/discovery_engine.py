@@ -14,6 +14,7 @@ DEFAULT_FEEDS = [
     "https://www.pelando.com.br/rss/recents",
 ]
 EXCLUDED_SOURCE_TERMS = ("promobit",)
+EXCLUDED_SOURCE_DOMAINS = ("promobit.com.br",)
 DEFAULT_QUERIES = [
     '"oferta" OR "promoção" eletrônicos Brasil',
     '"oferta do dia" tecnologia Brasil',
@@ -548,7 +549,7 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
         seen.add(dedupe_key)
         result.entries_seen += 1
         p = urlsplit(target)
-        if p.hostname and any(p.hostname == term or p.hostname.endswith("." + term) for term in EXCLUDED_SOURCE_TERMS):
+        if p.hostname and any(p.hostname == domain or p.hostname.endswith("." + domain) for domain in EXCLUDED_SOURCE_DOMAINS):
             result.pages_skipped += 1
             continue
         detected_price = parse_brl_price(entry["title"])
