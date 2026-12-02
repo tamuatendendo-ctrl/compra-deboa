@@ -20,7 +20,11 @@ export async function onRequestPost({request,env}){
   await env.DB.prepare(`INSERT INTO products(product_key,marketplace,external_id,title,seller_name,active,last_seen_at) VALUES(?,?,?,?,?,1,datetime('now')) ON CONFLICT(product_key) DO UPDATE SET title=excluded.title,seller_name=excluded.seller_name,last_seen_at=datetime('now'),active=1`).bind(key,m,eid,title,seller||null).run();
   let existing=await env.DB.prepare("SELECT id,affiliate_url FROM affiliate_links WHERE product_key=?").bind(key).first();
   if(existing&&existing.affiliate_url!==aurl)return json({error:"affiliate_link_already_registered",existing_link_id:existing.id},409);
-  if(!existing)await env.DB.prepare("INSERT INTO affiliate_links(product_key,marketplace,external_id,affiliate_url,source,verification_status,affiliate_owner_confirmed) VALUES(?,?,?,?,'manual','pending',1)").bind(key,m,eid,aurl).run();
+  if(existing) {
+    await env.DB.prepare("UPDATE affiliate_links SET affiliate_owner_confirmed=1, updated_at=datetime('now') WHERE id=?").bind(existing.id).run();
+  } else {
+    await env.DB.prepare("INSERT INTO affiliate_links(product_key,marketplace,external_id,affiliate_url,source,verification_status,affiliate_owner_confirmed) VALUES(?,?,?,?,'manual','pending',1)").bind(key,m,eid,aurl).run();
+  }
   await env.DB.prepare("INSERT INTO price_observations(product_key,price,shipping_price,final_price,availability,source) VALUES(?,?,?,?,'in_stock','manual_marketplace_check')").bind(key,price,ship,price+ship).run();
   return json({registered:true,product_key:key,affiliate_status:"pending",next_step:"verify-affiliate",price_observation_saved:true},201);
  }catch(e){return json({error:"marketplace_match_registration_failed",detail:String(e?.message||"database_error").slice(0,160)},500)}
