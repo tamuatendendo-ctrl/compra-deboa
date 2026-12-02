@@ -8,6 +8,7 @@
   let leadCursor = null;
   let leadCursorStack = [];
   let leadPage = 1;
+  let loadedLeads = [];
   const selectedLeadStorageKey = "garimpeiro_selected_marketplace_lead";
   function readSelectedLead() {
     for (const store of [localStorage, sessionStorage]) {
@@ -244,12 +245,13 @@
       const params = new URLSearchParams({
         review_status: $("leads-status").value,
         min_score: $("leads-min-score").value,
-        limit: "20",
+        limit: "100",
         q: $("leads-search").value.trim(),
         source: $("leads-source").value.trim().toLowerCase(),
       });
       if (cursor) { params.set("before_seen", cursor.seen); params.set("before_lead_id", cursor.lead_id); }
       leads = await api("/api/admin/leads?" + params.toString());
+      loadedLeads = leads.leads || [];
       leadCursor = leads.next_cursor || null;
       leadPage = page;
       $("leads-page-info").textContent = "Página " + leadPage + " · " + (leads.count || 0) + " leads nesta página";
@@ -366,7 +368,7 @@
       action.appendChild(button); linkBody.appendChild(tr);
     }
     if (leadsError || sourcesError) setMessage("Ofertas e links atualizados. Verifique a migration 0002_discovery_leads.sql e os endpoints de leads/fontes: "+(leadsError || sourcesError).message,"error");
-    else setMessage("Dados atualizados. Leads exibidos em páginas de 20 registros; fontes filtráveis por período, domínio e indicador.", "success");
+    else setMessage("Dados atualizados. Até 100 leads por página; fontes filtráveis por período, domínio e indicador.", "success");
   }
   $("manual-lead-form").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -395,6 +397,20 @@
     finally { button.disabled=false; }
   });
   $("leads-filter").addEventListener("click", async () => { leadCursorStack=[]; try { await loadData(null,1); } catch(error) { setMessage(error.message,"error"); } });
+  $("leads-batch-prepare").addEventListener("click", async () => {
+    const ids=[...new Set(loadedLeads.map(lead=>lead.lead_id).filter(id=>/^[a-f0-9]{64}$/.test(id)))];
+    if(!ids.length){setMessage("Nenhum lead válido na página atual para preparar.", "error");return;}
+    const button=$("leads-batch-prepare");button.disabled=true;
+    let prepared=0,taskCount=0;
+    try{
+      for(let offset=0;offset<ids.length;offset+=30){
+        const result=await api("/api/admin/marketplace-tasks",{method:"POST",body:JSON.stringify({action:"create_batch",lead_ids:ids.slice(offset,offset+30)})});
+        prepared+=result.lead_count||0;taskCount+=result.task_count||0;
+      }
+      setMessage("Pesquisa preparada para "+prepared+" leads: "+taskCount+" tarefas (Amazon, Shopee e Mercado Livre). Nenhum anúncio foi confirmado; abra cada lead para conferir os resultados.", "success");
+    }catch(error){setMessage("Preparação em lote interrompida após "+prepared+" leads: "+error.message,"error");}
+    finally{button.disabled=false;}
+  });
   $("leads-next").addEventListener("click", async () => {
     if (!leadCursor) return;
     leadCursorStack.push(leadCursor);
