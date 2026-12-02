@@ -37,7 +37,8 @@ export async function onRequestPost({ request, env }) {
         WHERE latest.product_key = p.product_key
         ORDER BY latest.observed_at DESC, latest.id DESC LIMIT 1
       )
-      WHERE p.product_key > ?
+      WHERE p.active = 1
+        AND p.product_key > ?
       ORDER BY p.product_key
       LIMIT 100
     `).bind(after).all();
