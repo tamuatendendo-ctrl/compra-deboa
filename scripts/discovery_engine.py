@@ -44,9 +44,9 @@ CATEGORY_TERMS = {
     "informatica": ("notebook", "laptop", "pc gamer", "computador", "monitor", "ssd", "memoria ram", "placa de video"),
     "celulares": ("celular", "smartphone", "iphone", "galaxy", "motorola", "xiaomi", "tablet"),
     "games": ("gamer", "playstation", "ps5", "xbox", "nintendo", "headset", "controle"),
+    "audio_video": ("smart tv", "soundbar", "fone", "caixa de som", "projetor"),
     "casa": ("air fryer", "fritadeira", "cafeteira", "aspirador", "liquidificador", "microondas", "geladeira", "fogao"),
     "eletrodomesticos": ("maquina de lavar", "lava e seca", "tv", "televisao", "ar condicionado", "ventilador"),
-    "audio_video": ("smart tv", "soundbar", "fone", "caixa de som", "projetor"),
 }
 DEAL_TERMS = ("oferta", "promocao", "promoção", "desconto", "cupom", "menor preco", "menor preço", "black friday", "oferta relampago", "oferta relâmpago", "imperdivel", "imperdível", "baixou", "por apenas")
 EDITORIAL_TERMS = ("analise", "análise", "review", "unboxing", "vale a pena", "noticia", "notícia", "lancamento", "lançamento", "comparativo")
