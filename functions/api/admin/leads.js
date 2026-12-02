@@ -33,9 +33,9 @@ export async function onRequestGet({ request, env }) {
   const limit = Number(rawLimit);
 
   if (!["all", "new", "reviewed", "ignored"].includes(reviewStatus)) return json({ error: "invalid_review_status" }, 400);
-  if (!/^\\d+$/.test(rawMinScore) || !Number.isInteger(minScore) || minScore < 0 || minScore > 100) return json({ error: "invalid_min_score" }, 400);
-  if (!/^\\d+$/.test(rawLimit) || !Number.isInteger(limit) || limit < 1 || limit > 100) return json({ error: "invalid_limit" }, 400);
-  if (beforeSeen !== null && (!/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/.test(beforeSeen) || !/^[a-f0-9]{64}$/.test(beforeLeadId))) return json({ error: "invalid_cursor" }, 400);
+  if (!/^\d+$/.test(rawMinScore) || !Number.isInteger(minScore) || minScore < 0 || minScore > 100) return json({ error: "invalid_min_score" }, 400);
+  if (!/^\d+$/.test(rawLimit) || !Number.isInteger(limit) || limit < 1 || limit > 100) return json({ error: "invalid_limit" }, 400);
+  if (beforeSeen !== null && (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(beforeSeen) || !/^[a-f0-9]{64}$/.test(beforeLeadId))) return json({ error: "invalid_cursor" }, 400);
 
   try {
     const sql = [
