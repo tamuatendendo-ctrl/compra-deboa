@@ -40,7 +40,7 @@ export async function onRequestGet({ request, env }) {
 
   try {
     const sql = [
-      "SELECT lead_id, title, url, source, domain, category, discovery_score,",
+      "SELECT lead_id, title, description, url, source, domain, category, discovery_score,",
       "detected_price, published_at, age_hours, discovery_status,",
       "signals_json, product_json, review_status, first_seen_at, last_seen_at",
       "FROM discovery_leads",
