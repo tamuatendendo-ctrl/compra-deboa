@@ -40,6 +40,26 @@ class PreviewSmokeTests(unittest.TestCase):
         self.assertEqual(result["error"], "invalid_json_response")
         self.assertIn("route fallback", result["body_preview"])
 
+    def test_smoke_test_confirms_marketplace_hint_persistence(self):
+        response = MagicMock()
+        response.__enter__.return_value.status = 200
+        response.__enter__.return_value.read.return_value = (
+            b'{"leads":[{"product":{"marketplace_hint":"amazon"}}]}'
+        )
+        with patch("scripts.smoke_test_preview.urllib.request.urlopen", return_value=response):
+            result = check_endpoint("https://preview.compra-deboa.pages.dev", "token", ENDPOINTS[2])
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["marketplace_hints_persisted"], 1)
+
+    def test_smoke_test_detects_missing_marketplace_hint_persistence(self):
+        response = MagicMock()
+        response.__enter__.return_value.status = 200
+        response.__enter__.return_value.read.return_value = b'{"leads":[{"title":"Produto"}]}'
+        with patch("scripts.smoke_test_preview.urllib.request.urlopen", return_value=response):
+            result = check_endpoint("https://preview.compra-deboa.pages.dev", "token", ENDPOINTS[2])
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], "marketplace_hint_not_persisted")
+
 
 if __name__ == "__main__":
     unittest.main()
