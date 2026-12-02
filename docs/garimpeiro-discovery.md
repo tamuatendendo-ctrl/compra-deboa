@@ -2,7 +2,7 @@
 
 ## O que o motor faz
 
-O motor pesquisa feeds RSS públicos do Google News com consultas em português e também pode consumir feeds RSS/Atom adicionais configurados. Os links de artigos do Google News são resolvidos por uma sequência de duas requisições ao mecanismo batchexecute não documentado do Google; o conteúdo do publisher não é baixado nessa etapa. A resolução é limitada a oito links por execução para reduzir carga e risco de rate limit; o lote é rotacionado a cada execução do GitHub Actions para que os resultados que ficaram pendentes também sejam resolvidos nas próximas coletas. Se o mecanismo mudar, bloquear ou limitar a requisição, o lead permanece preservado como não resolvido. O domínio de destino só é visitado se estiver na allowlist e permitir a coleta em robots.txt. Cada resultado vira um lead com título, URL, fonte, domínio e eventual preço identificado no título.
+O motor pesquisa feeds RSS públicos do Google News com consultas em português, consome os três feeds RSS oficiais do Pelando (Destaques, Mais Quentes e Recentes) e também pode consumir feeds RSS/Atom adicionais configurados. O parser extrai descrições RSS/Atom em texto sanitizado, o que melhora a identificação de preços que não aparecem no título. Os links de artigos do Google News são resolvidos por uma sequência de duas requisições ao mecanismo batchexecute não documentado do Google; o conteúdo do publisher não é baixado nessa etapa. A resolução é limitada a oito links por execução para reduzir carga e risco de rate limit; o lote é rotacionado a cada execução do GitHub Actions para que os resultados que ficaram pendentes também sejam resolvidos nas próximas coletas. Se o mecanismo mudar, bloquear ou limitar a requisição, o lead permanece preservado como não resolvido. O domínio de destino só é visitado se estiver na allowlist e permitir a coleta em robots.txt. Promobit foi excluído da coleta automatizada porque suas diretrizes proíbem o uso de crawlers/bots. Cada resultado vira um lead com título, URL, fonte, domínio e eventual preço identificado no título.
 
 Quando o domínio da página está explicitamente autorizado, o coletor procura dados estruturados Schema.org Product/Offer em JSON-LD. O coletor respeita robots.txt, exige HTTPS, bloqueia hosts/IPs não públicos, fixa o IP público validado na conexão TLS para mitigar DNS rebinding e bloqueia redirects de coleta para fora da allowlist. Não executa JavaScript da página e não tenta contornar login, CAPTCHA, paywall, bloqueios ou mecanismos anti-bot.
 
@@ -14,7 +14,7 @@ A identidade de produto extrai marca, modelo, capacidade e variante. Correspond�
 
 ## Arquivos
 
-- scripts/discovery_engine.py: pesquisa RSS, valida domínios, respeita robots.txt, extrai JSON-LD e normaliza produtos.
+- scripts/discovery_engine.py: pesquisa Google News e RSS oficial do Pelando, valida domínios, respeita robots.txt, extrai descrições e JSON-LD e normaliza produtos.
 - scripts/discover_offers.py: CLI que gera leads.json, observations.json e summary.json, incluindo métricas por fonte, categoria e status.
 - scripts/product_identity.py: normalização de marca/modelo/capacidade/variante e comparação conservadora de identidades, sem mesclagem automática por título.
 - scripts/price_intelligence.py: baseline de preços com mediana, menor/maior valor observado, desconto contra histórico e detecção de referência inflada.
