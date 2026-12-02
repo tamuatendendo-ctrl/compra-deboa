@@ -15,28 +15,10 @@ DEFAULT_FEEDS = []
 EXCLUDED_SOURCE_TERMS = ("promobit",)
 EXCLUDED_SOURCE_DOMAINS = ("promobit.com.br",)
 DEFAULT_QUERIES = [
-    'site:gatry.com/promocoes produto oferta desconto',
-    'site:hardmob.com.br/promocoes produto cupom desconto',
-    'oferta notebook gamer preço promoção',
-    'promoção smartphone celular preço desconto',
-    'oferta monitor teclado mouse gamer preço',
-    'promoção SSD memória RAM placa de vídeo preço',
-    'oferta console PlayStation Xbox Nintendo Switch preço',
-    'promoção TV 4K OLED QLED preço',
-    'oferta fone bluetooth headset soundbar preço',
-    'promoção geladeira máquina de lavar lava e seca preço',
-    'oferta air fryer cafeteira aspirador preço',
-    'promoção ar condicionado ventilador preço',
-    'cupom desconto ferramenta furadeira parafusadeira',
-    'promoção perfume secador barbeador preço',
-    'oferta bicicleta tênis corrida halter preço',
-    'promoção brinquedo LEGO Hot Wheels preço',
-    'oferta ração acessórios pet preço',
-    'promoção pneu acessórios automotivos preço',
-    'oferta mochila relógio tênis preço desconto',
-    'cupom produto eletrônico loja online Brasil',
-    'produto em promoção menor preço histórico Brasil',
-    'oferta relâmpago produto preço Brasil',
+    # Fontes auxiliares de oportunidades. O produto ainda precisa ser localizado
+    # e validado manualmente em Amazon, Shopee ou Mercado Livre.
+    'site:gatry.com/promocoes (notebook OR celular OR smartphone OR monitor OR SSD OR TV OR fone) (oferta OR promoção OR desconto)',
+    'site:hardmob.com.br/promocoes (notebook OR celular OR smartphone OR monitor OR SSD OR TV OR fone) (oferta OR promoção OR desconto)',
 ]
 CATEGORY_TERMS = {
     "informatica": ("notebook", "laptop", "pc gamer", "computador", "monitor", "ssd", "memoria ram", "placa de video"),
