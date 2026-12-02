@@ -313,12 +313,28 @@ def marketplace_identity(url, product):
     return (market, external_id) if external_id else None
 
 def product_observation(product, page_url, source):
-    offers = product.get("offers", [])
-    offers = offers if isinstance(offers, list) else [offers] if isinstance(offers, dict) else []
-    offer = next((x for x in offers if isinstance(x, dict)), {})
+    """Cria observação somente com evidência estruturada e explícita de uma oferta ativa."""
+    raw_offers = product.get("offers", [])
+    offers = raw_offers if isinstance(raw_offers, list) else [raw_offers] if isinstance(raw_offers, dict) else []
+    verified_offers = []
+    for candidate_offer in offers:
+        if not isinstance(candidate_offer, dict):
+            continue
+        currency = str(candidate_offer.get("priceCurrency") or "").upper()
+        availability_raw = str(candidate_offer.get("availability") or "").strip().lower()
+        availability_token = re.split(r"[/#]", availability_raw)[-1]
+        price = parse_brl_price(candidate_offer.get("price") or candidate_offer.get("lowPrice"))
+        if currency == "BRL" and availability_token == "instock" and price:
+            verified_offers.append((candidate_offer, price))
+    # Preço no título, descrição ou no próprio Product não comprova uma oferta.
+    # Sem Offer explícita em BRL e estoque confirmado, o item continua apenas como lead.
+    if not verified_offers:
+        return None
+    offer, price = verified_offers[0]
+
     identity = None
     product_url = None
-    for candidate in (product.get("url"), offer.get("url"), page_url):
+    for candidate in (offer.get("url"), product.get("url"), page_url):
         if isinstance(candidate, dict):
             candidate = candidate.get("@id") or candidate.get("url")
         if not isinstance(candidate, str) or not candidate.startswith("https://"):
@@ -330,12 +346,10 @@ def product_observation(product, page_url, source):
     if not identity:
         return None
     market, external_id = identity
-    if str(offer.get("priceCurrency") or product.get("priceCurrency") or "BRL").upper() != "BRL": return None
-    price = parse_brl_price(offer.get("price") or offer.get("lowPrice") or product.get("price"))
     title = str(product.get("name") or "").strip()
-    if not price or not title: return None
-    availability_raw = str(offer.get("availability") or "").lower()
-    availability = "in_stock" if "instock" in availability_raw else "out_of_stock" if "outofstock" in availability_raw else "unknown"
+    if not title:
+        return None
+    availability = "in_stock"
     image = product.get("image")
     if isinstance(image, list): image = next((x for x in image if isinstance(x, str)), None)
     if isinstance(image, dict): image = image.get("url")
