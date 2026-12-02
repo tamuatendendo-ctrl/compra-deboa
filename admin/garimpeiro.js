@@ -164,7 +164,12 @@
     rememberSelectedLead(lead);
     let marketplaceForm = null;
     const host=$("marketplace-tasks");host.replaceChildren();
-    const title=document.createElement("p");title.textContent=lead.title+" — correspondência independente por marketplace.";host.appendChild(title);
+    const marketplaceHint=lead.product&&lead.product.marketplace_hint;
+    const hintLabels={amazon:"Amazon",shopee:"Shopee","mercado-livre":"Mercado Livre"};
+    const title=document.createElement("p");
+    title.textContent=lead.title+" — correspondência independente por marketplace."+
+      (hintLabels[marketplaceHint]?" A fonte indicou "+hintLabels[marketplaceHint]+"; isso é apenas uma pista, não uma correspondência confirmada.":"");
+    host.appendChild(title);
     const searchQueries=marketplaceSearchQueries((lead.product&&lead.product.title)||lead.title);
     const searchUrl=(marketplace,query)=>{
       const q=encodeURIComponent(query);
@@ -179,7 +184,11 @@
       const queue=document.createElement("div");queue.className="stats";queue.style.margin="12px 0";
       for(const task of tasks){
         const card=document.createElement("div");card.className="stat";
-        const heading=document.createElement("strong");heading.style.fontSize="16px";heading.textContent=labels[task.marketplace]||task.marketplace;card.appendChild(heading);
+        const heading=document.createElement("strong");heading.style.fontSize="16px";
+        heading.textContent=(labels[task.marketplace]||task.marketplace)+
+          (task.marketplace===marketplaceHint?" · indicado pela fonte":"");
+        if(task.marketplace===marketplaceHint){card.style.borderColor="#4b0d91";card.style.background="#f5effb";}
+        card.appendChild(heading);
         const status=document.createElement("span");status.textContent="Status: "+task.status;card.appendChild(status);
         const searches=document.createElement("div");searches.style.display="grid";searches.style.gap="4px";searches.style.marginTop="8px";
         searchQueries.forEach((query,index)=>{
