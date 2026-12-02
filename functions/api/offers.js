@@ -8,7 +8,7 @@ export async function onRequestGet({ env }) {
   try {
     const { results = [] } = await env.DB.prepare(`
       SELECT o.offer_id, p.product_key, p.marketplace, p.title, p.category,
-             p.category_label, p.image_url, o.current_price, o.reference_price,
+             p.category_label, p.image_url, p.rating, o.current_price, o.reference_price,
              o.discount_percent, o.score, o.detected_at, o.expires_at,
              al.affiliate_url
       FROM offers o
