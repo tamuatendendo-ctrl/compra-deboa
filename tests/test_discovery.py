@@ -92,6 +92,12 @@ class DiscoveryTests(unittest.TestCase):
         self.assertIn("conteudo_editorial", result["signals"])
         self.assertLess(result["score"], 20)
 
+    def test_direct_deal_source_and_specific_identity_raise_manual_priority(self):
+        result = score_lead("Liquidificador Philips Walita RI2110", "gatry.com", 59.90)
+        self.assertEqual(result["score"], 75)
+        self.assertIn("identidade_produto_especifica", result["signals"])
+        self.assertIn("fonte_direta_de_ofertas", result["signals"])
+
     def test_canonical_url_removes_tracking_parameters(self):
         self.assertEqual(
             canonical_url("https://loja.example/produto?utm_source=feed&id=123&gclid=abc"),
