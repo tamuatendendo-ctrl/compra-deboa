@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from discovery_engine import DEFAULT_QUERIES, _ROBOTS_CACHE, canonical_url, discover, extract_jsonld_products, fetch_feed_data, marketplace_identity, parse_brl_price, parse_google_batch_response, product_observation, resolve_google_news_url, robots_allowed, resolve_public_ip, score_lead, search_feed_url
+from discovery_engine import DEFAULT_FEEDS, DEFAULT_QUERIES, EXCLUDED_SOURCE_DOMAINS, EXCLUDED_SOURCE_TERMS, _ROBOTS_CACHE, canonical_url, discover, extract_jsonld_products, fetch_feed_data, marketplace_identity, parse_brl_price, parse_google_batch_response, product_observation, resolve_google_news_url, robots_allowed, resolve_public_ip, score_lead, search_feed_url
 
 class DiscoveryTests(unittest.TestCase):
     def test_brl_prices(self):
@@ -77,12 +77,13 @@ class DiscoveryTests(unittest.TestCase):
     def test_discovery_distributes_entries_across_feeds_and_caps_decoding(self):
         feed_one = """<rss><channel><item><title>Oferta notebook gamer R$ 2.000</title><link>https://news.google.com/rss/articles/one</link><source>Publisher One</source></item><item><title>Oferta notebook gamer R$ 1.900</title><link>https://news.google.com/rss/articles/one-b</link></item></channel></rss>""".encode("utf-8")
         feed_two = """<rss><channel><item><title>Promoção celular Samsung R$ 1.500</title><link>https://news.google.com/rss/articles/two</link><source>Publisher Two</source></item></channel></rss>""".encode("utf-8")
-        with patch("discovery_engine.safe_fetch", side_effect=[(feed_one, "https://news.google.com/rss/search?q=one"), (feed_two, "https://news.google.com/rss/search?q=two")]):
-            with patch("discovery_engine.resolve_google_news_url", return_value="https://publisher.example/deal") as resolver:
-                result = discover(
-                    queries=["one", "two"], allowed_domains=set(),
-                    max_entries=2, max_google_resolutions=1,
-                )
+        with patch("discovery_engine.DEFAULT_FEEDS", []):
+            with patch("discovery_engine.safe_fetch", side_effect=[(feed_one, "https://news.google.com/rss/search?q=one"), (feed_two, "https://news.google.com/rss/search?q=two")]):
+                with patch("discovery_engine.resolve_google_news_url", return_value="https://publisher.example/deal") as resolver:
+                    result = discover(
+                        queries=["one", "two"], allowed_domains=set(),
+                        max_entries=2, max_google_resolutions=1,
+                    )
         self.assertEqual(result.feeds_read, 2)
         self.assertEqual(result.entries_seen, 2)
         self.assertEqual(result.google_resolutions_attempted, 1)
@@ -99,13 +100,29 @@ class DiscoveryTests(unittest.TestCase):
             return "https://publisher.example/" + url.rsplit("/", 1)[-1]
         selected = []
         for seed in (0, 1):
-            with patch("discovery_engine.safe_fetch", side_effect=[(feed, "https://news.google.com/rss/search") for feed in feeds]):
-                with patch("discovery_engine.resolve_google_news_url", side_effect=resolved_url) as resolver:
-                    discover(queries=["one", "two", "three"], allowed_domains=set(),
-                             max_entries=3, max_google_resolutions=1, rotation_seed=seed)
+            with patch("discovery_engine.DEFAULT_FEEDS", []):
+                with patch("discovery_engine.safe_fetch", side_effect=[(feed, "https://news.google.com/rss/search") for feed in feeds]):
+                    with patch("discovery_engine.resolve_google_news_url", side_effect=resolved_url) as resolver:
+                        discover(queries=["one", "two", "three"], allowed_domains=set(),
+                                 max_entries=3, max_google_resolutions=1, rotation_seed=seed)
                     selected.append(resolver.call_args.args[0])
         self.assertIn("article-a", selected[0])
         self.assertIn("article-b", selected[1])
+
+    def test_default_sources_use_official_pelando_rss_and_exclude_promobit(self):
+        self.assertEqual(len(DEFAULT_FEEDS), 3)
+        self.assertTrue(all(url.startswith("https://www.pelando.com.br/rss/") for url in DEFAULT_FEEDS))
+        self.assertIn("promobit", EXCLUDED_SOURCE_TERMS)
+        self.assertIn("promobit.com.br", EXCLUDED_SOURCE_DOMAINS)
+
+    def test_resolved_promobit_publisher_is_excluded(self):
+        feed = """<rss><channel><item><title>Oferta notebook R$ 2.000</title><link>https://news.google.com/rss/articles/promobit</link><source>Publisher</source></item></channel></rss>""".encode("utf-8")
+        with patch("discovery_engine.DEFAULT_FEEDS", []):
+            with patch("discovery_engine.safe_fetch", return_value=(feed,"https://news.google.com/rss/search")):
+                with patch("discovery_engine.resolve_google_news_url", return_value="https://www.promobit.com.br/oferta/example"):
+                    result = discover(queries=["one"],allowed_domains={"promobit.com.br"},max_entries=1,max_google_resolutions=1)
+        self.assertEqual(result.leads, [])
+        self.assertEqual(result.pages_skipped,1)
 
     def test_google_batch_response_extracts_https_publisher_url(self):
         payload = ')]}' + '\\n' + '[["wrb.fr","Fbv4je","[\\\"garturlres\\\",\\\"https://publisher.example/deal\\\",1]",null,null,null,"generic"]]'
