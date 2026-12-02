@@ -6,6 +6,15 @@ from discovery_engine import discover, env_config
 from product_identity import find_product_candidates
 from gatry_collector import collect_gatry
 
+
+def preserve_marketplace_hints(leads):
+    """Guarda a pista da fonte no JSON do lead sem declará-la como match."""
+    for lead in leads:
+        if not isinstance(lead.get("product"), dict) and lead.get("marketplace_hint"):
+            lead["product"] = {"marketplace_hint": lead["marketplace_hint"]}
+    return leads
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", default="artifacts/discovery")
@@ -31,9 +40,7 @@ def main(argv=None):
     result.leads.extend(x for x in gatry_leads if x.get('lead_id') not in known)
     result.errors.extend(gatry_errors)
     # Persiste a indicação de marketplace da fonte sem tratá-la como anúncio confirmado.
-    for lead in result.leads:
-        if not isinstance(lead.get("product"), dict) and lead.get("marketplace_hint"):
-            lead["product"] = {"marketplace_hint": lead["marketplace_hint"]}
+    preserve_marketplace_hints(result.leads)
 
     # Provedor externo opcional: uma consulta por execução, em rotação, sem APIs dos marketplaces.
     from serpapi_marketplace_search import discover_one_rotating
