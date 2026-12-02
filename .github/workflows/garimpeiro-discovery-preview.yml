@@ -68,11 +68,15 @@ jobs:
             echo "Secrets do Preview ausentes; leads serão mantidos somente no artifact desta execução."
           fi
       - name: Smoke test administrativo do Preview (somente GET)
-        if: ${{ secrets.GARIMPEIRO_API_URL != '' && secrets.GARIMPEIRO_ADMIN_TOKEN != '' }}
         env:
           GARIMPEIRO_API_URL: ${{ secrets.GARIMPEIRO_API_URL }}
           GARIMPEIRO_ADMIN_TOKEN: ${{ secrets.GARIMPEIRO_ADMIN_TOKEN }}
-        run: python scripts/smoke_test_preview.py
+        run: |
+          if [ -n "$GARIMPEIRO_API_URL" ] && [ -n "$GARIMPEIRO_ADMIN_TOKEN" ]; then
+            python scripts/smoke_test_preview.py
+          else
+            echo "Secrets do Preview ausentes; smoke test ignorado."
+          fi
       - name: Upload discovery report
         if: always()
         uses: actions/upload-artifact@v4
