@@ -36,7 +36,7 @@ test("revalidates an already verified link and refreshes its verification timest
           return {
             first: async () => ({
               id: 7, marketplace: "amazon", external_id: "B0ABC12345",
-              affiliate_url: "https://amzn.to/example", verification_status: "verified",
+              affiliate_url: "https://amzn.to/example", verification_status: "verified", affiliate_owner_confirmed: 1,
             }),
             run: async () => {
               updates.push({ sql, args });
