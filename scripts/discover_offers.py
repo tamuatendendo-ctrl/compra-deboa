@@ -49,6 +49,8 @@ def main(argv=None):
     summary = {k:getattr(result,k) for k in ("feeds_read","entries_seen","pages_fetched","pages_skipped")}
     summary["direct_gatry_leads"] = sum(1 for lead in result.leads if lead.get("source") == "gatry.com")
     summary["hardmob_status"] = "disabled_pending_public_access_and_policy_check"
+    summary["marketplace_hint_counts"] = {hint: sum(1 for lead in result.leads if lead.get("marketplace_hint") == hint) for hint in ("amazon", "shopee", "mercado-livre")}
+    summary["lead_samples"] = [{"title": lead.get("title"), "price": lead.get("detected_price"), "marketplace_hint": lead.get("marketplace_hint"), "url": lead.get("url")} for lead in result.leads[:10]]
     category_counts, source_counts, status_counts = {}, {}, {}
     for lead in result.leads:
         for counter, key in ((category_counts, lead.get("category", "outros")),
