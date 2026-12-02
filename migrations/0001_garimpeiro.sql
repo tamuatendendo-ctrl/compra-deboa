@@ -1,0 +1,86 @@
+-- Compra de Boa: base inicial do garimpeiro
+-- Aplicar no Cloudflare D1 antes de habilitar qualquer publicação automática.
+
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS products (
+  product_key TEXT PRIMARY KEY,
+  marketplace TEXT NOT NULL CHECK (marketplace IN ('amazon', 'mercado-livre', 'shopee')),
+  external_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  category TEXT,
+  category_label TEXT,
+  image_url TEXT,
+  affiliate_url TEXT NOT NULL,
+  seller_name TEXT,
+  rating REAL,
+  review_count INTEGER,
+  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+  first_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+  last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (marketplace, external_id)
+);
+
+CREATE TABLE IF NOT EXISTS price_observations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  product_key TEXT NOT NULL REFERENCES products(product_key),
+  observed_at TEXT NOT NULL DEFAULT (datetime('now')),
+  price REAL NOT NULL CHECK (price >= 0),
+  original_price REAL,
+  shipping_price REAL,
+  coupon_discount REAL,
+  final_price REAL NOT NULL CHECK (final_price >= 0),
+  currency TEXT NOT NULL DEFAULT 'BRL',
+  availability TEXT NOT NULL DEFAULT 'unknown',
+  source TEXT NOT NULL,
+  UNIQUE (product_key, observed_at, source)
+);
+
+CREATE INDEX IF NOT EXISTS idx_price_observations_product_time
+  ON price_observations(product_key, observed_at DESC);
+
+CREATE TABLE IF NOT EXISTS offers (
+  offer_id TEXT PRIMARY KEY,
+  product_key TEXT NOT NULL REFERENCES products(product_key),
+  status TEXT NOT NULL CHECK (status IN ('candidate', 'approved', 'published', 'expired', 'rejected')),
+  score INTEGER NOT NULL DEFAULT 0 CHECK (score BETWEEN 0 AND 100),
+  current_price REAL NOT NULL CHECK (current_price >= 0),
+  reference_price REAL,
+  discount_percent REAL,
+  validation_json TEXT NOT NULL DEFAULT '{}',
+  detected_at TEXT NOT NULL DEFAULT (datetime('now')),
+  validated_at TEXT,
+  expires_at TEXT,
+  published_at TEXT,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_offers_status_updated
+  ON offers(status, updated_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_offers_product_detected
+  ON offers(product_key, detected_at DESC);
+
+CREATE TABLE IF NOT EXISTS publication_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  offer_id TEXT NOT NULL REFERENCES offers(offer_id),
+  channel TEXT NOT NULL,
+  action TEXT NOT NULL CHECK (action IN ('publish', 'update', 'unpublish', 'error')),
+  external_reference TEXT,
+  payload_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS source_runs (
+  run_id TEXT PRIMARY KEY,
+  source TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('running', 'success', 'partial', 'failed')),
+  items_seen INTEGER NOT NULL DEFAULT 0,
+  items_changed INTEGER NOT NULL DEFAULT 0,
+  error_message TEXT,
+  started_at TEXT NOT NULL DEFAULT (datetime('now')),
+  finished_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_source_runs_source_started
+  ON source_runs(source, started_at DESC);
