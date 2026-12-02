@@ -1,0 +1,36 @@
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from gatry_collector import collect_gatry
+
+class GatryCollectorTests(unittest.TestCase):
+    def test_extracts_public_promotion_without_following_marketplace_link(self):
+        html = b"""<html><body><article class='promotion'><a href='/promocoes/abc/produto-x'>Notebook Lenovo IdeaPad 3</a><span>R$ 2.499,90</span><span>Amazon</span></article></body></html>"""
+        with patch("gatry_collector.robots_allowed", return_value=True), patch("gatry_collector.safe_fetch", return_value=(html, "https://gatry.com/promocoes")):
+            leads, errors = collect_gatry()
+        self.assertEqual(errors, [])
+        self.assertEqual(len(leads), 1)
+        self.assertEqual(leads[0]["source"], "gatry.com")
+        self.assertEqual(leads[0]["detected_price"], 2499.90)
+        self.assertEqual(leads[0]["marketplace_hint"], "amazon")
+        self.assertEqual(leads[0]["status"], "lead_only")
+        self.assertIn("/promocoes/abc/produto-x", leads[0]["url"])
+
+    def test_fails_closed_when_robots_is_unavailable_or_disallows(self):
+        with patch("gatry_collector.robots_allowed", return_value=False):
+            leads, errors = collect_gatry()
+        self.assertEqual(leads, [])
+        self.assertTrue(errors)
+
+    def test_skips_entries_without_detectable_price(self):
+        html = b"""<a href='/promocoes/abc/produto-x'>Notebook Lenovo IdeaPad 3</a>"""
+        with patch("gatry_collector.robots_allowed", return_value=True), patch("gatry_collector.safe_fetch", return_value=(html, "https://gatry.com/promocoes")):
+            leads, errors = collect_gatry()
+        self.assertEqual(leads, [])
+        self.assertEqual(errors, [])
+
+if __name__ == "__main__":
+    unittest.main()
