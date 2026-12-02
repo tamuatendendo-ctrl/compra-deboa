@@ -159,6 +159,10 @@ class DiscoveryTests(unittest.TestCase):
         self.assertIn("when%3A1d", custom)
         self.assertNotIn("when%3A7d", custom)
 
+    def test_smart_tv_is_classified_as_audio_video(self):
+        from discovery_engine import classify_category
+        self.assertEqual(classify_category("Smart TV 55 polegadas OLED"), "audio_video")
+
     def test_default_search_strategy_covers_multiple_categories(self):
         self.assertGreaterEqual(len(DEFAULT_QUERIES), 25)
         self.assertTrue(any("placa de vídeo" in query for query in DEFAULT_QUERIES))
