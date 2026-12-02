@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { onRequest as adminMiddleware } from "../functions/_middleware.js";
 import { onRequestGet as getAffiliateLinks } from "../functions/api/admin/affiliate-links.js";
 import { onRequestPost as verifyAffiliate } from "../functions/api/admin/verify-affiliate.js";
 import { onRequestPost as ingestObservations } from "../functions/api/admin/ingest-observations.js";
@@ -200,4 +201,33 @@ test("admin session status and logout operate on hashed cookie", async () => {
   assert.ok(deleted.sql.includes("DELETE FROM admin_sessions"));
   assert.equal(selected,null);
   assert.match(logout.headers.get("set-cookie"),/Max-Age=0/);
+});
+
+
+test("admin middleware validates hashed session and injects authorization", async () => {
+  const token="a".repeat(64);
+  const hashBytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
+  const hash=[...new Uint8Array(hashBytes)].map(v=>v.toString(16).padStart(2,"0")).join("");
+  let boundHash=null;
+  const DB={prepare(sql){assert.match(sql,/FROM admin_sessions/);return {bind(value){boundHash=value;return {first:async()=>({session_hash:hash})}}}}};
+  let forwarded=null;
+  const request=new Request(PREVIEW+"/api/admin/leads",{headers:{cookie:"garimpeiro_session="+token}});
+  const response=await adminMiddleware({request,env:{DB,ADMIN_TOKEN:"server-secret"},next:async req=>{forwarded=req;return new Response("ok")}});
+  assert.equal(response.status,200);
+  assert.equal(boundHash,hash);
+  assert.equal(forwarded.headers.get("authorization"),"Bearer server-secret");
+  assert.equal(forwarded.headers.get("cookie"),"garimpeiro_session="+token);
+});
+
+test("admin middleware fails closed for unknown session and skips login endpoint", async () => {
+  let queries=0, forwarded=null;
+  const DB={prepare(){queries++;return {bind(){return {first:async()=>null}}}}};
+  const protectedRequest=new Request(PREVIEW+"/api/admin/leads",{headers:{cookie:"garimpeiro_session=invalid"}});
+  await adminMiddleware({request:protectedRequest,env:{DB,ADMIN_TOKEN:"server-secret"},next:async req=>{forwarded=req;return new Response("ok")}});
+  assert.equal(queries,1);
+  assert.equal(forwarded.headers.get("authorization"),null);
+  const loginRequest=new Request(PREVIEW+"/api/admin/session/login",{method:"POST"});
+  await adminMiddleware({request:loginRequest,env:{DB,ADMIN_TOKEN:"server-secret"},next:async req=>{forwarded=req;return new Response("ok")}});
+  assert.equal(queries,1);
+  assert.equal(forwarded.headers.get("authorization"),null);
 });
