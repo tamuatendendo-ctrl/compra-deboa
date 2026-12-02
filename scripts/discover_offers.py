@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Descobre leads via RSS público e dados Schema.org em domínios autorizados."""
-import argparse, json
+import argparse, json, os
 from pathlib import Path
 from discovery_engine import discover, env_config
 from product_identity import find_product_candidates
@@ -14,7 +14,15 @@ def main(argv=None):
     if not 1 <= args.max_entries <= 200: raise SystemExit("--max-entries deve estar entre 1 e 200")
     if not 0 <= args.max_google_resolutions <= args.max_entries: raise SystemExit("--max-google-resolutions deve estar entre 0 e max-entries")
     queries, feeds, domains = env_config()
-    result = discover(queries, feeds, domains, args.max_entries, max_google_resolutions=args.max_google_resolutions)
+    try:
+        rotation_seed = max(0, int(os.getenv("GITHUB_RUN_NUMBER", "0")))
+    except ValueError:
+        rotation_seed = 0
+    result = discover(
+        queries, feeds, domains, args.max_entries,
+        max_google_resolutions=args.max_google_resolutions,
+        rotation_seed=rotation_seed,
+    )
     out = Path(args.output_dir); out.mkdir(parents=True, exist_ok=True)
     (out / "leads.json").write_text(json.dumps(result.leads, ensure_ascii=False, indent=2), encoding="utf-8")
     discovered_products = [
