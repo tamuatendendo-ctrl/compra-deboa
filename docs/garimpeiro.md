@@ -30,6 +30,10 @@ A migração `migrations/0001_garimpeiro.sql` cria:
 
 Não se presume histórico anterior à implantação. A comparação de 30/90 dias só poderá ser considerada confiável depois de acumular observações suficientes ou integrar fonte histórica legítima.
 
+## Reimportação segura do catálogo
+- O importador preserva `verified` somente quando a URL afiliada e o ID externo continuam idênticos aos já verificados no D1.
+- Se URL ou ID mudar, o vínculo volta para `pending` e `verified_at` é limpo; uma alteração no catálogo nunca herda a verificação do link anterior.
+
 ## Fluxo de links afiliados e publicação
 
 1. O coletor cria uma chave interna estável (`product_key`) para cada produto e registra o ID externo somente quando ele for identificável com segurança.
