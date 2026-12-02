@@ -40,7 +40,10 @@ export function normalizeObservation(item) {
 
   if (!MARKETS.has(marketplace) || !ID_PATTERNS[marketplace].test(externalId)) return null;
   if (!title || title.length > 500 || !source || source.length > 80) return null;
-  if (![price, referencePrice, shippingPrice, couponDiscount].every(Number.isFinite)) return null;
+  if (!Number.isFinite(price) ||
+      (referencePrice !== null && !Number.isFinite(referencePrice)) ||
+      (shippingPrice !== null && !Number.isFinite(shippingPrice)) ||
+      !Number.isFinite(couponDiscount)) return null;
   if (price <= 0 || referencePrice === 0) return null;
   if (couponDiscount > price + (shippingPrice || 0)) return null;
   if (!["in_stock", "out_of_stock", "unknown"].includes(availability)) return null;
