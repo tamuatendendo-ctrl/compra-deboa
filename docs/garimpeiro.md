@@ -17,17 +17,29 @@ Adicionar coleta, histórico de preços, validação e publicação automática 
 3. Validador determinístico: preço final, frete, cupom, disponibilidade, reputação do vendedor e histórico observado.
 4. Cloudflare Pages Functions como API do site, com binding D1.
 5. Cloudflare D1 como fonte persistente para produtos, observações de preço, ofertas, eventos de publicação e execuções de coleta.
-6. Publicação automática apenas após validação e score mínimo configurado; o estado inicial é sempre candidato, nunca publicado automaticamente sem regras explícitas.
+6. Publicação automática apenas após validação, score mínimo configurado e link afiliado verificado. Oferta sem link válido permanece em `pending_affiliate`; não existe publicação sem link afiliado.
 
 ## Modelo de dados
 A migração `migrations/0001_garimpeiro.sql` cria:
-- `products`: identidade estável por marketplace + ID externo e URL afiliada.
+- `products`: identidade estável por marketplace + ID externo; `affiliate_url` pode ficar nulo enquanto o link afiliado não estiver associado.
+- `affiliate_links`: vínculo entre marketplace + ID externo e URL afiliada, com origem e estado de verificação (`pending`, `verified`, `invalid`, `revoked`). Links podem vir do catálogo atual, ser inseridos manualmente ou, futuramente, ser gerados por API oficial autorizada.
 - `price_observations`: histórico próprio de preço, frete, cupom, preço final e disponibilidade.
 - `offers`: ciclo de vida da oportunidade e resultado da validação.
 - `publication_events`: trilha de auditoria das publicações e retiradas.
 - `source_runs`: observabilidade das coletas.
 
 Não se presume histórico anterior à implantação. A comparação de 30/90 dias só poderá ser considerada confiável depois de acumular observações suficientes ou integrar fonte histórica legítima.
+
+## Fluxo de links afiliados e publicação
+
+1. O coletor identifica o produto por marketplace + ID externo e cria/atualiza o produto sem exigir link afiliado.
+2. O resolvedor procura um vínculo exato em `affiliate_links`; o catálogo atual pode ser importado para alimentar essa tabela.
+3. Um link só é considerado publicável depois de verificação de correspondência entre marketplace/produto de destino e a URL afiliada.
+4. Sem vínculo válido, a oferta recebe status `pending_affiliate` e aparece na fila de revisão manual com produto, preço, imagem e marketplace.
+5. Após inserir e verificar o link, a oferta volta ao fluxo de score/aprovação e pode ser publicada automaticamente.
+6. Se futuramente houver acesso autorizado a uma API oficial, o adaptador pode cadastrar o link com `source='official_api'`; isso não é requisito para o funcionamento inicial.
+
+**Regra invariável:** a rotina de publicação deve bloquear qualquer oferta sem URL afiliada verificada. Não converter automaticamente um link comum de produto em link afiliado.
 
 ## Segurança e operação
 - Nenhuma chave, token ou segredo deve ser versionado no Git.
@@ -45,8 +57,8 @@ Não se presume histórico anterior à implantação. A comparação de 30/90 di
 - Busca, filtros, ordenação, paginação e compartilhamento.
 
 ## Próximas entregas de implementação
-1. Criar endpoints Pages Functions para ingestão autenticada e leitura pública de ofertas.
+1. Criar endpoints Pages Functions para ingestão autenticada, leitura pública de ofertas e fila autenticada de links pendentes.
 2. Adaptar a vitrine para consumir a API sem duplicar produtos já presentes no HTML/JSON.
-3. Criar o coletor e adaptadores dos marketplaces com credenciais e limites documentados.
+3. Criar o resolvedor/importador do catálogo de links afiliados e a fila manual de exceções; depois criar o coletor e adaptadores dos marketplaces com credenciais e limites documentados.
 4. Implementar score, validação, expiração e publicação em modo de teste.
 5. Ativar agendamento e publicação automática após validação operacional.
