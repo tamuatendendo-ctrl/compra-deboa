@@ -3,7 +3,7 @@ from unittest.mock import patch
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from discovery_engine import _ROBOTS_CACHE, canonical_url, extract_jsonld_products, marketplace_identity, parse_brl_price, product_observation, robots_allowed, score_lead
+from discovery_engine import DEFAULT_QUERIES, _ROBOTS_CACHE, canonical_url, extract_jsonld_products, marketplace_identity, parse_brl_price, product_observation, robots_allowed, score_lead
 
 class DiscoveryTests(unittest.TestCase):
     def test_brl_prices(self):
@@ -73,6 +73,11 @@ class DiscoveryTests(unittest.TestCase):
         obs = product_observation(product, "https://publisher.example/deal", "test")
         self.assertEqual(obs["product_rating"], 4.7)
         self.assertEqual(obs["category"], "informatica")
+
+    def test_default_search_strategy_covers_multiple_categories(self):
+        self.assertGreaterEqual(len(DEFAULT_QUERIES), 25)
+        self.assertTrue(any("placa de vídeo" in query for query in DEFAULT_QUERIES))
+        self.assertTrue(any("air fryer" in query for query in DEFAULT_QUERIES))
 
     def test_non_marketplace_is_not_ingested(self):
         self.assertIsNone(product_observation({"@type":"Product","name":"X","offers":{"price":"20"}}, "https://loja.example/p", "test"))
