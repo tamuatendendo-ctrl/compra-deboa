@@ -24,6 +24,8 @@ def build_tasks(leads):
             "lead_title": title,
             "source": lead.get("source") or lead.get("domain"),
             "detected_price": lead.get("detected_price"),
+            "marketplace_hint": lead.get("marketplace_hint"),
+            "preferred_marketplace": lead.get("marketplace_hint"),
             "status": "awaiting_marketplace_match",
             "marketplace_matches": {
                 marketplace: {
