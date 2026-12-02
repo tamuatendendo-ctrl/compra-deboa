@@ -27,6 +27,28 @@ export async function onRequestPost({request,env}){
  const leadId=String(b?.lead_id||"");
  if(!/^[a-f0-9]{64}$/.test(leadId))return json({error:"invalid_lead_id"},400);
  try{
+  if(b.action==="create_batch"){
+   const rawIds=b.lead_ids;
+   if(!Array.isArray(rawIds)||rawIds.length<1||rawIds.length>30||rawIds.some(id=>typeof id!=="string"||!/^[a-f0-9]{64}$/.test(id)))return json({error:"invalid_lead_ids",max_batch:30},400);
+   const leadIds=[...new Set(rawIds)];
+   if(leadIds.length!==rawIds.length)return json({error:"duplicate_lead_ids"},400);
+   const placeholders=leadIds.map(()=>"?").join(",");
+   const found=await env.DB.prepare("SELECT lead_id,title,product_json FROM discovery_leads WHERE lead_id IN ("+placeholders+")").bind(...leadIds).all();
+   const leads=found.results||[];
+   if(leads.length!==leadIds.length)return json({error:"one_or_more_leads_not_found",found:leads.length,requested:leadIds.length},404);
+   const statements=[];
+   for(const lead of leads){
+    let product={};try{product=lead.product_json?JSON.parse(lead.product_json):{}}catch{}
+    const query=String(product.title||lead.title||"").trim().slice(0,300);
+    if(!query)continue;
+    for(const marketplace of MARKETPLACES){
+     statements.push(env.DB.prepare(`INSERT INTO marketplace_match_tasks(lead_id,marketplace,search_query)
+      VALUES(?,?,?) ON CONFLICT(lead_id,marketplace) DO UPDATE SET search_query=excluded.search_query,updated_at=datetime('now')`).bind(lead.lead_id,marketplace,query));
+    }
+   }
+   if(statements.length)await env.DB.batch(statements);
+   return json({created:true,lead_count:leads.length,task_count:statements.length,marketplaces:MARKETPLACES},201);
+  }
   if(b.action==="create"){
    const lead=await env.DB.prepare("SELECT lead_id,title,product_json FROM discovery_leads WHERE lead_id=?").bind(leadId).first();
    if(!lead)return json({error:"lead_not_found"},404);
