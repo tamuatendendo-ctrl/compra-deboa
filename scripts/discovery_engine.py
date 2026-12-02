@@ -141,7 +141,7 @@ def has_specific_product_identity(title):
         "ventilador", "tv", "televisao", "fone", "headset", "fone", "caixa",
         "som", "cafeteira", "liquidificador", "aspirador", "microondas",
         "maquina", "lavar", "lava", "seca", "tenis", "sapato", "perfume",
-        "shampoo", "panela", "jogo", "kit", "un", "unidades",
+        "shampoo", "panela", "jogo", "kit", "inverter", "btus", "btu", "mil", "un", "unidades",
     }
     tokens = re.findall(r"[a-z0-9]+", normalized)
     meaningful = [
