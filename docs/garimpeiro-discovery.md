@@ -45,7 +45,7 @@ O produto descoberto não recebe link afiliado automaticamente. Sem link individ
 
 ## Painel administrativo Preview
 
-Abra `/admin/garimpeiro.html` no subdomínio Cloudflare Pages Preview. O painel recusa chamadas administrativas fora de `*.compra-deboa.pages.dev`. Os próprios endpoints administrativos também rejeitam no servidor qualquer host fora de Preview, mesmo que alguém tente chamá-los diretamente. O token é informado pelo operador e permanece somente na memória da página. O painel consulta filas, permite verificar links individualmente, executar avaliação em lotes e expirar ofertas vencidas no Preview. A fila de ofertas exibida é limitada aos primeiros 100 registros por consulta.
+Abra `/admin/garimpeiro.html` no subdomínio Cloudflare Pages Preview. O painel recusa chamadas administrativas fora de `*.compra-deboa.pages.dev`. Os próprios endpoints administrativos também rejeitam no servidor qualquer host fora de Preview, mesmo que alguém tente chamá-los diretamente. Os testes automatizados cobrem os seis endpoints e confirmam o bloqueio em produção. O token é informado pelo operador e permanece somente na memória da página. O painel consulta filas, permite verificar links individualmente, executar avaliação em lotes e expirar ofertas vencidas no Preview. A fila de ofertas exibida é limitada aos primeiros 100 registros por consulta.
 
 A avaliação pode marcar uma oportunidade como `approved`, mas não publica ofertas. A verificação de link compara o ID final com o produto. A expiração só atua em ofertas publicadas vencidas.
 
