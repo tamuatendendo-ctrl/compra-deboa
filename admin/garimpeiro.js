@@ -87,6 +87,7 @@
       } else td.textContent = "URL não segura";
     } catch { td.textContent = "URL inválida"; }
     row.appendChild(td);
+    return td;
   };
   async function loadData() {
     const [offers, links] = await Promise.all([
@@ -134,7 +135,13 @@
       const tr=document.createElement("tr"); cell(tr,"Nenhum lead novo para revisão."); leadsBody.appendChild(tr);
     } else for (const lead of leads.leads) {
       const tr=document.createElement("tr");
-      linkCell(tr,lead.url,lead.title);
+      const opportunityCell = linkCell(tr,lead.url,lead.title);
+      if (lead.description) {
+        const description = document.createElement("div");
+        description.className = "small muted";
+        description.textContent = lead.description;
+        opportunityCell.appendChild(description);
+      }
       cell(tr,(lead.category || "outros") + " / " + (lead.source || lead.domain || "fonte desconhecida"));
       cell(tr,money(lead.detected_price));
       cell(tr,lead.discovery_score);
