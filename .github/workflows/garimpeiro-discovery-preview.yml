@@ -5,6 +5,9 @@ on:
     branches: [feature/garimpeiro-foundation]
     paths:
       - "scripts/marketplace_search_tasks.py"
+      - "admin/garimpeiro.html"
+      - "admin/garimpeiro.js"
+      - "functions/api/admin/register-marketplace-match.js"
       - "scripts/discovery_engine.py"
       - "scripts/discover_offers.py"
       - "scripts/product_identity.py"
@@ -28,8 +31,6 @@ jobs:
           python-version: "3.12"
       - name: Discover public promotion leads
         env:
-          GARIMPEIRO_SEARCH_QUERIES: ${{ secrets.GARIMPEIRO_SEARCH_QUERIES }}
-          GARIMPEIRO_EXTRA_FEEDS: ${{ secrets.GARIMPEIRO_EXTRA_FEEDS }}
           GARIMPEIRO_ALLOWED_DOMAINS: ${{ secrets.GARIMPEIRO_ALLOWED_DOMAINS }}
         run: python scripts/discover_offers.py --output-dir artifacts/discovery --max-entries 40
       - name: Ingest normalized observations into Preview
