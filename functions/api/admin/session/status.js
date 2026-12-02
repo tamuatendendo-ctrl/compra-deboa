@@ -13,7 +13,14 @@ function cookieValue(request) {
 }
 export async function onRequestGet({ request, env }) {
   const session = cookieValue(request);
-  if (!session || !env.DB || !env.ADMIN_TOKEN) return json({ authenticated: false }, 401);
+  if (!env.ADMIN_TOKEN) return json({ authenticated: false }, 401);
+  if (!session) {
+    const authorization = request.headers.get("authorization") || "";
+    return authorization === "Bearer " + env.ADMIN_TOKEN
+      ? json({ authenticated: true })
+      : json({ authenticated: false }, 401);
+  }
+  if (!env.DB) return json({ authenticated: false }, 503);
   try {
     const sessionHash = await digest(session);
     const valid = await env.DB.prepare(
