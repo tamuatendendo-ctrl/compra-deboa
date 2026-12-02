@@ -593,11 +593,21 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
                 raise ValueError("feed precisa usar HTTPS")
             feed_allowed = {"news.google.com", "www.google.com", "google.com"} if feed_host.endswith("google.com") else {feed_host}
             data, _ = fetch_feed_data(feed, feed_allowed, timeout)
+            marketplace_hint = feed_marketplace_hint(feed)
+            is_dedicated_deal_feed = feed_host == "derrubou.com.br" and marketplace_hint is not None
             entries = [
                 entry for entry in feed_entries(data)
                 if not any(term in normalize_text(entry.get("source", "")) for term in EXCLUDED_SOURCE_TERMS)
-                and is_product_promotion_candidate(entry.get("title", ""), entry.get("description", ""))
+                and is_product_promotion_candidate(
+                    entry.get("title", ""),
+                    entry.get("description", ""),
+                    source_is_deal_feed=is_dedicated_deal_feed,
+                )
             ]
+            if is_dedicated_deal_feed:
+                for entry in entries:
+                    entry["source"] = "Derrubou"
+                    entry["marketplace_hint"] = marketplace_hint
             result.feeds_read += 1
             entries.sort(
                 key=lambda item: (
