@@ -63,6 +63,7 @@ export async function onRequestPost({ request, env }) {
   if (row.verification_status === "revoked" || row.verification_status === "invalid") {
     return json({ error: "link_not_eligible", status: row.verification_status }, 409);
   }
+  const wasVerified = row.verification_status === "verified";
   if (!row.external_id) return json({ status: "pending", reason: "external_id_unconfirmed" }, 200);
 
   let source;
@@ -106,7 +107,7 @@ export async function onRequestPost({ request, env }) {
     if (actualId.toLowerCase() !== String(row.external_id).toLowerCase()) {
       const changed = await env.DB.prepare(`
         UPDATE affiliate_links SET verification_status='invalid', updated_at=datetime('now')
-        WHERE id=? AND marketplace=? AND external_id=? AND verification_status='pending'
+        WHERE id=? AND marketplace=? AND external_id=? AND verification_status IN ('pending', 'verified')
       `).bind(linkId, row.marketplace, row.external_id).run();
       if (!changed.meta?.changes) {
         return json({ status: "pending", reason: "link_state_changed_during_verification" }, 409);
@@ -120,7 +121,7 @@ export async function onRequestPost({ request, env }) {
       WHERE id=? AND marketplace=? AND external_id=? AND verification_status='pending'
     `).bind(linkId, row.marketplace, row.external_id).run();
     if (!updated.meta?.changes) return json({ status: "pending", reason: "link_state_changed_during_verification" }, 409);
-    return json({ status: "verified", product_id: actualId });
+    return json({ status: "verified", product_id: actualId, revalidated: wasVerified });
   } catch {
     return json({ status: "pending", reason: "redirect_resolution_failed" }, 200);
   }
