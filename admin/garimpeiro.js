@@ -60,10 +60,10 @@
     if (saved && saved.lead_id && saved.title) await showMarketplaceTask(saved);
   }
   function marketplaceSearchQueries(title) {
-    const original = String(title || "").replace(/\\s+/g, " ").trim();
+    const original = String(title || "").replace(/\s+/g, " ").trim();
     const cleaned = original
-      .replace(/\\s*[-|–—]\\s*(marketplace|oferta|promoção|promocao|gatry|hardmob).*$/i, "")
-      .replace(/\\s+/g, " ")
+      .replace(/\s*[-|–—]\s*(marketplace|oferta|promoção|promocao|gatry|hardmob).*$/i, "")
+      .replace(/\s+/g, " ")
       .trim();
     return [...new Set([original, cleaned])].filter(Boolean).slice(0, 2);
   }
