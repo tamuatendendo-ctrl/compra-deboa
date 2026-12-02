@@ -210,7 +210,12 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_discovery_accepts_only_physical_product_promotions(self):
         self.assertTrue(is_product_promotion_candidate("Oferta notebook Lenovo por R$ 2.999"))
-        self.assertTrue(is_product_promotion_candidate("Cupom air fryer", "Por apenas R$ 299,90"))
+        self.assertFalse(is_product_promotion_candidate("Cupom air fryer", "Por apenas R$ 299,90"))
+        self.assertTrue(is_product_promotion_candidate("Cupom air fryer Mondial Family 5L", "Por apenas R$ 299,90"))
+        self.assertFalse(is_product_promotion_candidate("Ar-condicionado inverter de 12 mil BTUs na Black Friday tem desconto"))
+        self.assertFalse(is_product_promotion_candidate("Oferta notebook", "Por apenas R$ 2.999"))
+        self.assertTrue(is_product_promotion_candidate("Notebook Acer Nitro com RTX 5070 por R$ 5.070"))
+        self.assertTrue(is_product_promotion_candidate("Oferta iPhone 15 128GB por R$ 3.999"))
         self.assertFalse(is_product_promotion_candidate("Notebook Lenovo", "Oferta por apenas R$ 2.999"))
         self.assertFalse(is_product_promotion_candidate("Notebook Lenovo", "Produto em promoção com desconto"))
         self.assertFalse(is_product_promotion_candidate("Oferta de notebook Lenovo", "Review e análise completa"))
