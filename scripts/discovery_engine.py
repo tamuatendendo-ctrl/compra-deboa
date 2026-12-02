@@ -124,13 +124,24 @@ def score_lead(title, source="", detected_price=None, published_at=None):
 
 
 def is_product_promotion_candidate(title, description=""):
-    """Aceita somente menções a produto físico identificável com intenção promocional."""
-    text = normalize_text(str(title or "") + " " + str(description or ""))
-    category = classify_category(text)
-    has_deal_signal = any(normalize_text(term) in text for term in DEAL_TERMS)
-    has_editorial_signal = any(normalize_text(term) in text for term in EDITORIAL_TERMS)
-    excluded_non_product_topics = ("carro", "carros", "automovel", "automoveis", "veiculo", "veiculos", "moto", "motocicleta", "tabela fipe", "mercado financeiro", "acao da bolsa", "acoes da bolsa", "criptomoeda", "bitcoin")
-    has_excluded_topic = any(normalize_text(term) in text for term in excluded_non_product_topics)
+    """Filtra pela manchete: a oferta e o produto precisam estar explícitos no título."""
+    title_text = normalize_text(title)
+    description_text = normalize_text(description)
+    category = classify_category(title_text)
+    has_deal_signal = any(normalize_text(term) in title_text for term in DEAL_TERMS)
+    has_editorial_signal = any(
+        normalize_text(term) in title_text or normalize_text(term) in description_text
+        for term in EDITORIAL_TERMS
+    )
+    excluded_non_product_topics = (
+        "carro", "carros", "automovel", "automoveis", "veiculo", "veiculos",
+        "moto", "motocicleta", "tabela fipe", "mercado financeiro",
+        "acao da bolsa", "acoes da bolsa", "criptomoeda", "bitcoin",
+    )
+    has_excluded_topic = any(
+        normalize_text(term) in title_text or normalize_text(term) in description_text
+        for term in excluded_non_product_topics
+    )
     return category != "outros" and has_deal_signal and not has_editorial_signal and not has_excluded_topic
 
 
