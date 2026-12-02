@@ -22,7 +22,7 @@ Adicionar coleta, histórico de preços, validação e publicação automática 
 ## Modelo de dados
 A migração `migrations/0001_garimpeiro.sql` cria:
 - `products`: identidade estável por marketplace + ID externo; `affiliate_url` pode ficar nulo enquanto o link afiliado não estiver associado.
-- `affiliate_links`: vínculo entre marketplace + ID externo e URL afiliada, com origem e estado de verificação (`pending`, `verified`, `invalid`, `revoked`). Links podem vir do catálogo atual, ser inseridos manualmente ou, futuramente, ser gerados por API oficial autorizada.
+- `affiliate_links`: vínculo individual entre `product_key` e URL afiliada, com URL única global, marketplace, ID externo quando conhecido, origem e estado de verificação (`pending`, `verified`, `invalid`, `revoked`). O ID externo pode ficar nulo quando o identificador do catálogo é interno/sintético e ainda não foi confirmado pelo redirecionamento.
 - `price_observations`: histórico próprio de preço, frete, cupom, preço final e disponibilidade.
 - `offers`: ciclo de vida da oportunidade e resultado da validação.
 - `publication_events`: trilha de auditoria das publicações e retiradas.
@@ -32,9 +32,9 @@ Não se presume histórico anterior à implantação. A comparação de 30/90 di
 
 ## Fluxo de links afiliados e publicação
 
-1. O coletor identifica o produto por marketplace + ID externo e cria/atualiza o produto sem exigir link afiliado.
-2. O resolvedor procura um vínculo exato em `affiliate_links`; o catálogo atual pode ser importado para alimentar essa tabela.
-3. Um link só é considerado publicável depois de verificação de correspondência entre marketplace/produto de destino e a URL afiliada.
+1. O coletor cria uma chave interna estável (`product_key`) para cada produto e registra o ID externo somente quando ele for identificável com segurança.
+2. Cada link afiliado é associado a um único `product_key`; a URL também é única no banco. O catálogo atual pode ser importado para alimentar essa tabela.
+3. Links encurtados precisam ser resolvidos e comparados com o produto de destino. Formato de URL ou presença de um ID no caminho não bastam para confirmar a correspondência.
 4. Sem vínculo válido, a oferta recebe status `pending_affiliate` e aparece na fila de revisão manual com produto, preço, imagem e marketplace.
 5. Após inserir e verificar o link, a oferta volta ao fluxo de score/aprovação e pode ser publicada automaticamente.
 6. Se futuramente houver acesso autorizado a uma API oficial, o adaptador pode cadastrar o link com `source='official_api'`; isso não é requisito para o funcionamento inicial.
