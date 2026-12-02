@@ -8,7 +8,7 @@ function request(url, token = "secret") {
 
 test("admin offers endpoint rejects missing or invalid authorization", async () => {
   const response = await onRequestGet({
-    request: request("https://example.test/api/admin/offers", ""),
+    request: request("https://feature-garimpeiro-foundation.compra-deboa.pages.dev/api/admin/offers", ""),
     env: { ADMIN_TOKEN: "secret", DB: {} },
   });
   assert.equal(response.status, 401);
@@ -17,12 +17,12 @@ test("admin offers endpoint rejects missing or invalid authorization", async () 
 test("admin offers endpoint validates status and limit", async () => {
   const env = { ADMIN_TOKEN: "secret", DB: {} };
   const badStatus = await onRequestGet({
-    request: request("https://example.test/api/admin/offers?status=unknown"),
+    request: request("https://feature-garimpeiro-foundation.compra-deboa.pages.dev/api/admin/offers?status=unknown"),
     env,
   });
   assert.equal(badStatus.status, 400);
   const badLimit = await onRequestGet({
-    request: request("https://example.test/api/admin/offers?limit=101"),
+    request: request("https://feature-garimpeiro-foundation.compra-deboa.pages.dev/api/admin/offers?limit=101"),
     env,
   });
   assert.equal(badLimit.status, 400);
@@ -54,7 +54,7 @@ test("admin offers endpoint returns read-only cursor-paginated records", async (
     },
   };
   const response = await onRequestGet({
-    request: request("https://example.test/api/admin/offers?status=candidate&after_offer_id=auto%3A0&limit=2"),
+    request: request("https://feature-garimpeiro-foundation.compra-deboa.pages.dev/api/admin/offers?status=candidate&after_offer_id=auto%3A0&limit=2"),
     env,
   });
   const payload = await response.json();
