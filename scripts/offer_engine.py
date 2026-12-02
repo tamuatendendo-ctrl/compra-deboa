@@ -17,6 +17,7 @@ class OfferPolicy:
     min_history_observations: int = 5
     min_history_discount_percent: float = 10.0
     max_price_age_hours: float = 24.0
+    reference_price_max_history_ratio: float = 1.25
 
 
 def _positive_number(name, value, *, allow_zero=False):
@@ -78,10 +79,16 @@ def evaluate_offer(
         history.append(_positive_number("price_history item", item))
     history_median = median(history) if len(history) >= policy.min_history_observations else None
     history_discount = max(0.0, (history_median - final_price) / history_median * 100) if history_median else None
+    reference_price_suspicious = bool(
+        history_median is not None and reference is not None
+        and reference > history_median * policy.reference_price_max_history_ratio
+    )
 
     score = 0
     if discount is not None:
-        if discount >= 30:
+        if reference_price_suspicious:
+            reasons.append("preco_referencia_suspeito")
+        elif discount >= 30:
             score += 35
         elif discount >= policy.min_discount_percent:
             score += 25
@@ -137,6 +144,8 @@ def evaluate_offer(
         status = "candidate"
     elif history_median is None or history_discount < policy.min_history_discount_percent:
         status = "candidate"
+    elif reference_price_suspicious:
+        status = "candidate"
     elif score >= policy.min_score:
         status = "approved"
     else:
@@ -149,6 +158,7 @@ def evaluate_offer(
         "reference_price": reference,
         "discount_percent": round(discount, 2) if discount is not None else None,
         "history_median": round(history_median, 2) if history_median is not None else None,
+        "reference_price_suspicious": reference_price_suspicious,
         "history_discount_percent": round(history_discount, 2) if history_discount is not None else None,
         "price_age_hours": age,
         "reasons": reasons,
