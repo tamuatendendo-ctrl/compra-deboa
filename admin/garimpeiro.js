@@ -89,6 +89,20 @@
     row.appendChild(td);
     return td;
   };
+  function showMarketplaceTask(lead) {
+    const host=$("marketplace-tasks");host.replaceChildren();
+    const title=document.createElement("p");title.textContent=lead.title+" — localize o anúncio exato.";host.appendChild(title);
+    const q=encodeURIComponent((lead.product&&lead.product.title)||lead.title);
+    for(const [name,url] of [["Amazon","https://www.amazon.com.br/s?k="+q],["Shopee","https://shopee.com.br/search?keyword="+q],["Mercado Livre","https://lista.mercadolivre.com.br/"+q]]){const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Pesquisar na "+name;a.style.marginRight="14px";host.appendChild(a);}
+    const form=document.createElement("form");form.style.display="grid";form.style.gridTemplateColumns="repeat(auto-fit,minmax(190px,1fr))";form.style.gap="9px";form.style.marginTop="14px";
+    const add=(label,name,placeholder,type="text")=>{const w=document.createElement("label");w.textContent=label;w.style.display="grid";w.style.gap="5px";const x=document.createElement("input");x.name=name;x.placeholder=placeholder;x.type=type;x.required=true;w.appendChild(x);form.appendChild(w);};
+    const mw=document.createElement("label");mw.textContent="Marketplace";mw.style.display="grid";const sel=document.createElement("select");sel.name="marketplace";for(const [v,l] of [["amazon","Amazon"],["shopee","Shopee"],["mercado-livre","Mercado Livre"]]){const o=document.createElement("option");o.value=v;o.textContent=l;sel.appendChild(o)}mw.appendChild(sel);form.appendChild(mw);
+    add("Título exato","title","Modelo e variante");add("ID do produto","external_id","ASIN / MLB / ID Shopee");add("URL do anúncio","product_url","https://...");add("Preço atual (R$)","current_price","2999.90","number");add("Frete (R$)","shipping_price","0","number");add("Vendedor","seller","Nome do vendedor");add("Seu link de afiliado","affiliate_url","Cole o link do portal");
+    const btn=document.createElement("button");btn.type="submit";btn.textContent="Registrar produto e link pendente";form.appendChild(btn);
+    const note=document.createElement("p");note.className="small muted";note.textContent="O registro não aprova a oferta. O ID da URL do produto será comparado ao ID informado; o link afiliado ficará pendente.";form.appendChild(note);
+    form.addEventListener("submit",async e=>{e.preventDefault();btn.disabled=true;try{const values=Object.fromEntries(new FormData(form).entries());values.lead_id=lead.lead_id;await api("/api/admin/register-marketplace-match",{method:"POST",body:JSON.stringify(values)});setMessage("Produto cadastrado; link pendente de verificação.","success");await loadData();}catch(err){setMessage("Falha no cadastro: "+err.message,"error");btn.disabled=false;}});
+    host.appendChild(form);host.scrollIntoView({behavior:"smooth",block:"start"});
+  }
   async function loadData() {
     const [offers, links] = await Promise.all([
       api("/api/admin/offers?status=all&limit=100"),
@@ -147,6 +161,8 @@
       cell(tr,lead.discovery_score);
       cell(tr,lead.discovery_status);
       const actions=cell(tr,"");
+      const locate=document.createElement("button"); locate.className="secondary"; locate.textContent="Localizar nos marketplaces"; locate.style.margin="2px";
+      locate.addEventListener("click",()=>showMarketplaceTask(lead)); actions.appendChild(locate);
       for (const [status,label] of [["reviewed","Revisado"],["ignored","Ignorar"]]) {
         const button=document.createElement("button");
         button.className="secondary"; button.textContent=label; button.style.margin="2px";
