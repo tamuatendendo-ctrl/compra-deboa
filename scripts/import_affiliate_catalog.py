@@ -9,6 +9,7 @@ Todos os links entram como pending. A confirmação do destino exige resolver o 
 encurtado e comparar o produto final; este script não faz essa suposição.
 """
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -42,6 +43,9 @@ def main():
         catalog_id = str(item.get("id") or "").strip()
         title = str(item.get("title") or "").strip()
         url = str(item.get("affiliateUrl") or "").strip()
+        rating = item.get("rating")
+        if rating is not None and (isinstance(rating, bool) or not isinstance(rating, (int, float)) or not math.isfinite(rating) or not 0 <= rating <= 5):
+            raise SystemExit(f"Avaliação inválida: {catalog_id}")
         if market not in MARKETPLACES or not catalog_id or not title or not url:
             raise SystemExit(f"Registro incompleto/inválido: {catalog_id!r}")
         if not re.match(r"^https://", url, re.I):
@@ -59,14 +63,14 @@ def main():
         seen_urls.add(url)
         external_id = catalog_id if ID_PATTERNS[market].match(catalog_id) else None
         rows.append((product_key, market, external_id, title, item.get("category"),
-                     item.get("categoryLabel"), item.get("image"), url))
+                     item.get("categoryLabel"), item.get("image"), rating, url))
     print("PRAGMA foreign_keys = ON;")
     print("BEGIN TRANSACTION;")
-    for key, market, ext, title, category, label, image, url in rows:
-        print("INSERT INTO products (product_key, marketplace, external_id, title, category, category_label, image_url) VALUES "
-              f"({q(key)}, {q(market)}, {q(ext)}, {q(title)}, {q(category)}, {q(label)}, {q(image)}) "
+    for key, market, ext, title, category, label, image, rating, url in rows:
+        print("INSERT INTO products (product_key, marketplace, external_id, title, category, category_label, image_url, rating) VALUES "
+              f"({q(key)}, {q(market)}, {q(ext)}, {q(title)}, {q(category)}, {q(label)}, {q(image)}, {q(rating)}) "
               "ON CONFLICT(product_key) DO UPDATE SET title=excluded.title, category=excluded.category, "
-              "category_label=excluded.category_label, image_url=excluded.image_url, last_seen_at=datetime('now');")
+              "category_label=excluded.category_label, image_url=excluded.image_url, rating=COALESCE(excluded.rating, products.rating), last_seen_at=datetime('now');")
         print("INSERT INTO affiliate_links (product_key, marketplace, external_id, affiliate_url, source, verification_status) VALUES "
               f"({q(key)}, {q(market)}, {q(ext)}, {q(url)}, 'catalog_import', 'pending') "
               "ON CONFLICT(product_key) DO UPDATE SET affiliate_url=excluded.affiliate_url, "
