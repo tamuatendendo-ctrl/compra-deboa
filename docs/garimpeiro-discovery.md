@@ -48,12 +48,16 @@ A observação só é normalizada quando os dados estruturados permitem identifi
 
 O produto descoberto não recebe link afiliado automaticamente. Sem link individual verificado, continua inelegível para publicação. O motor não aprova nem publica ofertas e não cria links afiliados.
 
-## Limitações
+## Limitações e restrições de integração
 
+- **Não há acesso às APIs oficiais da Amazon, Shopee ou Mercado Livre.** A arquitetura e o cronograma não podem depender de credenciais ou aprovações desses marketplaces. Essa é uma restrição atual do projeto, não uma pendência operacional.
 - Google News RSS é uma fonte de descoberta/indexação, não uma busca exaustiva no catálogo de cada marketplace.
 - Muitas páginas não expõem JSON-LD Product/Offer; nesses casos, o resultado fica como lead para revisão e não é cadastrado com dados incompletos.
 - A cobertura e a qualidade dependem das consultas, dos feeds, da indexação e dos domínios que autorizarem leitura automatizada.
-- APIs oficiais não são requisito. Feeds e páginas públicas autorizadas são fontes alternativas; uma API poderá ser adicionada futuramente como outro adaptador.
+- A pesquisa de anúncios pode abrir buscas externas nos sites dos marketplaces para conferência humana. O sistema não deve apresentar essas páginas como resultados estruturados, nem afirmar que encontrou preço, estoque ou vendedor sem evidência efetivamente coletada.
+- Provedores independentes de dados de busca podem ser avaliados como camada opcional, desde que não exijam acesso às APIs oficiais dos marketplaces. Eles exigem credenciais próprias e podem ter custos; nenhum provedor está contratado ou configurado. A cobertura de Google Shopping não garante cobertura completa ou equivalência com os catálogos de Amazon, Shopee e Mercado Livre.
+- Não fazer scraping de páginas de marketplace nem contornar login, CAPTCHA, paywall, robots.txt ou mecanismos anti-bot. Só coletar páginas quando houver autorização explícita e os controles de acesso permitirem.
+- A geração do link afiliado continua manual pelo portal correspondente. Nenhum provedor de busca cria ou comprova atribuição de afiliado.
 
 ## Painel administrativo Preview
 
