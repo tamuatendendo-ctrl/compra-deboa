@@ -90,11 +90,18 @@ def score_lead(title, source="", detected_price=None, published_at=None):
     if category != "outros":
         score += 15
         signals.append("produto_categorizavel")
+    if has_specific_product_identity(title):
+        score += 15
+        signals.append("identidade_produto_especifica")
     if detected_price is not None:
         score += 15
         signals.append("preco_identificado_no_titulo")
     source_text = normalize_text(source)
-    if any(domain in source_text for domain in ("pelando", "gatry", "hardmob")):
+    if "gatry" in source_text:
+        # A origem é uma listagem dedicada a promoções, não uma menção editorial.
+        score += 30
+        signals.append("fonte_direta_de_ofertas")
+    elif any(domain in source_text for domain in ("pelando", "hardmob")):
         score += 15
         signals.append("fonte_comunidade_de_ofertas")
     age_hours = None
