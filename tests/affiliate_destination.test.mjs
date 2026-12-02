@@ -35,7 +35,7 @@ test("revalidates an already verified link and refreshes its verification timest
         bind(...args) {
           return {
             first: async () => ({
-              id: 7, marketplace: "amazon", external_id: "B0ABC12345",
+              id: 7, product_key: "amazon:B0ABC12345", marketplace: "amazon", external_id: "B0ABC12345",
               affiliate_url: "https://amzn.to/example", verification_status: "verified", affiliate_owner_confirmed: 1,
             }),
             run: async () => {
@@ -64,7 +64,8 @@ test("revalidates an already verified link and refreshes its verification timest
     assert.equal(response.status, 200);
     assert.equal(payload.status, "verified");
     assert.equal(payload.revalidated, true);
-    assert.equal(updates.length, 1);
+    assert.equal(updates.length, 2);
+    assert.match(updates[1].sql, /UPDATE marketplace_match_tasks SET status=/);
     assert.ok(updates[0].sql.includes("verification_status IN ('pending', 'verified')"));
   } finally {
     globalThis.fetch = originalFetch;
