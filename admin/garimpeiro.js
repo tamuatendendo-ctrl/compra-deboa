@@ -28,16 +28,44 @@
     for (const store of [localStorage, sessionStorage]) {
       try { store.setItem(selectedLeadStorageKey, raw); } catch {}
     }
+    try {
+      const url = new URL(location.href);
+      url.hash = "marketplace-lead=" + encodeURIComponent(value.lead_id);
+      history.replaceState(null, "", url);
+    } catch {}
   }
   function clearSelectedLead() {
     for (const store of [localStorage, sessionStorage]) {
       try { store.removeItem(selectedLeadStorageKey); } catch {}
     }
+    try { history.replaceState(null, "", location.pathname + location.search); } catch {}
   }
   async function restoreSelectedLead() {
+    let leadId = "";
+    try {
+      const match = location.hash.match(/^#marketplace-lead=([a-f0-9]{64})$/i);
+      if (match) leadId = match[1].toLowerCase();
+    } catch {}
     const saved = readSelectedLead();
-    if (!saved) return;
-    await showMarketplaceTask(saved);
+    if (!leadId && saved) leadId = saved.lead_id;
+    if (leadId && /^[a-f0-9]{64}$/.test(leadId)) {
+      const data = await api("/api/admin/marketplace-tasks?lead_id=" + encodeURIComponent(leadId));
+      const first = (data.tasks || [])[0];
+      const title = first && first.lead_title || (saved && saved.lead_id === leadId ? saved.title : "");
+      if (title) {
+        await showMarketplaceTask({lead_id:leadId,title,product:saved && saved.lead_id === leadId ? saved.product : null});
+        return;
+      }
+    }
+    if (saved && saved.lead_id && saved.title) await showMarketplaceTask(saved);
+  }
+  function marketplaceSearchQueries(title) {
+    const original = String(title || "").replace(/\\s+/g, " ").trim();
+    const cleaned = original
+      .replace(/\\s*[-|–—]\\s*(marketplace|oferta|promoção|promocao|gatry|hardmob).*$/i, "")
+      .replace(/\\s+/g, " ")
+      .trim();
+    return [...new Set([original, cleaned])].filter(Boolean).slice(0, 2);
   }
   const env = $("environment");
   const message = $("message");
@@ -128,11 +156,12 @@
     rememberSelectedLead(lead);
     const host=$("marketplace-tasks");host.replaceChildren();
     const title=document.createElement("p");title.textContent=lead.title+" — correspondência independente por marketplace.";host.appendChild(title);
-    const q=encodeURIComponent((lead.product&&lead.product.title)||lead.title);
-    const searchUrls={
-      amazon:"https://www.amazon.com.br/s?k="+q,
-      shopee:"https://shopee.com.br/search?keyword="+q,
-      "mercado-livre":"https://lista.mercadolivre.com.br/"+q
+    const searchQueries=marketplaceSearchQueries((lead.product&&lead.product.title)||lead.title);
+    const searchUrl=(marketplace,query)=>{
+      const q=encodeURIComponent(query);
+      if(marketplace==="amazon")return "https://www.amazon.com.br/s?k="+q;
+      if(marketplace==="shopee")return "https://shopee.com.br/search?keyword="+q;
+      return "https://lista.mercadolivre.com.br/"+q;
     };
     const labels={amazon:"Amazon",shopee:"Shopee","mercado-livre":"Mercado Livre"};
     try {
@@ -143,7 +172,13 @@
         const card=document.createElement("div");card.className="stat";
         const heading=document.createElement("strong");heading.style.fontSize="16px";heading.textContent=labels[task.marketplace]||task.marketplace;card.appendChild(heading);
         const status=document.createElement("span");status.textContent="Status: "+task.status;card.appendChild(status);
-        const search=document.createElement("a");search.href=searchUrls[task.marketplace];search.target="_blank";search.rel="noopener noreferrer";search.textContent="Abrir pesquisa";search.style.display="block";search.style.marginTop="8px";card.appendChild(search);
+        const searches=document.createElement("div");searches.style.display="grid";searches.style.gap="4px";searches.style.marginTop="8px";
+        searchQueries.forEach((query,index)=>{
+          const search=document.createElement("a");search.href=searchUrl(task.marketplace,query);search.target="_blank";search.rel="noopener noreferrer";
+          search.textContent=index===0?"Busca pelo título completo":"Busca alternativa (título limpo)";
+          searches.appendChild(search);
+        });
+        card.appendChild(searches);
         const controls=document.createElement("div");controls.className="actions";controls.style.marginTop="8px";
         const statusButtons=[];
         const locked=["candidate_registered","verified"].includes(task.status);
