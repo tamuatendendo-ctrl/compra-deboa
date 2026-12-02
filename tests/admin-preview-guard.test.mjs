@@ -171,7 +171,7 @@ test("source performance validates date range and aggregates by domain", async (
 
 test("admin session login only accepts preview and sets secure HttpOnly cookie", async () => {
   const calls=[];
-  const DB={prepare(sql){return {bind(...args){calls.push({sql,args});return {run:async()=>({success:true})}}}}};
+  const DB={prepare(sql){return {run:async()=>{calls.push({sql,args:[]});return {success:true}},bind(...args){calls.push({sql,args});return {run:async()=>({success:true})}}}}};
   const request=new Request(PREVIEW+"/api/admin/session/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:"test-token"})});
   const response=await sessionLogin({request,env:{ADMIN_TOKEN:"test-token",DB}});
   assert.equal(response.status,200);
