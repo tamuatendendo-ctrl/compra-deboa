@@ -118,3 +118,11 @@ O módulo `scripts/affiliate_verifier.py` compara o ID externo esperado com o id
 - O endpoint é idempotente: uma oferta expirada deixa de corresponder ao filtro na chamada seguinte.
 - A API pública também exige `expires_at` não nulo e futuro; portanto, uma oferta sem prazo explícito não é exibida mesmo antes da rotina de limpeza.
 - O endpoint ainda precisa ser conectado a um agendamento no Cloudflare/GitHub Actions após configuração de ambiente. Nenhum agendamento remoto foi ativado nesta etapa.
+
+
+## Guardas adicionais de expiração e integridade temporal
+- O próprio D1 agora rejeita INSERT/UPDATE para `published` quando `expires_at` é nulo ou não pode ser interpretado como data.
+- Uma oferta publicada também não pode perder sua expiração por UPDATE; primeiro deve sair do estado `published`.
+- A ingestão normaliza `observed_at` para ISO 8601 UTC antes de gravar, rejeita timestamps inválidos e datas mais de cinco minutos no futuro.
+- URLs de imagem recebidas pela ingestão têm limite de tamanho e continuam restritas a HTTPS.
+- Os testes de banco cobrem publicação sem expiração e tentativa de remover a expiração de uma oferta publicada.
