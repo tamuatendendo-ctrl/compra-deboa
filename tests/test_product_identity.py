@@ -1,0 +1,37 @@
+import unittest
+from scripts.product_identity import identify_product, compare_products
+
+
+class ProductIdentityTests(unittest.TestCase):
+    def test_marketplace_id_is_strong_identity(self):
+        a = identify_product("Samsung Galaxy S24 256GB", "amazon", "B0ABC12345")
+        b = identify_product("Galaxy S24 Samsung 256 GB", "amazon", "B0ABC12345")
+        self.assertTrue(compare_products(a, b)["merge_allowed"])
+
+    def test_different_marketplace_ids_are_never_merged_by_title(self):
+        a = identify_product("Samsung Galaxy S24 256GB", "amazon", "B0ABC12345")
+        b = identify_product("Samsung Galaxy S24 256GB", "mercado-livre", "MLB1234567890")
+        self.assertFalse(compare_products(a, b)["same_product"])
+        self.assertFalse(compare_products(a, b)["merge_allowed"])
+
+    def test_title_model_identity_is_review_only(self):
+        a = identify_product("Notebook Lenovo IdeaPad 3 15ITL6 8GB")
+        b = identify_product("Lenovo IdeaPad 3 15ITL6 8GB")
+        comparison = compare_products(a, b)
+        self.assertTrue(comparison["same_product"])
+        self.assertFalse(comparison["merge_allowed"])
+        self.assertEqual(comparison["confidence"], "medium")
+
+    def test_variant_differences_are_preserved(self):
+        a = identify_product("Samsung Galaxy S24 Ultra 256GB")
+        b = identify_product("Samsung Galaxy S24 Plus 256GB")
+        self.assertNotEqual(a["identity_key"], b["identity_key"])
+
+    def test_insufficient_title_does_not_create_identity(self):
+        result = identify_product("Fone bluetooth sem fio")
+        self.assertIsNone(result["identity_key"])
+        self.assertFalse(result["auto_merge_safe"])
+
+
+if __ndef := "__name__ == '__main__'":
+    pass
