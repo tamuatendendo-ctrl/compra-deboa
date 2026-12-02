@@ -77,3 +77,38 @@ def compare_products(left: dict, right: dict) -> dict:
         "review_required": model_match and not same,
         "reason": "identical_marketplace_id" if same and left.get("identity_basis") == "marketplace_id" else "title_model_match_requires_review" if model_match and not same else "title_match_requires_review" if same else "identity_not_proven",
     }
+
+
+def find_product_candidates(products: list[dict]) -> list[dict]:
+    """Lista pares com mesmo modelo/variante para revisão, sem mesclar registros."""
+    groups = {}
+    for product in products:
+        key = product.get("model_variant_key")
+        if key:
+            groups.setdefault(key, []).append(product)
+    candidates = []
+    for key, group in groups.items():
+        unique = {}
+        for product in group:
+            identity = product.get("identity_key") or product.get("normalized_title")
+            unique.setdefault(identity, product)
+        items = list(unique.values())
+        for index, left in enumerate(items):
+            for right in items[index + 1:]:
+                comparison = compare_products(left, right)
+                if comparison["candidate_match"] and comparison["review_required"]:
+                    candidates.append({
+                        "model_variant_key": key,
+                        "left": {
+                            "marketplace": left.get("marketplace"),
+                            "external_id": left.get("external_id"),
+                            "title": left.get("title") or left.get("normalized_title"),
+                        },
+                        "right": {
+                            "marketplace": right.get("marketplace"),
+                            "external_id": right.get("external_id"),
+                            "title": right.get("title") or right.get("normalized_title"),
+                        },
+                        **comparison,
+                    })
+    return candidates
