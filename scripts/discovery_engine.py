@@ -135,7 +135,7 @@ def has_specific_product_identity(title):
     generic = {
         "oferta", "ofertas", "promocao", "desconto", "cupom", "black", "friday",
         "imperdivel", "baixou", "preco", "por", "apenas", "com", "para", "de",
-        "da", "do", "em", "no", "na", "e", "um", "uma", "novo", "nova",
+        "da", "do", "em", "no", "na", "e", "um", "uma", "tem", "novo", "nova",
         "notebook", "laptop", "computador", "monitor", "celular", "smartphone",
         "tablet", "air", "fryer", "geladeira", "refrigerador", "ar", "condicionado",
         "ventilador", "tv", "televisao", "fone", "headset", "fone", "caixa",
