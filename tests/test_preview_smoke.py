@@ -29,6 +29,17 @@ class PreviewSmokeTests(unittest.TestCase):
         request = open_url.call_args.args[0]
         self.assertEqual(request.get_header("User-agent"), USER_AGENT)
 
+    def test_smoke_test_reports_non_json_response_body(self):
+        response = MagicMock()
+        response.__enter__.return_value.status = 200
+        response.__enter__.return_value.read.return_value = b"<html>route fallback</html>"
+        with patch("scripts.smoke_test_preview.urllib.request.urlopen", return_value=response):
+            result = check_endpoint("https://preview.compra-deboa.pages.dev", "token", ENDPOINTS[-1])
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["status"], 200)
+        self.assertEqual(result["error"], "invalid_json_response")
+        self.assertIn("route fallback", result["body_preview"])
+
 
 if __name__ == "__main__":
     unittest.main()
