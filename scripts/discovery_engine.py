@@ -8,11 +8,17 @@ from html import unescape
 from urllib.parse import urlsplit
 
 USER_AGENT = "CompraDeBoa-Garimpeiro/1.0 (+https://compradeboa.com)"
+DEFAULT_FEEDS = [
+    "https://www.pelando.com.br/rss/highlights",
+    "https://www.pelando.com.br/rss/hot",
+    "https://www.pelando.com.br/rss/recents",
+]
+EXCLUDED_SOURCE_TERMS = ("promobit",)
 DEFAULT_QUERIES = [
     '"oferta" OR "promoção" eletrônicos Brasil',
     '"oferta do dia" tecnologia Brasil',
     'site:pelando.com.br oferta',
-    'site:promobit.com.br oferta',
+    'promoções de tecnologia e eletrônicos Brasil',
     'desconto notebook OR laptop OR computador gamer Brasil',
     'promoção smartphone OR celular OR tablet Brasil',
     'oferta monitor OR teclado OR mouse gamer Brasil',
@@ -97,7 +103,7 @@ def score_lead(title, source="", detected_price=None, published_at=None):
         score += 15
         signals.append("preco_identificado_no_titulo")
     source_text = normalize_text(source)
-    if any(domain in source_text for domain in ("pelando", "promobit", "gatry", "hardmob")):
+    if any(domain in source_text for domain in ("pelando", "gatry", "hardmob")):
         score += 15
         signals.append("fonte_comunidade_de_ofertas")
     age_hours = None
@@ -470,7 +476,7 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
         raise ValueError("max_google_resolutions precisa estar entre 0 e max_entries")
     result = DiscoveryResult()
     allowed = {d.lower().strip().lstrip(".") for d in (allowed_domains or set()) if d.strip()}
-    feeds = [search_feed_url(q) for q in (queries or DEFAULT_QUERIES)] + (extra_feeds or [])
+    feeds = [search_feed_url(q) for q in (queries or DEFAULT_QUERIES)] + DEFAULT_FEEDS + (extra_feeds or [])
     feed_batches = []
 
     # Lê todas as fontes antes de selecionar leads para evitar que a primeira
@@ -483,7 +489,10 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
                 raise ValueError("feed precisa usar HTTPS")
             feed_allowed = {"news.google.com", "www.google.com", "google.com"} if feed_host.endswith("google.com") else {feed_host}
             data, _ = fetch_feed_data(feed, feed_allowed, timeout)
-            entries = feed_entries(data)
+            entries = [
+                entry for entry in feed_entries(data)
+                if not any(term in normalize_text(entry.get("source", "")) for term in EXCLUDED_SOURCE_TERMS)
+            ]
             result.feeds_read += 1
             entries.sort(
                 key=lambda item: (
@@ -539,6 +548,9 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
         seen.add(dedupe_key)
         result.entries_seen += 1
         p = urlsplit(target)
+        if p.hostname and any(p.hostname == term or p.hostname.endswith("." + term) for term in EXCLUDED_SOURCE_TERMS):
+            result.pages_skipped += 1
+            continue
         detected_price = parse_brl_price(entry["title"])
         ranking = score_lead(entry["title"], entry.get("source", ""), detected_price, entry.get("published_at"))
         lead = {
