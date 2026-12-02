@@ -30,11 +30,11 @@ def identify_product(title: str, marketplace: str | None = None, external_id: st
     # Modelos precisam misturar letras e números: "A55", "SM S921B", "WH1000XM5".
     model_tokens = []
     for token in tokens:
-        if re.fullmatch(r"(?=.*[a-z])(?=.*\d)[a-z0-9-]{3,20}", token):
+        if re.fullmatch(r"[a-z]\d|(?=.*[a-z])(?=.*\d)[a-z0-9-]{3,20}", token):
             model_tokens.append(token)
     model_tokens = list(dict.fromkeys(model_tokens))
     capacity_tokens = [token for token in tokens if re.fullmatch(r"\d+(?:gb|tb)", token)]
-    variant_tokens = [token for token in tokens if token in {"5g", "4g", "pro", "plus", "ultra", "max", "mini", "lite", "fe", "wifi", "wi-fi", "oled", "4k", "8k"}]
+    variant_tokens = [token for token in tokens if token in {"5g", "4g", "pro", "plus", "ultra", "max", "mini", "lite", "fe", "wifi", "wi-fi", "oled", "4k", "8k", "preto", "preta", "branco", "branca", "azul", "vermelho", "vermelha", "verde", "prata", "grafite", "lilas", "creme", "rosa", "dourado", "dourada", "black", "white", "blue", "red", "green", "silver", "graphite", "lavender", "cream", "pink", "gold"}]
     model_variant_key = None
     if brand and model_tokens:
         model_variant_key = "|".join((brand, ",".join(model_tokens), ",".join(capacity_tokens), ",".join(variant_tokens)))
