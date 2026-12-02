@@ -189,6 +189,9 @@ class DiscoveryTests(unittest.TestCase):
         self.assertGreaterEqual(len(DEFAULT_QUERIES), 25)
         self.assertTrue(any("placa de vídeo" in query for query in DEFAULT_QUERIES))
         self.assertTrue(any("air fryer" in query for query in DEFAULT_QUERIES))
+        self.assertTrue(any("gatry.com" in query for query in DEFAULT_QUERIES))
+        self.assertTrue(any("hardmob.com.br" in query for query in DEFAULT_QUERIES))
+        self.assertFalse(any("promobit.com.br" in query for query in DEFAULT_QUERIES))
 
     def test_non_marketplace_is_not_ingested(self):
         self.assertIsNone(product_observation({"@type":"Product","name":"X","offers":{"price":"20"}}, "https://loja.example/p", "test"))
