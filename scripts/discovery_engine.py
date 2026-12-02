@@ -1,6 +1,6 @@
 """Pesquisa feeds RSS públicos e extrai dados estruturados de páginas autorizadas."""
 from __future__ import annotations
-import http.client, ipaddress, json, os, re, socket, time, urllib.error, urllib.parse, urllib.request, urllib.robotparser
+import hashlib, http.client, ipaddress, json, os, re, socket, time, urllib.error, urllib.parse, urllib.request, urllib.robotparser
 import xml.etree.ElementTree as ET
 from product_identity import identify_product
 from datetime import datetime, timezone
@@ -501,6 +501,7 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
         detected_price = parse_brl_price(entry["title"])
         ranking = score_lead(entry["title"], entry.get("source", ""), detected_price, entry.get("published_at"))
         lead = {
+            "lead_id": hashlib.sha256(dedupe_key.encode("utf-8")).hexdigest(),
             "title": entry["title"][:500], "url": target,
             "source": entry["source"][:120], "domain": (p.hostname or "").lower(),
             "detected_price": detected_price, "published_at": entry.get("published_at"),
