@@ -16,9 +16,9 @@ EXCLUDED_SOURCE_TERMS = ("promobit",)
 EXCLUDED_SOURCE_DOMAINS = ("promobit.com.br",)
 DEFAULT_QUERIES = [
     '"oferta" OR "promoção" eletrônicos Brasil',
-    '"oferta do dia" tecnologia Brasil',
+    'site:hardmob.com.br/promocoes oferta OR cupom',
     'site:pelando.com.br oferta',
-    'promoções de tecnologia e eletrônicos Brasil',
+    'site:gatry.com/promocoes oferta OR cupom',
     'desconto notebook OR laptop OR computador gamer Brasil',
     'promoção smartphone OR celular OR tablet Brasil',
     'oferta monitor OR teclado OR mouse gamer Brasil',
