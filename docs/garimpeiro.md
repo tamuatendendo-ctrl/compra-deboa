@@ -83,3 +83,12 @@ O módulo `scripts/offer_engine.py` calcula preço final (incluindo frete e cupo
 - Sem histórico suficiente ou preço de referência, a oferta permanece `candidate`; sem link verificado, fica `pending_affiliate`.
 - O motor nunca publica diretamente: sempre retorna `publishable=false`. A publicação continua sujeita à API e às travas do banco.
 - Testes unitários cobrem descontos, frete/cupom, estoque, histórico e bloqueio de afiliado.
+
+## Verificador de destino afiliado
+O módulo `scripts/affiliate_verifier.py` compara o ID externo esperado com o identificador encontrado na URL final já resolvida:
+- Amazon: ASIN em rotas `/dp/` ou `/gp/product/`.
+- Mercado Livre: identificador MLB na URL de produto.
+- Shopee: ID do item em rotas `/product/<shop_id>/<item_id>` ou `-i.<shop_id>.<item_id>`.
+- Domínios desconhecidos, URLs encurtadas ainda não resolvidas, IDs ausentes e formatos ambíguos permanecem pendentes.
+- Divergência inequívoca de ID retorna `invalid`; igualdade exata retorna `verified`.
+- O módulo não faz requisições HTTP e não segue redirects. Ele só pode receber uma URL final obtida por uma etapa de rede segura. Assim, não marca links como verificados por mera semelhança de host.
