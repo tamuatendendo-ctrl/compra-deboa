@@ -25,6 +25,9 @@ def main(argv=None):
     )
     out = Path(args.output_dir); out.mkdir(parents=True, exist_ok=True)
     (out / "leads.json").write_text(json.dumps(result.leads, ensure_ascii=False, indent=2), encoding="utf-8")
+    # Sem APIs dos marketplaces: gerar URLs de busca para localização manual do anúncio exato.
+    import subprocess, sys
+    subprocess.run([sys.executable, "scripts/marketplace_search_tasks.py", "--input", str(out / "leads.json"), "--output", str(out / "marketplace_search_tasks.json")], check=True)
     discovered_products = [
         {**lead["product"], "title": lead["product"].get("title"), "marketplace": lead["product"].get("marketplace"), "external_id": lead["product"].get("external_id")}
         for lead in result.leads if isinstance(lead.get("product"), dict)
