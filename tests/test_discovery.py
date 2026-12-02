@@ -58,6 +58,28 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_accepts_specific_product_promotion(self):
         self.assertTrue(is_product_promotion_candidate('Notebook Acer Nitro com RTX 5070 por R$ 5.070 em promoção'))
+
+    def test_rejects_generic_product_titles_without_recognizable_brand_or_model(self):
+        rejected = [
+            "Oferta notebook gamer com desconto por R$ 2.999",
+            "Promoção air fryer grande por R$ 299",
+            "Oferta ar-condicionado inverter 12 mil BTUs por R$ 1.800",
+            "Cupom cafeteira moderna por R$ 199",
+        ]
+        for title in rejected:
+            with self.subTest(title=title):
+                self.assertFalse(is_product_promotion_candidate(title))
+
+    def test_accepts_recognized_brands_and_model_families(self):
+        accepted = [
+            "Cupom air fryer Mondial Family 5L por R$ 299",
+            "Oferta placa de vídeo RTX 5070 por R$ 5.000",
+            "Promoção notebook Lenovo IdeaPad 3 por R$ 2.500",
+            "Oferta fone JBL Tune 520BT por R$ 199",
+        ]
+        for title in accepted:
+            with self.subTest(title=title):
+                self.assertTrue(is_product_promotion_candidate(title))
     def test_ranks_promotional_product_leads(self):
         result = score_lead("Promoção notebook gamer por R$ 2.999,90", "Pelando", 2999.90)
         self.assertGreaterEqual(result["score"], 65)
