@@ -11,6 +11,9 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(parse_brl_price("Oferta 89,90"), 89.90)
         self.assertEqual(parse_brl_price("89.90"), 89.90)
         self.assertEqual(parse_brl_price("1.299"), 1299.0)
+        self.assertEqual(parse_brl_price("de R$ 1.299,90 por R$ 899,90"), 899.90)
+        self.assertEqual(parse_brl_price("Notebook ASUS TUF A16 Ryzen 7 RTX 4050 16 GB 512 GB SSD 144 Hz por R$ 7.506,28"), 7506.28)
+        self.assertEqual(parse_brl_price("Notebook RTX 3050 16GB 512GB SSD 144 Hz"), None)
         self.assertIsNone(parse_brl_price("sem preço"))
     def test_jsonld_product_to_observation(self):
         html = """<script type="application/ld+json">{"@type":"Product","name":"Mouse Gamer","sku":"B0ABC12345","url":"https://www.amazon.com.br/dp/B0ABC12345","offers":{"price":"89.90","priceCurrency":"BRL","availability":"https://schema.org/InStock"}}</script>"""
@@ -214,8 +217,8 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(entry["description"], "Por apenas R$ 2.999,90 com frete grátis")
         self.assertEqual(parse_brl_price(entry["description"]), 2999.90)
 
-    def test_blocked_sources_are_not_enabled_and_promobit_is_excluded(self):
-        self.assertEqual(DEFAULT_FEEDS, [])
+    def test_default_rss_source_and_promobit_exclusion(self):
+        self.assertIn("https://derrubou.com.br/feed/loja/mercado-livre.xml", DEFAULT_FEEDS)
         self.assertIn("promobit", EXCLUDED_SOURCE_TERMS)
         self.assertIn("promobit.com.br", EXCLUDED_SOURCE_DOMAINS)
 
