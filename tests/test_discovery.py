@@ -199,6 +199,9 @@ class DiscoveryTests(unittest.TestCase):
         self.assertFalse(is_product_promotion_candidate("Notícia sobre novo carro elétrico"))
         self.assertFalse(is_product_promotion_candidate("Review de notebook gamer"))
         self.assertFalse(is_product_promotion_candidate("Promoção de ações da empresa"))
+        self.assertFalse(is_product_promotion_candidate("Oferta carro elétrico com desconto"))
+        self.assertFalse(is_product_promotion_candidate("Promoção de motocicleta"))
+        self.assertFalse(is_product_promotion_candidate("Oferta notebook", "Notícia sobre mercado financeiro e bitcoin"))
 
     def test_non_marketplace_is_not_ingested(self):
         self.assertIsNone(product_observation({"@type":"Product","name":"X","offers":{"price":"20"}}, "https://loja.example/p", "test"))
