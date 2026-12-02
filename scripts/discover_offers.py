@@ -30,6 +30,10 @@ def main(argv=None):
     known = {x.get('lead_id') for x in result.leads}
     result.leads.extend(x for x in gatry_leads if x.get('lead_id') not in known)
     result.errors.extend(gatry_errors)
+    # Persiste a indicação de marketplace da fonte sem tratá-la como anúncio confirmado.
+    for lead in result.leads:
+        if not isinstance(lead.get("product"), dict) and lead.get("marketplace_hint"):
+            lead["product"] = {"marketplace_hint": lead["marketplace_hint"]}
 
     # Provedor externo opcional: uma consulta por execução, em rotação, sem APIs dos marketplaces.
     from serpapi_marketplace_search import discover_one_rotating
