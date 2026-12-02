@@ -145,3 +145,12 @@ O módulo `scripts/affiliate_verifier.py` compara o ID externo esperado com o id
 - O resultado possível é `candidate`, `pending_affiliate` ou `approved`. A aprovação não publica: `publishable=false` e `published=0`.
 - O avaliador JavaScript é independente e coberto por testes Node no CI, incluindo preço vencido/futuro, histórico insuficiente, cupom, estoque e link afiliado.
 - O endpoint não foi executado contra D1 remoto; requer a migration aplicada e secret `ADMIN_TOKEN`.
+
+
+## Revalidação de links afiliados
+- O endpoint autenticado `POST /api/admin/verify-affiliate` também aceita links já `verified`, permitindo revalidar o destino individualmente.
+- Se o destino ainda corresponder ao ID exato do produto, o vínculo permanece verificado e o horário de verificação é renovado.
+- Se o destino passar a apontar para outro produto, o vínculo é marcado como `invalid`; a API pública deixa de exibir a oferta.
+- Falhas transitórias de rede ou destinos não reconhecidos não promovem links pendentes e não revogam automaticamente um link previamente verificado.
+- Links `invalid` e `revoked` continuam inelegíveis para revalidação automática; exigem correção explícita do vínculo.
+- Testes Node cobrem os padrões de ID e a rejeição de hosts/protocolos não permitidos.
