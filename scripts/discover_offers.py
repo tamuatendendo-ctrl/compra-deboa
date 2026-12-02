@@ -4,6 +4,7 @@ import argparse, json, os
 from pathlib import Path
 from discovery_engine import discover, env_config
 from product_identity import find_product_candidates
+from gatry_collector import collect_gatry
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
@@ -23,7 +24,7 @@ def main(argv=None):
         max_google_resolutions=args.max_google_resolutions,
         rotation_seed=rotation_seed,
     )
-    out = Path(args.output_dir); out.mkdir(parents=True, exist_ok=True)
+    # Fonte auxiliar direta: Gatry. hardMOB permanece desativado até haver acesso público permitido sem desafio.\n    gatry_leads, gatry_errors = collect_gatry()\n    known = {x.get('lead_id') for x in result.leads}\n    result.leads.extend(x for x in gatry_leads if x.get('lead_id') not in known)\n    result.errors.extend(gatry_errors)\n    out = Path(args.output_dir); out.mkdir(parents=True, exist_ok=True)
     (out / "leads.json").write_text(json.dumps(result.leads, ensure_ascii=False, indent=2), encoding="utf-8")
     # Sem APIs dos marketplaces: gerar URLs de busca para localização manual do anúncio exato.
     import subprocess, sys
@@ -38,7 +39,7 @@ def main(argv=None):
     )
     observations = [{k:v for k,v in x.items() if k != "product_url"} for x in result.observations]
     (out / "observations.json").write_text(json.dumps(observations, ensure_ascii=False, indent=2), encoding="utf-8")
-    summary = {k:getattr(result,k) for k in ("feeds_read","entries_seen","pages_fetched","pages_skipped")}
+    summary = {k:getattr(result,k) for k in ("feeds_read","entries_seen","pages_fetched","pages_skipped")}\n    summary["direct_gatry_leads"] = sum(1 for lead in result.leads if lead.get("source") == "gatry.com")\n    summary["hardmob_status"] = "disabled_pending_public_access_and_policy_check"
     category_counts, source_counts, status_counts = {}, {}, {}
     for lead in result.leads:
         for counter, key in ((category_counts, lead.get("category", "outros")),
