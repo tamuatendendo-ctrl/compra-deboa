@@ -201,3 +201,8 @@ O módulo `scripts/affiliate_verifier.py` compara o ID externo esperado com o id
 ## Avaliação de produto
 - A nota do produto é armazenada em `products.rating`, separada de qualquer reputação de vendedor. A ingestão aceita `product_rating` somente como número entre 0 e 5; o importador do catálogo também valida e preserva o campo `rating`.
 - A ausência de nota não impede, isoladamente, a avaliação, mas reduz o score e fica registrada nos motivos da validação. Nota de produto nunca é interpretada como nota do vendedor.
+
+
+## Runbook de ativação do Preview
+
+Consulte [garimpeiro-runbook.md](garimpeiro-runbook.md) para o passo a passo de criação do D1 Preview, aplicação das migrations, configuração dos secrets e execução do smoke test read-only.
