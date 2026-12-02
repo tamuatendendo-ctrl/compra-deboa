@@ -65,7 +65,7 @@ test("price history returns ordered observations for one active product", async 
       },
     },
   };
-  const request = new Request("https://feature-garimpeiro-foundation.compra-deboa/api/admin/price-history?product_key=amazon%3AB0ABC12345&days=90", {
+  const request = new Request("https://feature-garimpeiro-foundation.compra-deboa.pages.dev/api/admin/price-history?product_key=amazon%3AB0ABC12345&days=90", {
     headers: {authorization:"Bearer test-token"},
   });
   assert.equal(new URL(request.url).hostname, "feature-garimpeiro-foundation.compra-deboa.pages.dev");
