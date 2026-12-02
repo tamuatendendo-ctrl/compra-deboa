@@ -78,7 +78,7 @@
   }
   const env = $("environment");
   const message = $("message");
-  const protectedButtons = ["refresh", "evaluate", "expire"];
+  const protectedButtons = ["refresh", "evaluate", "expire", "leads-batch-prepare"];
   const money = (value) => value == null ? "—" : Number(value).toLocaleString("pt-BR", {style:"currency",currency:"BRL"});
   const setMessage = (text, type = "") => { message.textContent = text; message.className = "notice" + (type ? " " + type : ""); };
   const setConnected = (value) => {
@@ -252,13 +252,14 @@
       if (cursor) { params.set("before_seen", cursor.seen); params.set("before_lead_id", cursor.lead_id); }
       leads = await api("/api/admin/leads?" + params.toString());
       loadedLeads = leads.leads || [];
+      $("leads-batch-prepare").disabled = loadedLeads.length === 0;
       leadCursor = leads.next_cursor || null;
       leadPage = page;
       $("leads-page-info").textContent = "Página " + leadPage + " · " + (leads.count || 0) + " leads nesta página";
       $("leads-prev").disabled = leadPage <= 1;
       $("leads-next").disabled = !leadCursor;
     }
-    catch(error) { leadsError = error; }
+    catch(error) { leadsError = error; loadedLeads = []; $("leads-batch-prepare").disabled = true; }
     let sources = {sources:[]};
     let sourcesError = null;
     try { sources = await api("/api/admin/source-performance?days=" + encodeURIComponent($("sources-days").value)); }
