@@ -8,6 +8,7 @@ on:
       - "scripts/**"
       - "tests/**"
       - "functions/**"
+      - "admin/**"
       - "docs/garimpeiro.md"
       - "docs/garimpeiro-discovery.md"
       - "catalogo-shopee-teste-250.json"
@@ -16,6 +17,7 @@ on:
     branches: [feature/garimpeiro-foundation]
     paths:
       - "functions/**"
+      - "admin/**"
       - "migrations/**"
       - "scripts/**"
       - "tests/**"
