@@ -688,7 +688,7 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
             result.pages_skipped += 1
             continue
         combined_text = entry["title"] + " " + entry.get("description", "")
-        detected_price = parse_brl_price(combined_text)
+        detected_price = parse_brl_price(entry["title"]) or parse_brl_price(entry.get("description", ""))
         ranking = score_lead(combined_text, entry.get("source", ""), detected_price, entry.get("published_at"))
         lead = {
             "lead_id": hashlib.sha256(dedupe_key.encode("utf-8")).hexdigest(),
