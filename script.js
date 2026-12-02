@@ -149,9 +149,13 @@ async function loadPublishedOffers() {
         .filter(Boolean)
     );
     const existingTitles = new Set(
-      [...grid.querySelectorAll(".catalog-product h3")]
-        .map(title => String(title.textContent || "").trim().toLocaleLowerCase("pt-BR"))
-        .filter(Boolean)
+      [...grid.querySelectorAll(".catalog-product")]
+        .map(card => {
+          const store = card.dataset.store || "";
+          const title = card.querySelector("h3")?.textContent || "";
+          return store + ":" + String(title).trim().toLocaleLowerCase("pt-BR");
+        })
+        .filter(value => !value.endsWith(":"))
     );
     const money = value => new Intl.NumberFormat("pt-BR", {
       style: "currency", currency: "BRL"
@@ -162,7 +166,7 @@ async function loadPublishedOffers() {
       const productKey = String(item.product_key);
       const titleText = String(item.title).trim();
       const normalizedTitle = titleText.toLocaleLowerCase("pt-BR");
-      if (existingKeys.has(productKey) || existingTitles.has(normalizedTitle)) return;
+      if (existingKeys.has(productKey) || existingTitles.has(store + ":" + normalizedTitle)) return;
 
       let affiliateUrl, imageUrl;
       try {
@@ -251,7 +255,7 @@ async function loadPublishedOffers() {
       card.appendChild(info);
       grid.appendChild(card);
       existingKeys.add(productKey);
-      existingTitles.add(normalizedTitle);
+      existingTitles.add(store + ":" + normalizedTitle);
     });
 
     window.renderCatalog?.();
