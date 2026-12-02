@@ -49,6 +49,7 @@ class PreviewSmokeTests(unittest.TestCase):
         with patch("scripts.smoke_test_preview.urllib.request.urlopen", return_value=response):
             result = check_endpoint("https://preview.compra-deboa.pages.dev", "token", ENDPOINTS[2])
         self.assertTrue(result["ok"])
+        self.assertEqual(result["leads_returned"], 1)
         self.assertEqual(result["marketplace_hints_persisted"], 1)
 
     def test_smoke_test_warns_when_sample_has_no_marketplace_hints(self):
