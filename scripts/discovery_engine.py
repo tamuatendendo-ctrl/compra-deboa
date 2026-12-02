@@ -129,6 +129,7 @@ def is_editorial_content(title, description=""):
 def is_product_promotion_candidate(title, description=""):
     """Filtra pela manchete: a oferta e o produto precisam estar explícitos no título."""
     title_text = normalize_text(title)
+    description_text = normalize_text(description)
     category = classify_category(title_text)
     has_deal_signal = any(normalize_text(term) in title_text for term in DEAL_TERMS)
     has_editorial_signal = is_editorial_content(title, description)
