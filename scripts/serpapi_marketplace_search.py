@@ -43,7 +43,6 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
         "q": build_query(title),
         "gl": "br",
         "hl": "pt",
-        "location": "Rio de Janeiro,State of Rio de Janeiro,Brazil",
         "num": "20",
         "api_key": api_key.strip(),
     })
