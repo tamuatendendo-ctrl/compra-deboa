@@ -12,19 +12,30 @@ LISTING = BASE + "/promocoes"
 ALLOWED = {"gatry.com"}
 
 class _AnchorParser(HTMLParser):
-    def __init__(self):
+    def __init__(self, source):
         super().__init__()
         self.anchors = []
         self.current = None
+        self.line_offsets = [0]
+        self.line_offsets.extend(match.end() for match in re.finditer("\\n", source))
+
+    def _offset(self):
+        line, column = self.getpos()
+        return self.line_offsets[line - 1] + column
+
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
-        if tag.lower() == "a" and attrs.get("href", "").startswith("/promocoes/"):
-            self.current = {"href": attrs["href"], "text": ""}
+        href = attrs.get("href", "")
+        if tag.lower() == "a" and href.startswith("/promocoes/"):
+            self.current = {"href": href, "text": "", "start": self._offset()}
+
     def handle_data(self, data):
         if self.current is not None:
             self.current["text"] += " " + data
+
     def handle_endtag(self, tag):
         if tag.lower() == "a" and self.current is not None:
+            self.current["end"] = self._offset() + 4
             self.anchors.append(self.current)
             self.current = None
 
