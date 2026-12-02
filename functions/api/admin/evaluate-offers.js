@@ -119,7 +119,8 @@ export async function onRequestPost({ request, env }) {
       ));
 
       summary.evaluated += 1;
-      summary[result.status] = (summary[result.status] || 0) + 1;
+      if (result.status === "candidate") summary.candidates += 1;
+      else summary[result.status] += 1;
     }
 
     if (statements.length) await env.DB.batch(statements);
