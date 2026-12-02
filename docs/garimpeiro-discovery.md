@@ -2,7 +2,7 @@
 
 ## O que o motor faz
 
-O motor pesquisa feeds RSS públicos do Google News com consultas em português e também pode consumir feeds RSS/Atom adicionais configurados. Os links de artigos do Google News são resolvidos capturando somente o cabeçalho de redirecionamento HTTP: o conteúdo do publisher não é baixado nessa etapa. O domínio de destino só é visitado se estiver na allowlist e permitir a coleta em robots.txt. Cada resultado vira um lead com título, URL, fonte, domínio e eventual preço identificado no título.
+O motor pesquisa feeds RSS públicos do Google News com consultas em português e também pode consumir feeds RSS/Atom adicionais configurados. Os links de artigos do Google News são resolvidos por uma sequência de duas requisições ao mecanismo batchexecute não documentado do Google; o conteúdo do publisher não é baixado nessa etapa. A resolução é limitada a oito links por execução para reduzir carga e risco de rate limit. Se o mecanismo mudar, bloquear ou limitar a requisição, o lead permanece preservado como não resolvido. O domínio de destino só é visitado se estiver na allowlist e permitir a coleta em robots.txt. Cada resultado vira um lead com título, URL, fonte, domínio e eventual preço identificado no título.
 
 Quando o domínio da página está explicitamente autorizado, o coletor procura dados estruturados Schema.org Product/Offer em JSON-LD. O coletor respeita robots.txt, exige HTTPS, bloqueia hosts/IPs não públicos, fixa o IP público validado na conexão TLS para mitigar DNS rebinding e bloqueia redirects de coleta para fora da allowlist. Não executa JavaScript da página e não tenta contornar login, CAPTCHA, paywall, bloqueios ou mecanismos anti-bot.
 
@@ -10,13 +10,13 @@ O motor reconhece identificadores de Amazon Brasil (ASIN), Mercado Livre (MLB) e
 
 Cada lead recebe pontuação heurística de 0 a 100 com base em sinais promocionais, categoria, preço no título, origem conhecida de ofertas e idade da publicação. A estratégia padrão foi expandida para 30 consultas por categoria e subcategoria. Resultados editoriais (reviews, análises, notícias) recebem penalização. URLs são canonicalizadas para reduzir duplicidade por parâmetros de rastreamento. A pontuação prioriza a fila de revisão; não comprova desconto nem substitui a análise de histórico de preços.
 
-A identidade de produto extrai marca, modelo, capacidade e variante. Correspondência por título gera apenas sugestão para revisão; mesclagem automática só é considerada segura quando há o mesmo identificador do marketplace. Assim, versões Pro/Ultra/Plus e capacidades distintas não são unificadas por aproximação.
+A identidade de produto extrai marca, modelo, capacidade e variante. Correspondências de modelo entre marketplaces são geradas como candidatos para revisão; mesclagem automática só é considerada segura quando há o mesmo identificador do marketplace. Assim, versões Pro/Ultra/Plus e capacidades distintas não são unificadas por aproximação.
 
 ## Arquivos
 
 - scripts/discovery_engine.py: pesquisa RSS, valida domínios, respeita robots.txt, extrai JSON-LD e normaliza produtos.
 - scripts/discover_offers.py: CLI que gera leads.json, observations.json e summary.json, incluindo métricas por fonte, categoria e status.
-- scripts/product_identity.py: normalização de marca/modelo/capacidade/variante e comparação conservadora de identidades.
+- scripts/product_identity.py: normalização de marca/modelo/capacidade/variante e comparação conservadora de identidades, sem mesclagem automática por título.
 - scripts/price_intelligence.py: baseline de preços com mediana, menor/maior valor observado, desconto contra histórico e detecção de referência inflada.
 - scripts/analyze_price_history.py: CLI para gerar relatório histórico por produto a partir de observações JSON.
 - scripts/ingest_observations.py: envia observações normalizadas ao endpoint administrativo de Preview.
