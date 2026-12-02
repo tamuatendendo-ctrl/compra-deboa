@@ -221,7 +221,6 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
                 result.pages_skipped += 1; result.leads.append(lead); continue
             if not robots_allowed(target, allowed, timeout):
                 result.pages_skipped += 1; lead["status"] = "blocked_by_robots"; result.leads.append(lead); continue
-                result.pages_skipped += 1; result.leads.append(lead); continue
             try:
                 fetch_allowlist = allowed | {"news.google.com", "www.google.com", "google.com"}
                 raw, final_url = safe_fetch(target, fetch_allowlist, timeout)
