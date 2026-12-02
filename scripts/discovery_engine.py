@@ -161,12 +161,12 @@ def has_specific_product_identity(title):
     return any(re.search(pattern, normalized) for pattern in model_patterns)
 
 
-def is_product_promotion_candidate(title, description=""):
-    """Exige sinal promocional, categoria e identidade específica de produto no título."""
+def is_product_promotion_candidate(title, description="", source_is_deal_feed=False):
+    """Exige categoria e identidade; feed dedicado a ofertas pode fornecer o sinal promocional."""
     title_text = normalize_text(title)
     description_text = normalize_text(description)
     category = classify_category(title_text)
-    has_deal_signal = any(normalize_text(term) in title_text for term in DEAL_TERMS)
+    has_deal_signal = source_is_deal_feed or any(normalize_text(term) in title_text for term in DEAL_TERMS)
     has_editorial_signal = is_editorial_content(title, description)
     excluded_non_product_topics = (
         "carro", "carros", "automovel", "automoveis", "veiculo", "veiculos",
