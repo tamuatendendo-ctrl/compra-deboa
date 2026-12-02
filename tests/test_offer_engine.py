@@ -49,6 +49,12 @@ class OfferEngineTests(unittest.TestCase):
         self.assertEqual(missing["status"], "candidate")
         self.assertIn("preco_desatualizado_ou_sem_timestamp", stale["reasons"])
 
+    def test_inflated_reference_price_is_flagged_and_cannot_approve(self):
+        result = self.good_offer(reference_price=150)
+        self.assertTrue(result["reference_price_suspicious"])
+        self.assertEqual(result["status"], "candidate")
+        self.assertIn("preco_referencia_suspeito", result["reasons"])
+
     def test_coupon_cannot_exceed_subtotal(self):
         with self.assertRaises(ValueError):
             self.good_offer(current_price=80, shipping_price=10, coupon_discount=100)
