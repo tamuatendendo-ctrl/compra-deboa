@@ -23,7 +23,7 @@ export async function onRequestPost({ request, env }) {
 
   try {
     const productsResult = await env.DB.prepare(`
-      SELECT p.product_key, p.rating, o.id AS latest_observation_id,
+      SELECT p.product_key, p.rating,
         o.price, o.original_price, o.shipping_price, o.coupon_discount,
         o.availability, o.observed_at,
         EXISTS (
@@ -47,13 +47,33 @@ export async function onRequestPost({ request, env }) {
     const summary = { evaluated: 0, approved: 0, candidates: 0, pending_affiliate: 0, skipped: 0 };
     const now = Date.now();
 
-    for (const product of products) {
+    // Busca o histórico dos até 100 produtos em uma única consulta, evitando N+1 queries.
+    const historyByProduct = new Map();
+    if (products.length) {
+      const placeholders = products.map(() => "?").join(", ");
       const historyResult = await env.DB.prepare(`
-        SELECT final_price FROM price_observations
-        WHERE product_key = ? AND id != ?
-        ORDER BY observed_at DESC, id DESC LIMIT 30
-      `).bind(product.product_key, product.latest_observation_id).all();
-      const history = (historyResult.results || []).map(row => Number(row.final_price));
+        WITH ranked_history AS (
+          SELECT product_key, final_price,
+            ROW_NUMBER() OVER (
+              PARTITION BY product_key
+              ORDER BY observed_at DESC, id DESC
+            ) AS observation_rank
+          FROM price_observations
+          WHERE product_key IN (${placeholders})
+        )
+        SELECT product_key, final_price
+        FROM ranked_history
+        WHERE observation_rank BETWEEN 2 AND 31
+        ORDER BY product_key, observation_rank
+      `).bind(...products.map(product => product.product_key)).all();
+      for (const row of historyResult.results || []) {
+        if (!historyByProduct.has(row.product_key)) historyByProduct.set(row.product_key, []);
+        historyByProduct.get(row.product_key).push(Number(row.final_price));
+      }
+    }
+
+    for (const product of products) {
+      const history = historyByProduct.get(product.product_key) || [];
       const result = evaluateObservedOffer({
         currentPrice: Number(product.price),
         referencePrice: product.original_price === null ? null : Number(product.original_price),
