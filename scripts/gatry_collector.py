@@ -65,7 +65,9 @@ def collect_gatry(timeout=15):
             continue
         currency_match = re.search(r"R\$\s*([0-9.]+(?:,[0-9]{2})?)", context, re.I)
         price = parse_brl_price(currency_match.group(0)) if currency_match else None
-        if price is None or is_editorial_content(title, context):
+        if (price is None or is_editorial_content(title, context)
+                or classify_category(title) == "outros"
+                or not has_specific_product_identity(title)):
             continue
         normalized = normalize_text(context)
         marketplace = next((m for m, terms in (
