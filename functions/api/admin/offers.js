@@ -22,8 +22,8 @@ function authorized(request, env) {
 }
 
 // Fila administrativa somente leitura: não aprova, altera nem publica ofertas.
-export async function onRequestGet({
-  if (!previewOnly(request)) return json({ error: "preview_only" }, 403); request, env }) {
+export async function onRequestGet({ request, env }) {
+  if (!previewOnly(request)) return json({ error: "preview_only" }, 403);
   if (!authorized(request, env)) return json({ error: "unauthorized" }, 401);
   if (!env.DB) return json({ error: "database_unavailable" }, 503);
 
