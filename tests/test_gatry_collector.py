@@ -39,6 +39,13 @@ class GatryCollectorTests(unittest.TestCase):
         self.assertEqual(leads, [])
         self.assertEqual(errors, [])
 
+    def test_skips_generic_product_cards_without_brand_or_model(self):
+        html = b"""<article><a href='/promocoes/abc/notebook-gamer'>Notebook gamer com desconto</a><span>R$ 2.499,90</span><span>Amazon</span></article>"""
+        with patch("gatry_collector.robots_allowed", return_value=True), patch("gatry_collector.safe_fetch", return_value=(html, "https://gatry.com/promocoes")):
+            leads, errors = collect_gatry()
+        self.assertEqual(leads, [])
+        self.assertEqual(errors, [])
+
     def test_price_and_marketplace_are_scoped_to_each_card(self):
         html = b"""<article><a href='/promocoes/a/item-a'>Notebook Lenovo IdeaPad 3</a><span>R$ 2.499,90</span><span>Amazon</span></article><article><a href='/promocoes/b/item-b'>Fone JBL Tune 520BT</a><span>R$ 89,90</span><span>Shopee</span></article>"""
         with patch("gatry_collector.robots_allowed", return_value=True), patch("gatry_collector.safe_fetch", return_value=(html, "https://gatry.com/promocoes")):
