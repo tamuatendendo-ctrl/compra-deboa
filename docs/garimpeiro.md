@@ -134,7 +134,7 @@ O módulo `scripts/affiliate_verifier.py` compara o ID externo esperado com o id
 - A rotina autenticada `POST /api/admin/expire-offers` atualiza para `expired` ofertas com status `published` e `expires_at <= datetime('now')`.
 - O endpoint é idempotente: uma oferta expirada deixa de corresponder ao filtro na chamada seguinte.
 - A API pública também exige `expires_at` não nulo e futuro, convertendo ISO 8601 com `datetime()` antes da comparação; portanto, uma oferta sem prazo explícito não é exibida mesmo antes da rotina de limpeza.
-- O endpoint ainda precisa ser conectado a um agendamento no Cloudflare/GitHub Actions após configuração de ambiente. Nenhum agendamento remoto foi ativado nesta etapa.
+- O workflow `.github/workflows/garimpeiro-expire-preview.yml` agenda a expiração a cada hora, mas atua exclusivamente em URLs `*.compra-deboa.pages.dev`. Só executa quando os secrets `GARIMPEIRO_API_URL` e `GARIMPEIRO_ADMIN_TOKEN` estiverem configurados no GitHub Actions; sem eles, apenas registra aviso e não faz chamadas.
 
 
 ## Guardas adicionais de expiração e integridade temporal
