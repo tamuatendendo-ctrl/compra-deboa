@@ -15,7 +15,7 @@ const SHORT_HOSTS = {
   shopee: new Set(["s.shopee.com.br", "shopee.com.br", "www.shopee.com.br"]),
 };
 
-function destinationId(marketplace, value) {
+export function destinationId(marketplace, value) {
   let url;
   try {
     url = new URL(value);
