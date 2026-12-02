@@ -42,6 +42,8 @@ jobs:
           GARIMPEIRO_EXTRA_FEEDS: ${{ secrets.GARIMPEIRO_EXTRA_FEEDS }}
           SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
         run: python scripts/discover_offers.py --output-dir artifacts/discovery --max-entries 40
+      - name: Generate manual marketplace review pack
+        run: python scripts/marketplace_search_tasks.py --input artifacts/discovery/leads.json --output artifacts/discovery/marketplace_search_tasks.json
       - name: Ingest normalized observations into Preview
         env:
           GARIMPEIRO_API_URL: ${{ secrets.GARIMPEIRO_API_URL }}
