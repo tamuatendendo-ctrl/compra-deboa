@@ -1,6 +1,6 @@
 """Pesquisa feeds RSS públicos e extrai dados estruturados de páginas autorizadas."""
 from __future__ import annotations
-import hashlib, http.client, ipaddress, json, os, re, socket, time, urllib.error, urllib.parse, urllib.request, urllib.robotparser
+import hashlib, http.client, ipaddress, json, os, re, socket, time, unicodedata, urllib.error, urllib.parse, urllib.request, urllib.robotparser
 import xml.etree.ElementTree as ET
 from product_identity import identify_product
 from datetime import datetime, timezone
@@ -49,6 +49,8 @@ class DiscoveryResult:
 
 def normalize_text(value):
     value = unescape(str(value or "")).lower()
+    value = unicodedata.normalize("NFKD", value)
+    value = "".join(char for char in value if not unicodedata.combining(char))
     value = re.sub(r"[^\w\s]", " ", value, flags=re.UNICODE)
     return re.sub(r"\s+", " ", value).strip()
 
