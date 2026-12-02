@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from discovery_engine import DEFAULT_QUERIES, GoogleNewsRedirect, _ROBOTS_CACHE, canonical_url, extract_jsonld_products, marketplace_identity, parse_brl_price, product_observation, resolve_google_news_url, robots_allowed, resolve_public_ip, score_lead
+from discovery_engine import DEFAULT_QUERIES, GoogleNewsRedirect, _ROBOTS_CACHE, canonical_url, discover, extract_jsonld_products, marketplace_identity, parse_brl_price, product_observation, resolve_google_news_url, robots_allowed, resolve_public_ip, score_lead
 
 class DiscoveryTests(unittest.TestCase):
     def test_brl_prices(self):
@@ -73,6 +73,22 @@ class DiscoveryTests(unittest.TestCase):
         obs = product_observation(product, "https://publisher.example/deal", "test")
         self.assertEqual(obs["product_rating"], 4.7)
         self.assertEqual(obs["category"], "informatica")
+
+    def test_discovery_distributes_entries_across_feeds_and_caps_decoding(self):
+        feed_one = b"""<rss><channel><item><title>Oferta notebook gamer R$ 2.000</title><link>https://news.google.com/rss/articles/one</link><source>Publisher One</source></item><item><title>Oferta notebook gamer R$ 1.900</title><link>https://news.google.com/rss/articles/one-b</link></item></channel></rss>"""
+        feed_two = b"""<rss><channel><item><title>Promoção celular Samsung R$ 1.500</title><link>https://news.google.com/rss/articles/two</link><source>Publisher Two</source></item></channel></rss>"""
+        with patch("discovery_engine.safe_fetch", side_effect=[(feed_one, "https://news.google.com/rss/search?q=one"), (feed_two, "https://news.google.com/rss/search?q=two")]):
+            with patch("discovery_engine.resolve_google_news_url", return_value="https://publisher.example/deal") as resolver:
+                result = discover(
+                    queries=["one", "two"], allowed_domains=set(),
+                    max_entries=2, max_google_resolutions=1,
+                )
+        self.assertEqual(result.feeds_read, 2)
+        self.assertEqual(result.entries_seen, 2)
+        self.assertEqual(result.google_resolutions_attempted, 1)
+        self.assertEqual(result.google_resolutions_succeeded, 1)
+        self.assertEqual(resolver.call_count, 1)
+        self.assertEqual({lead["status"] for lead in result.leads}, {"lead_only", "google_news_link_unresolved"})
 
     def test_google_news_redirect_is_resolved_without_fetching_publisher(self):
         fake_opener = MagicMock()
