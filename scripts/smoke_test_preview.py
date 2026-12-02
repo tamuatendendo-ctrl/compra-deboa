@@ -13,6 +13,7 @@ ENDPOINTS = (
     "/api/admin/affiliate-links?limit=1",
     "/api/admin/leads?limit=1",
     "/api/admin/source-performance?days=7",
+    "/api/admin/marketplace-tasks?limit=1",
 )
 
 
