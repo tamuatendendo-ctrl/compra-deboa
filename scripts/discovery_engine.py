@@ -20,7 +20,7 @@ MARKETPLACE_HOSTS = {
     "mercado-livre": ("mercadolivre.com.br", "www.mercadolivre.com.br", "produto.mercadolivre.com.br"),
     "shopee": ("shopee.com.br", "www.shopee.com.br"),
 }
-PRICE_RE = re.compile(r"(?:R\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{2})?|\d{1,3}(?:\.\d{3})*,\d{2}|\d+(?:,\d{2})?|\d+\.\d{1,2})")
+PRICE_RE = re.compile(r"(?:R\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{2})?|\d{1,3}(?:\.\d{3})*,\d{2}|\d+\.\d{1,2}|\d+)")
 
 class DiscoveryResult:
     def __init__(self):
