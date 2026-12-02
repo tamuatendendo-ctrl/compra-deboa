@@ -83,7 +83,8 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
             continue
         seen.add(normalized_url)
         snippet = str(item.get("content") or "")[:1500]
-        external_marketplace, external_id = marketplace_identity(url, {})
+        identity = marketplace_identity(url, {})
+        external_marketplace, external_id = identity if identity else (marketplace, None)
         if external_marketplace != marketplace:
             external_id = None
         price = parse_brl_price(" ".join((title_text, snippet)))
