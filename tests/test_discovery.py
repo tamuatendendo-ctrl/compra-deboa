@@ -90,6 +90,23 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(resolver.call_count, 1)
         self.assertEqual({lead["status"] for lead in result.leads}, {"lead_only", "google_news_link_unresolved"})
 
+    def test_google_news_resolution_rotates_between_runs(self):
+        feeds = [
+            (f'<rss><channel><item><title>Oferta notebook R$ 2.000</title><link>https://news.google.com/rss/articles/{key}</link></item></channel></rss>').encode("utf-8")
+            for key in ("article-a", "article-b", "article-c")
+        ]
+        def resolved_url(url, timeout):
+            return "https://publisher.example/" + url.rsplit("/", 1)[-1]
+        selected = []
+        for seed in (0, 1):
+            with patch("discovery_engine.safe_fetch", side_effect=[(feed, "https://news.google.com/rss/search") for feed in feeds]):
+                with patch("discovery_engine.resolve_google_news_url", side_effect=resolved_url) as resolver:
+                    discover(queries=["one", "two", "three"], allowed_domains=set(),
+                             max_entries=3, max_google_resolutions=1, rotation_seed=seed)
+                    selected.append(resolver.call_args.args[0])
+        self.assertIn("article-a", selected[0])
+        self.assertIn("article-b", selected[1])
+
     def test_google_batch_response_extracts_https_publisher_url(self):
         payload = ')]}' + '\\n' + '[["wrb.fr","Fbv4je","[\\\"garturlres\\\",\\\"https://publisher.example/deal\\\",1]",null,null,null,"generic"]]'
         self.assertEqual(parse_google_batch_response(payload), "https://publisher.example/deal")
