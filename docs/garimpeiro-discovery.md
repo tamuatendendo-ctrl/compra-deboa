@@ -22,6 +22,7 @@ A identidade de produto extrai marca, modelo, capacidade e variante. Correspond�
 - product_match_candidates.json: pares de produtos com modelo/variante compatíveis entre fontes, apenas para revisão manual.
 - scripts/ingest_observations.py: envia observações normalizadas ao endpoint administrativo de Preview.
 - scripts/ingest_leads.py: envia leads descobertos para a fila persistente no D1 de Preview.
+- scripts/smoke_test_preview.py: smoke test read-only de quatro endpoints administrativos do Preview.
 - migrations/0002_discovery_leads.sql: cria a fila persistente e os estados de revisão.
 - functions/api/admin/ingest-leads.js, leads.js e review-lead.js: ingestão, consulta e revisão dos leads, todos autenticados e limitados ao Preview.
 - functions/api/admin/source-performance.js: métricas agregadas por domínio (volume, score médio, prioridade alta e triagem manual).
