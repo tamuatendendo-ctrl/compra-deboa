@@ -1,0 +1,46 @@
+name: Garimpeiro discovery (preview only)
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 */4 * * *"
+permissions:
+  contents: read
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/garimpeiro-foundation
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Discover public promotion leads
+        env:
+          GARIMPEIRO_SEARCH_QUERIES: ${{ secrets.GARIMPEIRO_SEARCH_QUERIES }}
+          GARIMPEIRO_EXTRA_FEEDS: ${{ secrets.GARIMPEIRO_EXTRA_FEEDS }}
+          GARIMPEIRO_ALLOWED_DOMAINS: ${{ secrets.GARIMPEIRO_ALLOWED_DOMAINS }}
+        run: python scripts/discover_offers.py --output-dir artifacts/discovery --max-entries 40
+      - name: Ingest normalized observations into Preview
+        env:
+          GARIMPEIRO_API_URL: ${{ secrets.GARIMPEIRO_API_URL }}
+          GARIMPEIRO_ADMIN_TOKEN: ${{ secrets.GARIMPEIRO_ADMIN_TOKEN }}
+        run: |
+          if [ -n "$GARIMPEIRO_API_URL" ] && [ -n "$GARIMPEIRO_ADMIN_TOKEN" ]; then
+            count=$(python -c "import json; print(len(json.load(open('artifacts/discovery/observations.json', encoding='utf-8'))))")
+            if [ "$count" -gt 0 ]; then
+              python scripts/ingest_observations.py --input artifacts/discovery/observations.json
+            else
+              echo "Nenhuma observação estruturada nesta execução."
+            fi
+          else
+            echo "Secrets do Preview ausentes; leads serão apenas arquivados."
+          fi
+      - name: Upload discovery report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: garimpeiro-discovery-${{ github.run_id }}
+          path: artifacts/discovery/
+          if-no-files-found: error
+          retention-days: 14
