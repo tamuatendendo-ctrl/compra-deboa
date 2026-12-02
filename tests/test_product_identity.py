@@ -46,6 +46,13 @@ class ProductIdentityTests(unittest.TestCase):
         self.assertTrue(candidates[0]["review_required"])
         self.assertFalse(candidates[0]["merge_allowed"])
 
+    def test_color_and_compact_processor_models_are_preserved(self):
+        black = identify_product("Apple iPhone 15 128GB Preto")
+        blue = identify_product("Apple iPhone 15 128GB Azul")
+        self.assertNotEqual(black["identity_key"], blue["identity_key"])
+        intel = identify_product("Notebook Dell Intel Core i5 16GB")
+        self.assertIn("i5", intel["model_tokens"])
+
     def test_insufficient_title_does_not_create_identity(self):
         result = identify_product("Fone bluetooth sem fio")
         self.assertIsNone(result["identity_key"])
