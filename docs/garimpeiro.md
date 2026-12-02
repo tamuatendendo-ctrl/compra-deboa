@@ -159,3 +159,11 @@ O módulo `scripts/affiliate_verifier.py` compara o ID externo esperado com o id
 ## Validação de observações na entrada
 - O endpoint de ingestão rejeita preço atual igual a zero ou negativo e preço de referência igual a zero; preço de referência ausente continua permitido, mas não pode sustentar desconto percentual.
 - Os testes automatizados cobrem normalização UTC, cálculo de preço final, datas futuras, IDs, estoque, cupom e URLs de imagem.
+
+## Fila administrativa de ofertas
+- `GET /api/admin/offers` exige `Authorization: Bearer <ADMIN_TOKEN>` e binding D1 `DB`.
+- Permite filtrar por `status` (`candidate`, `pending_affiliate`, `approved`, `published`, `expired`, `rejected` ou `all`), paginar com `after_offer_id` e ajustar `limit` entre 1 e 100.
+- Retorna dados do produto, preço, score, motivos/validação, expiração e estado/link afiliado para inspeção operacional.
+- Endpoint é estritamente somente leitura: não aprova, não rejeita, não altera links e não publica ofertas.
+- A ordenação por `offer_id` mantém o cursor estável entre páginas; a resposta informa `next_cursor` e `has_more`.
+
