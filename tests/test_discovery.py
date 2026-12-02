@@ -214,4 +214,27 @@ class DiscoveryTests(unittest.TestCase):
         p={"@type":"Product","name":"X","url":"https://amazon.com.br/dp/B0ABC12345","offers":{"price":"20","priceCurrency":"USD"}}
         self.assertIsNone(product_observation(p,"https://deals.example","test"))
 
+
+    def test_expanded_product_categories(self):
+        from discovery_engine import classify_category
+        cases = {
+            "Headset gamer sem fio": "audio_video",
+            "Cabo USB-C 2 metros": "informatica",
+            "Carregador rápido USB": "informatica",
+            "Polo masculina": "moda",
+            "Camisa oficial": "moda",
+            "Maionese tradicional": "cozinha",
+            "Café torrado e moído": "cozinha",
+            "Lixadeira roto orbital": "ferramentas",
+            "Protetor solar FPS 50": "beleza",
+            "Quebra-cabeça 1000 peças": "brinquedos",
+            "Action figure colecionável": "brinquedos",
+            "Garrafa térmica 1 litro": "casa",
+            "Squeeze esportivo": "casa",
+        }
+        for title, expected in cases.items():
+            with self.subTest(title=title):
+                self.assertEqual(classify_category(title), expected)
+
+
 if __name__ == "__main__": unittest.main()
