@@ -48,7 +48,7 @@ def main(argv=None):
         "product_match_candidates": len(match_candidates),
         "google_resolutions_attempted": result.google_resolutions_attempted,
         "google_resolutions_succeeded": result.google_resolutions_succeeded,
-        "high_priority_leads": sum(1 for score in scores if score >= 60),
+        "high_priority_leads": sum(1 for score in scores if score >= 75),
         "average_discovery_score": round(sum(scores) / len(scores), 1) if scores else 0,
         "category_counts": category_counts,
         "source_counts": source_counts,
