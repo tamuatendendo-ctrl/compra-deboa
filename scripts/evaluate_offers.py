@@ -16,10 +16,7 @@ import urllib.request
 
 def validate_api_url(base_url):
     parsed = urllib.parse.urlsplit(base_url)
-    allowed_host = (
-        parsed.hostname in {"compradeboa.com", "www.compradeboa.com"}
-        or bool(parsed.hostname and parsed.hostname.endswith(".compra-deboa.pages.dev"))
-    )
+    allowed_host = bool(parsed.hostname and parsed.hostname.endswith(".compra-deboa.pages.dev"))
     return parsed.scheme == "https" and allowed_host and not parsed.username and not parsed.password
 
 
