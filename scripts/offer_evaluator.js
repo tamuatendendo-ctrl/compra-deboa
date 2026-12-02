@@ -4,6 +4,7 @@ export const DEFAULT_POLICY = Object.freeze({
   minHistoryObservations: 5,
   minHistoryDiscountPercent: 10,
   maxPriceAgeHours: 24,
+  referencePriceMaxHistoryRatio: 1.25,
 });
 
 function finiteNonNegative(value) {
@@ -42,6 +43,8 @@ export function evaluateObservedOffer({
   const fresh = ageHours !== null && ageHours >= 0 && ageHours <= policy.maxPriceAgeHours;
   const finalPrice = Number((currentPrice + shippingPrice - couponDiscount).toFixed(2));
   const historyMedian = priceHistory.length >= policy.minHistoryObservations ? median(priceHistory) : null;
+  const referencePriceSuspicious = historyMedian !== null && referencePrice !== null &&
+    referencePrice > historyMedian * policy.referencePriceMaxHistoryRatio;
   const discount = referencePrice ? Math.max(0, (referencePrice - finalPrice) / referencePrice * 100) : null;
   const historyDiscount = historyMedian ? Math.max(0, (historyMedian - finalPrice) / historyMedian * 100) : null;
   const reasons = [];
@@ -49,6 +52,7 @@ export function evaluateObservedOffer({
 
   if (!fresh) reasons.push("preco_desatualizado_ou_sem_timestamp");
   if (discount === null) reasons.push("preco_referencia_ausente");
+  else if (referencePriceSuspicious) reasons.push("preco_referencia_suspeito");
   else if (discount >= 30) score += 35;
   else if (discount >= policy.minDiscountPercent) score += 25;
   else if (discount > 0) score += 10;
@@ -77,12 +81,13 @@ export function evaluateObservedOffer({
     !fresh || availability !== "in_stock" ||
     discount === null || discount < policy.minDiscountPercent ||
     historyMedian === null || historyDiscount < policy.minHistoryDiscountPercent ||
-    score < policy.minScore ? "candidate" : "approved";
+    referencePriceSuspicious || score < policy.minScore ? "candidate" : "approved";
 
   return {
     status, score: Math.min(100, score), currentPrice: finalPrice,
     referencePrice, discountPercent: discount === null ? null : Number(discount.toFixed(2)),
     historyMedian: historyMedian === null ? null : Number(historyMedian.toFixed(2)),
+    referencePriceSuspicious,
     historyDiscountPercent: historyDiscount === null ? null : Number(historyDiscount.toFixed(2)),
     priceAgeHours: ageHours === null ? null : Number(ageHours.toFixed(2)),
     reasons, policy,
