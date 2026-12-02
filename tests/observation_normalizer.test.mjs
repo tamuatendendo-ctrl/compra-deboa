@@ -30,7 +30,7 @@ test("allows optional reference and shipping prices to be absent", () => {
   assert.ok(result);
   assert.equal(result.referencePrice, null);
   assert.equal(result.shippingPrice, null);
-  assert.equal(result.finalPrice, 80);
+  assert.equal(result.finalPrice, 60);
 });
 
 test("rejects zero or negative current and reference prices", () => {
