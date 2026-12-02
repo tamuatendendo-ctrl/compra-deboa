@@ -115,17 +115,23 @@ def score_lead(title, source="", detected_price=None, published_at=None):
     return {"score": max(0, min(100, score)), "category": category, "signals": signals, "age_hours": round(age_hours, 1) if age_hours is not None else None}
 
 
-def is_product_promotion_candidate(title, description=""):
-    """Filtra pela manchete: a oferta e o produto precisam estar explícitos no título."""
+def is_editorial_content(title, description=""):
+    """Identifica matérias, guias e listas; não exige sinal promocional."""
     title_text = normalize_text(title)
     description_text = normalize_text(description)
-    category = classify_category(title_text)
-    has_deal_signal = any(normalize_text(term) in title_text for term in DEAL_TERMS)
     combined_text = title_text + " " + description_text
-    has_editorial_signal = any(
+    return any(
         normalize_text(term) in title_text or normalize_text(term) in description_text
         for term in EDITORIAL_TERMS
     ) or any(re.search(pattern, combined_text) for pattern in EDITORIAL_FORMAT_PATTERNS)
+
+
+def is_product_promotion_candidate(title, description=""):
+    """Filtra pela manchete: a oferta e o produto precisam estar explícitos no título."""
+    title_text = normalize_text(title)
+    category = classify_category(title_text)
+    has_deal_signal = any(normalize_text(term) in title_text for term in DEAL_TERMS)
+    has_editorial_signal = is_editorial_content(title, description)
     excluded_non_product_topics = (
         "carro", "carros", "automovel", "automoveis", "veiculo", "veiculos",
         "moto", "motocicleta", "tabela fipe", "mercado financeiro",
