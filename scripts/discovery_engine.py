@@ -1,6 +1,6 @@
 """Pesquisa feeds RSS públicos e extrai dados estruturados de páginas autorizadas."""
 from __future__ import annotations
-import ipaddress, json, os, re, socket, urllib.error, urllib.parse, urllib.request, urllib.robotparser
+import http.client, ipaddress, json, os, re, socket, urllib.error, urllib.parse, urllib.request, urllib.robotparser
 import xml.etree.ElementTree as ET
 from product_identity import identify_product
 from datetime import datetime, timezone
@@ -138,21 +138,55 @@ def public_host(host):
         except OSError:
             return False
 
+def resolve_public_ip(host, port=443):
+    """Resolve e valida o destino imediatamente antes da conexão TLS."""
+    try:
+        records = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError as exc:
+        raise urllib.error.URLError("falha na resolução DNS") from exc
+    addresses = list(dict.fromkeys(record[4][0] for record in records))
+    if not addresses or any(not ipaddress.ip_address(address).is_global for address in addresses):
+        raise urllib.error.URLError("DNS resolveu para endereço não público")
+    return addresses[0]
+
+
+class PinnedHTTPSConnection(http.client.HTTPSConnection):
+    """Conecta ao IP já validado, mantendo Host e SNI no domínio original."""
+    def connect(self):
+        if self._tunnel_host:
+            raise OSError("HTTPS tunneling não é permitido pelo coletor")
+        address = resolve_public_ip(self.host, self.port)
+        raw_socket = socket.create_connection((address, self.port), self.timeout, self.source_address)
+        self.sock = self._context.wrap_socket(raw_socket, server_hostname=self.host)
+
+
+class PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, request):
+        return self.do_open(
+            PinnedHTTPSConnection, request,
+            context=self._context, check_hostname=self._check_hostname,
+        )
+
+
 class SafeRedirect(urllib.request.HTTPRedirectHandler):
     def __init__(self, allowed):
         super().__init__()
         self.allowed = allowed
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         p = urlsplit(newurl)
-        if p.scheme != "https" or not p.hostname or p.username or p.password or p.port not in (None, 443) or not host_allowed(p.hostname, self.allowed) or not public_host(p.hostname):
+        if p.scheme != "https" or not p.hostname or p.username or p.password or p.port not in (None, 443) or not host_allowed(p.hostname, self.allowed):
             raise urllib.error.URLError("redirect bloqueado por política de domínio/HTTPS")
+        resolve_public_ip(p.hostname, p.port or 443)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 def safe_fetch(url, allowed, timeout=12, max_bytes=2_000_000):
     p = urlsplit(url)
-    if p.scheme != "https" or not p.hostname or p.username or p.password or p.port not in (None, 443) or not host_allowed(p.hostname, allowed) or not public_host(p.hostname):
+    if p.scheme != "https" or not p.hostname or p.username or p.password or p.port not in (None, 443) or not host_allowed(p.hostname, allowed):
         raise ValueError("URL fora da allowlist HTTPS ou host não público")
-    opener = urllib.request.build_opener(SafeRedirect(allowed))
+    resolve_public_ip(p.hostname, p.port or 443)
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}), SafeRedirect(allowed), PinnedHTTPSHandler()
+    )
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "text/html,application/rss+xml,application/xml"})
     with opener.open(req, timeout=timeout) as response:
         final = urlsplit(response.geturl())
