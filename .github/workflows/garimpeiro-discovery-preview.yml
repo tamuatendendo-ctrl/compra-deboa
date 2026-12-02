@@ -16,6 +16,8 @@ on:
       - "tests/test_gatry_collector.py"
       - "scripts/discover_offers.py"
       - "scripts/product_identity.py"
+      - "scripts/lead_deduplication.py"
+      - "tests/test_lead_deduplication.py"
       - "scripts/ingest_leads.py"
       - "scripts/smoke_test_preview.py"
       - "tests/test_discovery.py"
