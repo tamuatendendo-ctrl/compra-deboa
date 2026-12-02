@@ -64,3 +64,23 @@ O novo arquivo `duplicate_lead_candidates.json` retornou **1 par**:
 A ingestão confirmou **36/36 leads persistidos** no Preview. O smoke test administrativo confirmou **5/5 endpoints HTTP 200**. Nenhuma observação estruturada ou oferta foi criada/publicada.
 
 Execução: https://github.com/tamuatendendo-ctrl/compra-deboa/actions/runs/46993839430
+
+
+## Segunda rodada de pesquisa pública — candidatos adicionais
+
+Esta rodada localizou páginas e preços adicionais. São evidências de busca para priorizar a conferência; páginas do Mercado Livre continuam sem abertura direta pelo navegador desta sessão, portanto não são observações estruturadas nem validação transacional.
+
+| Lead | Produto | Preço do lead | Resultado público | Tratamento |
+|---|---|---:|---|---|
+| 02 | ASUS TUF Gamer Core 5 / RTX 3050 / 16 GB / 512 GB | R$ 6.227,48 | [Busca de anúncios Mercado Livre](https://lista.mercadolivre.com.br/informatica/portateis-acessorios/notebooks/linux/e-gamer/_DEDICATED%2AGRAPHIC%2ACARD%2AMODEL_59572013_DISPLAY%2ASIZE_%2A-15.6%22_FILTRABLE%2AUSE_58523354_FREQUENTLY%2APLAYED_65178878_MAX%2APROCESSOR%2ASPEED_%2A-4.7GHz_custid_seller) mostrou TUF RL195 com RTX 3050, Core 5, 16 GB/512 GB por R$ 5.684 no Pix; [outra busca](https://lista.mercadolivre.com.br/informatica/portateis-acessorios/notebooks/linux/e-gamer/_DEDICATED%2AGRAPHIC%2ACARD%2AMODEL_51945121_DEDICATED%2AGRAPHIC%2ACARD%2AMODEL_51945121_custid_seller_pickup%2Astate_TUxCUEJBSEFlYmEx) lista o mesmo RL195 por R$ 6.071 no Pix | Candidato provável; conferir código RL195 e modalidade |
+| 04 | ASUS Vivobook BQ451 Core 5 Série 3, 16 GB/512 GB Linux | R$ 4.175,88 | [Anúncio Mercado Livre](https://www.mercadolivre.com.br/notebook-asus-vivobook-bq451-core-5-serie-3-16gb-512gb-linux/up/MLBU5205664955) exibe R$ 3.633,08 no Pix com cupom Meli+ ou R$ 3.949 em 10x; loja oficial ASUS | Candidato forte; preço e condição diferem |
+| 06 | HQ230RDFS 230 L cinza | R$ 1.709,00 | [Anúncio Mercado Livre](https://www.mercadolivre.com.br/geladeira-refrigerador-hq-230-litros-duplex-ptcz-hq230rdfs-cinza/p/MLB66913530) exibe R$ 1.403,10 no Pix; cor cinza, 230 L, seleção de 127/220 V | Candidato forte; conferir voltagem e preço final |
+| 07 | HQ-290RDF 290 L branca | R$ 1.769,00 | [Anúncio Mercado Livre](https://www.mercadolivre.com.br/geladeira-refrigerador-hq-defrost-290l-branco-hq-290rdf/p/MLB43202048) exibe R$ 2.079; outra página do mesmo modelo exibiu R$ 1.889 | Identidade/variante compatível; preço do lead não confirmado |
+| 13 | WAP Barbecue Heat WC AB1030, 220 V | R$ 537,83 | [Anúncio Mercado Livre](https://www.mercadolivre.com.br/fritadeira-eletrica-air-fryer-8-em-1-wap-barbecue-heat-digital-wc-ab1030-220v/p/MLB55253153) exibe R$ 609,90; página permite selecionar voltagem | Produto compatível; preço do lead não confirmado |
+| 21 | Philips Walita RI2110, 1,5 L, preto, 127 V | R$ 59,90 | [Anúncio Mercado Livre](https://www.mercadolivre.com.br/liquidificador-daily-ri2110-branco-philips-walita/p/MLB15579065) exibe modelo RI2110 e 1,5 L, mas a variante mostrada é branca | Não vincular: cor divergente; buscar versão preta |
+| 22 | Philco PPAE01, 5 xícaras, 1,6 L | R$ 85,40 | [Anúncio Mercado Livre](https://www.mercadolivre.com.br/panela-de-arroz-eletrica-philco-5-xicaras-16l-ppae01-cor-preto/p/MLB40681433) exibe R$ 230 | Identidade compatível, mas preço muito divergente; não considerar oportunidade pelo preço do lead |
+| 26 | Headset Kross Elegance KE-HS050 P2 vermelho/preto | R$ 34,72 | [Oferta Amazon indexada pelo Baixou](https://baixou.io/oferta/headset-kross-elegance-ke-hs050-com-conector-p2-por-r-3472-na-amazon) mostra R$ 34,72, vendido e entregue pela Amazon, visto em 02/12 às 15:54 | Candidato forte; preço e modelo coincidem |
+| 35 | Papel Recicle A4 75 g, 500 folhas | R$ 25,95 | [Oferta Amazon indexada pelo Baixou](https://baixou.io/oferta/papel-a4-recicle-75g-com-500-folhas-100-reciclado-por-r-2596-na-amazon) mostra R$ 25,96, mas registro de preço indicado em 13/11 | Identidade/preço muito próximos, porém evidência de preço antiga; reconferir |
+| 31, 32, 33, 34 e 36 | Montblanc Legend Elixir, Invicta I 90242, Plasútil Hello Kitty, squeeze Stitch e Galaxy Z Fold6 | — | Esta rodada não encontrou anúncio público suficientemente específico e atual para confirmar esses cinco leads | Permanecem pendentes |
+
+Fontes consultadas: resultados públicos do Mercado Livre e páginas comparadoras/monitoras de ofertas. O preço mostrado em busca pode depender de Pix, cupom, assinatura, variante, vendedor ou disponibilidade. Nenhum desses resultados foi convertido em produto cadastrado, link afiliado ou publicação.
