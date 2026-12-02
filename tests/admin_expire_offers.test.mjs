@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { onRequestPost } from "../functions/api/admin/expire-offers.js";
 
 function request(token = "secret") {
-  return new Request("https://example.test/api/admin/expire-offers", {
+  return new Request("https://feature-garimpeiro-foundation.compra-deboa.pages.dev/api/admin/expire-offers", {
     method: "POST",
     headers: token ? { authorization: `Bearer ${token}` } : {},
   });
