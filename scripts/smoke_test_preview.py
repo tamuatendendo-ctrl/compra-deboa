@@ -61,6 +61,7 @@ def check_endpoint(base_url, token, path, timeout=15):
             result = {"endpoint": path, "ok": response.status == 200, "status": response.status, "error": None}
             if path.startswith("/api/admin/leads?"):
                 leads = data.get("leads", []) if isinstance(data, dict) else []
+                result["leads_returned"] = len(leads)
                 hint_count = sum(
                     1 for lead in leads
                     if isinstance(lead, dict)
