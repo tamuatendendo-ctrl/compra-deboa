@@ -101,13 +101,14 @@ export async function onRequestPost({ request, env }) {
   for (const item of observations) {
     statements.push(env.DB.prepare(`
       INSERT INTO products
-        (product_key, marketplace, external_id, title, category, category_label, image_url, last_seen_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        (product_key, marketplace, external_id, title, category, category_label, image_url, rating, last_seen_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(product_key) DO UPDATE SET
         title=excluded.title,
         category=COALESCE(excluded.category, products.category),
         category_label=COALESCE(excluded.category_label, products.category_label),
         image_url=COALESCE(excluded.image_url, products.image_url),
+        rating=COALESCE(excluded.rating, products.rating),
         last_seen_at=excluded.last_seen_at
     `).bind(
       item.productKey, item.marketplace, item.externalId, item.title,
