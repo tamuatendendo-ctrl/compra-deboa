@@ -115,9 +115,8 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(entry["description"], "Por apenas R$ 2.999,90 com frete grátis")
         self.assertEqual(parse_brl_price(entry["description"]), 2999.90)
 
-    def test_default_sources_use_official_pelando_rss_and_exclude_promobit(self):
-        self.assertEqual(len(DEFAULT_FEEDS), 3)
-        self.assertTrue(all(url.startswith("https://www.pelando.com.br/rss/") for url in DEFAULT_FEEDS))
+    def test_blocked_sources_are_not_enabled_and_promobit_is_excluded(self):
+        self.assertEqual(DEFAULT_FEEDS, [])
         self.assertIn("promobit", EXCLUDED_SOURCE_TERMS)
         self.assertIn("promobit.com.br", EXCLUDED_SOURCE_DOMAINS)
 
