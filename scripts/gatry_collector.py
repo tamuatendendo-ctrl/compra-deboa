@@ -1,0 +1,81 @@
+"""Coleta conservadora de ofertas públicas do Gatry; não acessa marketplaces."""
+from __future__ import annotations
+import hashlib
+import re
+from html import unescape
+from html.parser import HTMLParser
+from urllib.parse import urljoin, urlsplit
+from discovery_engine import USER_AGENT, parse_brl_price, robots_allowed, safe_fetch, normalize_text, score_lead, classify_category
+
+BASE = "https://gatry.com"
+LISTING = BASE + "/promocoes"
+ALLOWED = {"gatry.com"}
+
+class _AnchorParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.anchors = []
+        self.current = None
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag.lower() == "a" and attrs.get("href", "").startswith("/promocoes/"):
+            self.current = {"href": attrs["href"], "text": ""}
+    def handle_data(self, data):
+        if self.current is not None:
+            self.current["text"] += " " + data
+    def handle_endtag(self, tag):
+        if tag.lower() == "a" and self.current is not None:
+            self.anchors.append(self.current)
+            self.current = None
+
+def _plain(html):
+    return re.sub(r"\\s+", " ", unescape(re.sub(r"<[^>]+>", " ", html))).strip()
+
+def collect_gatry(timeout=15):
+    """Retorna leads sem abrir links externos. Falha fechada se robots ou fetch falharem."""
+    if not robots_allowed(LISTING, ALLOWED, timeout):
+        return [], ["gatry: robots.txt não autorizou ou não pôde ser verificado"]
+    try:
+        raw, final_url = safe_fetch(LISTING, ALLOWED, timeout=timeout, max_bytes=3_000_000)
+    except Exception as exc:
+        return [], [f"gatry: {type(exc).__name__}: {str(exc)[:140]}"]
+    html = raw.decode("utf-8", errors="replace")
+    parser = _AnchorParser()
+    parser.feed(html)
+    leads, seen = [], set()
+    for anchor in parser.anchors:
+        href = urljoin(final_url, anchor["href"])
+        parsed = urlsplit(href)
+        if parsed.hostname != "gatry.com" or not parsed.path.startswith("/promocoes/"):
+            continue
+        if href in seen:
+            continue
+        seen.add(href)
+        # A informação de preço/loja pode estar em elementos irmãos do título.
+        pos = html.find(anchor["href"])
+        context = _plain(html[max(0, pos-1800):min(len(html), pos+2600)]) if pos >= 0 else anchor["text"]
+        title = _plain(anchor["text"])[:500]
+        if len(title) < 8:
+            continue
+        price = parse_brl_price(context)
+        if price is None:
+            continue
+        normalized = normalize_text(context)
+        marketplace = next((m for m, terms in (
+            ("amazon", ("amazon",)), ("shopee", ("shopee",)),
+            ("mercado-livre", ("mercado livre", "mercadolivre")),
+        ) if any(t in normalized for t in terms)), None)
+        ranking = score_lead(title, "gatry.com", price)
+        lead_id = hashlib.sha256(href.encode("utf-8")).hexdigest()
+        leads.append({
+            "lead_id": lead_id, "title": title, "description": "",
+            "url": href, "source": "gatry.com", "domain": "gatry.com",
+            "detected_price": price, "published_at": None,
+            "category": classify_category(title), "discovery_score": ranking["score"],
+            "signals": ranking["signals"], "age_hours": None,
+            "status": "lead_only",
+            "auxiliary_source": True,
+            "marketplace_hint": marketplace,
+            "note": "Oferta identificada no Gatry; localizar e validar anúncio exato no marketplace antes de monetizar.",
+        })
+    return leads, []
