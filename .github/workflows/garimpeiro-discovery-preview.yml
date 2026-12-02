@@ -1,6 +1,13 @@
 name: Garimpeiro discovery (preview only)
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/garimpeiro-foundation]
+    paths:
+      - "scripts/discovery_engine.py"
+      - "scripts/discover_offers.py"
+      - "tests/test_discovery.py"
+      - ".github/workflows/garimpeiro-discovery-preview.yml"
   schedule:
     - cron: "23 */4 * * *"
 permissions:
