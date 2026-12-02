@@ -1,0 +1,111 @@
+"""Testes de segurança do importador e das regras críticas do banco."""
+import json
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+IMPORTER = ROOT / "scripts" / "import_affiliate_catalog.py"
+CATALOG = ROOT / "catalogo-shopee-teste-250.json"
+MIGRATION = ROOT / "migrations" / "0001_garimpeiro.sql"
+
+
+class GarimpeiroTests(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(":memory:")
+        self.db.execute("PRAGMA foreign_keys = ON")
+        self.db.executescript(MIGRATION.read_text(encoding="utf-8"))
+
+    def tearDown(self):
+        self.db.close()
+
+    def import_catalog(self, source=CATALOG):
+        generated = subprocess.run(
+            [sys.executable, str(IMPORTER), str(source)],
+            check=True, capture_output=True, text=True,
+        )
+        self.db.executescript(generated.stdout)
+        return generated.stdout
+
+    def test_catalog_imports_every_item_as_pending(self):
+        catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
+        self.import_catalog()
+        products = self.db.execute("SELECT COUNT(*) FROM products").fetchone()[0]
+        links = self.db.execute("SELECT COUNT(*) FROM affiliate_links").fetchone()[0]
+        verified = self.db.execute(
+            "SELECT COUNT(*) FROM affiliate_links WHERE verification_status='verified'"
+        ).fetchone()[0]
+        unique_urls = self.db.execute(
+            "SELECT COUNT(DISTINCT affiliate_url) FROM affiliate_links"
+        ).fetchone()[0]
+        self.assertEqual(products, len(catalog))
+        self.assertEqual(links, len(catalog))
+        self.assertEqual(unique_urls, len(catalog))
+        self.assertEqual(verified, 0)
+
+    def test_duplicate_affiliate_url_is_rejected_by_importer(self):
+        catalog = json.loads(CATALOG.read_text(encoding="utf-8"))[:2]
+        catalog[1]["affiliateUrl"] = catalog[0]["affiliateUrl"]
+        with tempfile.NamedTemporaryFile("w", suffix=".json", encoding="utf-8") as f:
+            json.dump(catalog, f)
+            f.flush()
+            result = subprocess.run(
+                [sys.executable, str(IMPORTER), f.name],
+                capture_output=True, text=True,
+            )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("URL afiliada reutilizada", result.stderr)
+
+    def test_pending_link_cannot_publish_offer(self):
+        self.import_catalog()
+        product_key = self.db.execute(
+            "SELECT product_key FROM products LIMIT 1"
+        ).fetchone()[0]
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "verified affiliate"):
+            self.db.execute(
+                """INSERT INTO offers
+                (offer_id, product_key, status, current_price)
+                VALUES ('offer-pending', ?, 'published', 10)""",
+                (product_key,),
+            )
+
+    def test_product_marketplace_mismatch_is_rejected(self):
+        self.import_catalog()
+        product_key = self.db.execute(
+            "SELECT product_key FROM products LIMIT 1"
+        ).fetchone()[0]
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "does not match"):
+            self.db.execute(
+                """INSERT INTO affiliate_links
+                (product_key, marketplace, external_id, affiliate_url, source)
+                VALUES (?, 'shopee', NULL, 'https://s.shopee.com.br/unique-test', 'manual')""",
+                (product_key,),
+            )
+
+    def test_verified_link_allows_publish(self):
+        self.import_catalog()
+        product_key, marketplace, external_id = self.db.execute(
+            "SELECT product_key, marketplace, external_id FROM products LIMIT 1"
+        ).fetchone()
+        self.db.execute(
+            """UPDATE affiliate_links SET verification_status='verified',
+            verified_at=datetime('now') WHERE product_key=?""",
+            (product_key,),
+        )
+        self.db.execute(
+            """INSERT INTO offers
+            (offer_id, product_key, status, current_price)
+            VALUES ('offer-verified', ?, 'published', 10)""",
+            (product_key,),
+        )
+        self.assertEqual(
+            self.db.execute("SELECT status FROM offers WHERE offer_id='offer-verified'").fetchone()[0],
+            "published",
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
