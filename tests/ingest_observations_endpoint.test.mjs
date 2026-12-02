@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { onRequestPost } from "../functions/api/admin/ingest-observations.js";
 
-const makeRequest = (observations, token = "secret") => new Request("https://example.test/api/admin/ingest-observations", {
+const makeRequest = (observations, token = "secret") => new Request("https://feature-garimpeiro-foundation.compra-deboa.pages.dev/api/admin/ingest-observations", {
   method: "POST",
   headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
   body: JSON.stringify({ observations }),
