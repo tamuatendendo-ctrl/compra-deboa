@@ -16,8 +16,8 @@ from pathlib import Path
 MARKETPLACES = {"amazon", "mercado-livre", "shopee"}
 ID_PATTERNS = {
     "amazon": re.compile(r"^[A-Z0-9]{10}$", re.I),
-    "mercado-livre": re.compile(r"^MLB\\d+$", re.I),
-    "shopee": re.compile(r"^\\d+$"),
+    "mercado-livre": re.compile(r"^MLB\d+$", re.I),
+    "shopee": re.compile(r"^\d+$"),
 }
 HOSTS = {
     "amazon": {"link.amazon", "amzn.to", "amazon.com.br"},
