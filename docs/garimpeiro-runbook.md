@@ -54,16 +54,18 @@ Não inclua Promobit na allowlist. Não inclua domínios que proíbam automaçã
 No PowerShell:
 
 ```powershell
-$env:GARIMPEIRO_API_URL = "https://<deployment-preview>.compra-deboa.pages.dev"
 $env:GARIMPEIRO_ADMIN_TOKEN = "<token-preview>"
-python scripts/smoke_test_preview.py
+python scripts/smoke_test_preview.py --url "https://feature-garimpeiro-foundatio.compra-deboa.pages.dev"
 ```
 
-O smoke test faz somente quatro chamadas GET autenticadas:
+O smoke test faz somente cinco chamadas GET autenticadas:
 - fila de ofertas;
 - links afiliados pendentes;
 - leads descobertos;
-- desempenho das fontes.
+- desempenho das fontes;
+- fila de correspondências por marketplace.
+
+Use a URL estável da branch Preview para validar o código mais recente; URLs imutáveis de deployments anteriores podem não conter rotas recém-adicionadas.
 
 Ele não cria, atualiza, verifica nem publica registros.
 
