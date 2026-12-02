@@ -75,7 +75,6 @@ export async function onRequestPost({ request, env }) {
   }
   const wasVerified = row.verification_status === "verified";
   if (!row.external_id) return json({ status: "pending", reason: "external_id_unconfirmed" }, 200);
-  if (Number(row.affiliate_owner_confirmed) !== 1) return json({ status: "pending", reason: "affiliate_account_not_confirmed" }, 200);
 
   let source;
   try { source = new URL(row.affiliate_url); } catch { return json({ status: "pending", reason: "malformed_url" }, 200); }
@@ -84,6 +83,8 @@ export async function onRequestPost({ request, env }) {
   if (source.protocol !== "https:" || !shortHosts?.has(source.hostname.toLowerCase())) {
     return json({ status: "pending", reason: "affiliate_host_not_allowlisted" }, 200);
   }
+
+  if (Number(row.affiliate_owner_confirmed) !== 1) return json({ status: "pending", reason: "affiliate_account_not_confirmed" }, 200);
 
   try {
     let currentUrl = source;
