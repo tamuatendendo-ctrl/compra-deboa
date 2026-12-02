@@ -85,7 +85,7 @@ def walk_json(value):
         for child in value: yield from walk_json(child)
 
 def extract_jsonld_products(html):
-    blocks = re.findall(r'<script[^>]+type=["\\']application/ld\\+json["\\'][^>]*>(.*?)</script>', html, re.I | re.S)
+    blocks = re.findall(r"""<script[^>]+type=["']application/ld\\+json["'][^>]*>(.*?)</script>""", html, re.I | re.S)
     products = []
     for block in blocks:
         try: parsed = json.loads(unescape(block).strip())
