@@ -62,3 +62,9 @@ Não se presume histórico anterior à implantação. A comparação de 30/90 di
 3. Criar o resolvedor/importador do catálogo de links afiliados e a fila manual de exceções; depois criar o coletor e adaptadores dos marketplaces com credenciais e limites documentados.
 4. Implementar score, validação, expiração e publicação em modo de teste.
 5. Ativar agendamento e publicação automática após validação operacional.
+
+## Testes e barreiras de publicação
+- A suíte `tests/test_garimpeiro.py` valida a importação integral do catálogo, unicidade de URLs, bloqueio de publicação com link pendente, consistência marketplace/ID e publicação após verificação.
+- O workflow `.github/workflows/garimpeiro-tests.yml` executa os testes em pushes da branch de desenvolvimento e em pull requests para `main`.
+- Triggers no próprio D1 impedem associar um link a produto de outro marketplace/ID e impedem inserir ou atualizar uma oferta para `published` sem link afiliado `verified`.
+- A suíte ainda precisa executar no GitHub Actions para confirmar o resultado no ambiente CI. A migration deve ser aplicada em banco local antes de qualquer D1 remoto.
