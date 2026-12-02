@@ -10,7 +10,7 @@ on:
       - "functions/**"
       - "docs/garimpeiro.md"
       - "catalogo-shopee-teste-250.json"
-      - ".github/workflows/garimpeiro-tests.yml"
+      - ".github/workflows/**"
   push:
     branches: [feature/garimpeiro-foundation]
     paths:
