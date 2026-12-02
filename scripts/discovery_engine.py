@@ -11,7 +11,9 @@ USER_AGENT = "CompraDeBoa-Garimpeiro/1.0 (+https://compradeboa.com)"
 # Pelando documents public RSS feeds, but the GitHub Actions runner currently
 # receives HTTP 403. Do not bypass that restriction; add feeds only if access is
 # explicitly available in the execution environment.
-DEFAULT_FEEDS = []
+# Feed RSS oferecido explicitamente pelo Derrubou na página da loja Mercado Livre.
+# O coletor lê somente o feed; não abre páginas de oferta desse domínio.
+DEFAULT_FEEDS = ["https://derrubou.com.br/feed/loja/mercado-livre.xml"]
 EXCLUDED_SOURCE_TERMS = ("promobit",)
 EXCLUDED_SOURCE_DOMAINS = ("promobit.com.br",)
 DEFAULT_QUERIES = []  # Fontes diretas são coletadas por conectores próprios; Google News não é fonte de ofertas.
