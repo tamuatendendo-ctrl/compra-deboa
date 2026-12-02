@@ -5,7 +5,7 @@ import re
 from html import unescape
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
-from discovery_engine import USER_AGENT, parse_brl_price, robots_allowed, safe_fetch, normalize_text, score_lead, classify_category, is_product_promotion_candidate
+from discovery_engine import USER_AGENT, parse_brl_price, robots_allowed, safe_fetch, normalize_text, score_lead, classify_category, is_editorial_content
 
 BASE = "https://gatry.com"
 LISTING = BASE + "/promocoes"
