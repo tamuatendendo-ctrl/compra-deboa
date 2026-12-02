@@ -6,7 +6,7 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS products (
   product_key TEXT PRIMARY KEY,
   marketplace TEXT NOT NULL CHECK (marketplace IN ('amazon', 'mercado-livre', 'shopee')),
-  external_id TEXT NOT NULL,
+  external_id TEXT,
   title TEXT NOT NULL,
   category TEXT,
   category_label TEXT,
@@ -28,15 +28,17 @@ CREATE TABLE IF NOT EXISTS products (
 -- mantêm a oferta em pending_affiliate e nunca podem ser publicados.
 CREATE TABLE IF NOT EXISTS affiliate_links (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
+  product_key TEXT NOT NULL REFERENCES products(product_key),
   marketplace TEXT NOT NULL CHECK (marketplace IN ('amazon', 'mercado-livre', 'shopee')),
-  external_id TEXT NOT NULL,
-  affiliate_url TEXT NOT NULL,
+  external_id TEXT,
+  affiliate_url TEXT NOT NULL UNIQUE,
   source TEXT NOT NULL CHECK (source IN ('manual', 'catalog_import', 'official_api')),
   verification_status TEXT NOT NULL DEFAULT 'pending'
     CHECK (verification_status IN ('pending', 'verified', 'invalid', 'revoked')),
   verified_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (product_key),
   UNIQUE (marketplace, external_id)
 );
 
