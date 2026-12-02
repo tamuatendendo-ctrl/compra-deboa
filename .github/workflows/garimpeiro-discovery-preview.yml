@@ -10,6 +10,7 @@ on:
       - "admin/garimpeiro.html"
       - "admin/garimpeiro.js"
       - "functions/api/admin/register-marketplace-match.js"
+      - "functions/api/admin/marketplace-tasks.js"
       - "scripts/discovery_engine.py"
       - "scripts/gatry_collector.py"
       - "tests/test_gatry_collector.py"
