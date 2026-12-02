@@ -1,5 +1,7 @@
+import json
 import unittest
-from scripts.smoke_test_preview import ENDPOINTS, validate_preview_url
+from unittest.mock import MagicMock, patch
+from scripts.smoke_test_preview import ENDPOINTS, USER_AGENT, check_endpoint, validate_preview_url
 
 
 class PreviewSmokeTests(unittest.TestCase):
@@ -16,6 +18,16 @@ class PreviewSmokeTests(unittest.TestCase):
         self.assertTrue(any("marketplace-tasks" in endpoint for endpoint in ENDPOINTS))
         self.assertTrue(all(endpoint.startswith("/api/admin/") for endpoint in ENDPOINTS))
         self.assertFalse(any("POST" in endpoint for endpoint in ENDPOINTS))
+
+    def test_smoke_request_uses_descriptive_user_agent(self):
+        response = MagicMock()
+        response.__enter__.return_value.status = 200
+        response.__enter__.return_value.read.return_value = b'{"ok":true}'
+        with patch("scripts.smoke_test_preview.urllib.request.urlopen", return_value=response) as open_url:
+            result = check_endpoint("https://preview.compra-deboa.pages.dev", "token", ENDPOINTS[0])
+        self.assertTrue(result["ok"])
+        request = open_url.call_args.args[0]
+        self.assertEqual(request.get_header("User-agent"), USER_AGENT)
 
 
 if __name__ == "__main__":
