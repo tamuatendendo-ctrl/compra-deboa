@@ -53,7 +53,10 @@ def main(argv=None):
     subprocess.run([sys.executable, "scripts/marketplace_search_tasks.py", "--input", str(out / "leads.json"), "--output", str(out / "marketplace_search_tasks.json")], check=True)
     discovered_products = [
         {**lead["product"], "title": lead["product"].get("title"), "marketplace": lead["product"].get("marketplace"), "external_id": lead["product"].get("external_id")}
-        for lead in result.leads if isinstance(lead.get("product"), dict)
+        for lead in result.leads
+        if isinstance(lead.get("product"), dict)
+        and lead["product"].get("marketplace")
+        and lead["product"].get("external_id")
     ]
     match_candidates = find_product_candidates(discovered_products)
     (out / "product_match_candidates.json").write_text(
