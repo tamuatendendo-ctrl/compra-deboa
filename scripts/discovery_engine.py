@@ -441,7 +441,7 @@ def robots_allowed(url, allowed, timeout=12):
 
 def search_feed_url(query):
     query = str(query or "").strip()
-    if not re.search(r"\\bwhen:\\d+[hdw]?", query, re.I):
+    if not re.search(r"\bwhen:\d+[hdw]?", query, re.I):
         query += " when:7d"
     return SEARCH_RSS.format(query=urllib.parse.quote_plus(query))
 
