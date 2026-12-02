@@ -497,7 +497,7 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
             break
 
     seen, product_keys = set(), set()
-    resolutions_attempted = 0
+    resolutions_attempted = resolutions_succeeded = 0
     for entry in ordered_entries:
         target = unwrap_google(entry["url"])
         if (urlsplit(target).hostname or "").endswith("news.google.com"):
@@ -508,6 +508,7 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
                 resolved = resolve_google_news_url(target, timeout)
                 if resolved:
                     target = resolved
+                    resolutions_succeeded += 1
         dedupe_key = canonical_url(target)
         if dedupe_key in seen:
             continue
@@ -573,11 +574,7 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
         result.leads.append(lead)
 
     result.google_resolutions_attempted = resolutions_attempted
-    result.google_resolutions_succeeded = sum(
-        1 for lead in result.leads
-        if lead.get("domain") and not lead["domain"].endswith("news.google.com")
-        and lead.get("source") and lead.get("url")
-    )
+    result.google_resolutions_succeeded = resolutions_succeeded
     result.leads.sort(key=lambda item: (item.get("discovery_score", 0), item.get("published_at") or ""), reverse=True)
     return result
 
