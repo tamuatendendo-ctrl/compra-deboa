@@ -242,6 +242,32 @@
     if (leadsError || sourcesError) setMessage("Ofertas e links atualizados. Verifique a migration 0002_discovery_leads.sql e os endpoints de leads/fontes: "+(leadsError || sourcesError).message,"error");
     else setMessage("Dados atualizados. Leads exibidos em páginas de 20 registros; fontes filtráveis por período, domínio e indicador.", "success");
   }
+  $("manual-lead-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button=$("manual-lead-submit");
+    button.disabled=true;
+    try {
+      const title=$("manual-lead-title").value.trim();
+      const url=new URL($("manual-lead-url").value.trim());
+      if(url.protocol!=="https:" || url.username || url.password) throw new Error("Informe uma URL HTTPS pública e válida.");
+      const priceText=$("manual-lead-price").value.trim();
+      const price=priceText ? Number(priceText) : null;
+      if(priceText && (!Number.isFinite(price) || price<=0)) throw new Error("Preço anunciado inválido.");
+      const source=$("manual-lead-source").value;
+      const identity=title.toLowerCase()+"|"+url.href;
+      const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(identity));
+      const leadId=[...new Uint8Array(digest)].map(v=>v.toString(16).padStart(2,"0")).join("");
+      await api("/api/admin/ingest-leads",{method:"POST",body:JSON.stringify({leads:[{
+        lead_id:leadId,title,url:url.href,source:"captura_manual_"+source,domain:url.hostname.toLowerCase(),
+        category:"outros",discovery_score:50,detected_price:price,published_at:null,age_hours:null,
+        status:"manual_capture",signals:["captura_manual","revisao_humana"],product:null
+      }]})});
+      $("manual-lead-title").value=""; $("manual-lead-url").value=""; $("manual-lead-price").value="";
+      leadCursorStack=[]; await loadData(null,1);
+      setMessage("Oportunidade registrada na fila. Nenhum produto foi publicado; localize e valide o anúncio exato nos marketplaces.","success");
+    } catch(error) { setMessage("Não foi possível registrar a oportunidade: "+error.message,"error"); }
+    finally { button.disabled=false; }
+  });
   $("leads-filter").addEventListener("click", async () => { leadCursorStack=[]; try { await loadData(null,1); } catch(error) { setMessage(error.message,"error"); } });
   $("leads-next").addEventListener("click", async () => {
     if (!leadCursor) return;
