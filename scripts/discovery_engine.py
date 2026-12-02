@@ -333,6 +333,49 @@ def unwrap_google(url):
         if target and target.startswith("https://"): return target
     return url
 
+class GoogleNewsRedirect(Exception):
+    def __init__(self, target):
+        super().__init__("Google News redirect resolved")
+        self.target = target
+
+
+class CapturePublicRedirect(urllib.request.HTTPRedirectHandler):
+    """Captura o destino público sem baixar a página do publisher."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        parsed = urlsplit(newurl)
+        if (parsed.scheme != "https" or not parsed.hostname or parsed.username or
+                parsed.password or parsed.port not in (None, 443)):
+            raise urllib.error.URLError("redirect Google News fora de HTTPS")
+        resolve_public_ip(parsed.hostname, parsed.port or 443)
+        raise GoogleNewsRedirect(newurl)
+
+
+def resolve_google_news_url(url, timeout=10):
+    """Resolve somente o Location do Google News; não acessa o conteúdo externo."""
+    parsed = urlsplit(url)
+    if not parsed.hostname or not parsed.hostname.endswith("news.google.com"):
+        return url
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}), CapturePublicRedirect(), PinnedHTTPSHandler()
+    )
+    request = urllib.request.Request(
+        url, headers={"User-Agent": USER_AGENT, "Accept": "text/html,application/rss+xml"}
+    )
+    try:
+        with opener.open(request, timeout=timeout) as response:
+            final_url = response.geturl()
+            final = urlsplit(final_url)
+            if final.scheme == "https" and final.hostname and not final.hostname.endswith("news.google.com"):
+                return final_url
+    except GoogleNewsRedirect as redirect:
+        target = urlsplit(redirect.target)
+        if target.scheme == "https" and target.hostname and not target.hostname.endswith("news.google.com"):
+            return redirect.target
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return None
+    return None
+
+
 _ROBOTS_CACHE = {}
 
 def robots_allowed(url, allowed, timeout=12):
@@ -377,6 +420,10 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
         for entry in entries:
             if result.entries_seen >= max_entries: break
             target = unwrap_google(entry["url"])
+            if (urlsplit(target).hostname or "").endswith("news.google.com"):
+                resolved = resolve_google_news_url(target, timeout)
+                if resolved:
+                    target = resolved
             dedupe_key = canonical_url(target)
             if dedupe_key in seen: continue
             seen.add(dedupe_key); result.entries_seen += 1
