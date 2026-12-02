@@ -1,0 +1,46 @@
+import unittest
+from scripts.offer_engine import evaluate_offer
+
+
+class OfferEngineTests(unittest.TestCase):
+    def good_offer(self, **overrides):
+        values = dict(
+            current_price=70, reference_price=100, shipping_price=0,
+            coupon_discount=0, availability="in_stock",
+            affiliate_verified=True, seller_rating=4.8,
+            price_history=[100, 98, 105, 100, 102, 99],
+        )
+        values.update(overrides)
+        return evaluate_offer(**values)
+
+    def test_strong_offer_is_approved_but_never_published_by_engine(self):
+        result = self.good_offer()
+        self.assertEqual(result["status"], "approved")
+        self.assertGreaterEqual(result["score"], 70)
+        self.assertFalse(result["publishable"])
+
+    def test_missing_affiliate_is_pending(self):
+        result = self.good_offer(affiliate_verified=False)
+        self.assertEqual(result["status"], "pending_affiliate")
+        self.assertFalse(result["publishable"])
+
+    def test_insufficient_history_never_approves(self):
+        result = self.good_offer(price_history=[100, 99])
+        self.assertEqual(result["status"], "candidate")
+        self.assertIn("historico_insuficiente", result["reasons"])
+
+    def test_shipping_and_coupon_are_in_final_price(self):
+        result = self.good_offer(current_price=80, shipping_price=10, coupon_discount=20)
+        self.assertEqual(result["current_price"], 70)
+
+    def test_out_of_stock_never_approves(self):
+        result = self.good_offer(availability="out_of_stock")
+        self.assertEqual(result["status"], "candidate")
+
+    def test_invalid_price_rejected(self):
+        with self.assertRaises(ValueError):
+            self.good_offer(current_price=0)
+
+
+if __name__ == "__main__":
+    unittest.main()
