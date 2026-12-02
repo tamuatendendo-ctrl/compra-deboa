@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from discovery_engine import DEFAULT_FEEDS, DEFAULT_QUERIES, EXCLUDED_SOURCE_DOMAINS, EXCLUDED_SOURCE_TERMS, _ROBOTS_CACHE, canonical_url, discover, extract_jsonld_products, fetch_feed_data, feed_entries, marketplace_identity, parse_brl_price, parse_google_batch_response, product_observation, resolve_google_news_url, robots_allowed, resolve_public_ip, score_lead, search_feed_url, is_product_promotion_candidate
+from discovery_engine import DEFAULT_FEEDS, DEFAULT_QUERIES, EXCLUDED_SOURCE_DOMAINS, EXCLUDED_SOURCE_TERMS, _ROBOTS_CACHE, canonical_url, discover, extract_jsonld_products, fetch_feed_data, feed_entries, marketplace_identity, parse_brl_price, parse_google_batch_response, product_observation, resolve_google_news_url, robots_allowed, resolve_public_ip, score_lead, search_feed_url, is_product_promotion_candidate, feed_marketplace_hint
 
 class DiscoveryTests(unittest.TestCase):
     def test_brl_prices(self):
@@ -58,6 +58,25 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_accepts_specific_product_promotion(self):
         self.assertTrue(is_product_promotion_candidate('Notebook Acer Nitro com RTX 5070 por R$ 5.070 em promoção'))
+
+    def test_derrubou_rss_is_explicit_and_maps_marketplace(self):
+        feed = "https://derrubou.com.br/feed/loja/mercado-livre.xml"
+        self.assertIn(feed, DEFAULT_FEEDS)
+        self.assertEqual(feed_marketplace_hint(feed), "mercado-livre")
+        self.assertIsNone(feed_marketplace_hint("https://derrubou.com.br/feed/loja/unknown.xml"))
+
+    def test_dedicated_deal_feed_supplies_signal_but_not_product_identity(self):
+        title = "Kit com 2 camisetas básicas Hering por R$ 54,99"
+        self.assertFalse(is_product_promotion_candidate(title))
+        self.assertTrue(is_product_promotion_candidate(title, source_is_deal_feed=True))
+        self.assertFalse(is_product_promotion_candidate(
+            "Air fryer grande por R$ 299", source_is_deal_feed=True
+        ))
+
+    def test_derrubou_lead_gets_deal_source_priority(self):
+        result = score_lead("Kit com 2 camisetas básicas Hering por R$ 54,99", "Derrubou", 54.99)
+        self.assertEqual(result["score"], 75)
+        self.assertIn("fonte_direta_de_ofertas", result["signals"])
 
     def test_rejects_generic_product_titles_without_recognizable_brand_or_model(self):
         rejected = [
