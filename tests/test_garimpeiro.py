@@ -46,6 +46,29 @@ class GarimpeiroTests(unittest.TestCase):
         self.assertEqual(unique_urls, len(catalog))
         self.assertEqual(verified, 0)
 
+    def test_catalog_import_preserves_valid_product_rating(self):
+        catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
+        item = catalog[0]
+        self.import_catalog()
+        rating = self.db.execute(
+            "SELECT rating FROM products WHERE product_key=?",
+            (f"{item['store']}:{item['id']}",),
+        ).fetchone()[0]
+        self.assertEqual(rating, item["rating"])
+
+    def test_importer_rejects_product_rating_outside_range(self):
+        catalog = json.loads(CATALOG.read_text(encoding="utf-8"))[:1]
+        catalog[0]["rating"] = 5.5
+        with tempfile.NamedTemporaryFile("w", suffix=".json", encoding="utf-8") as f:
+            json.dump(catalog, f)
+            f.flush()
+            result = subprocess.run(
+                [sys.executable, str(IMPORTER), f.name],
+                capture_output=True, text=True,
+            )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Avaliação inválida", result.stderr)
+
     def test_duplicate_affiliate_url_is_rejected_by_importer(self):
         catalog = json.loads(CATALOG.read_text(encoding="utf-8"))[:2]
         catalog[1]["affiliateUrl"] = catalog[0]["affiliateUrl"]
