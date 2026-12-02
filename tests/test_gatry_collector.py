@@ -19,6 +19,13 @@ class GatryCollectorTests(unittest.TestCase):
         self.assertEqual(leads[0]["status"], "lead_only")
         self.assertIn("/promocoes/abc/produto-x", leads[0]["url"])
 
+    def test_skips_editorial_article_even_when_it_mentions_a_product_and_price(self):
+        html = b"""<article><a href='/promocoes/abc/guia-geladeira'>Black Friday: cinco pontos para conferir antes de comprar geladeira</a><span>R$ 2.499,90</span><span>Amazon</span></article>"""
+        with patch("gatry_collector.robots_allowed", return_value=True), patch("gatry_collector.safe_fetch", return_value=(html, "https://gatry.com/promocoes")):
+            leads, errors = collect_gatry()
+        self.assertEqual(errors, [])
+        self.assertEqual(leads, [])
+
     def test_fails_closed_when_robots_is_unavailable_or_disallows(self):
         with patch("gatry_collector.robots_allowed", return_value=False):
             leads, errors = collect_gatry()
