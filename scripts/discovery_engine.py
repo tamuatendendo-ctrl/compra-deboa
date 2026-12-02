@@ -41,17 +41,16 @@ DEFAULT_QUERIES = [
 CATEGORY_TERMS = {
     "informatica": ("notebook", "laptop", "pc gamer", "computador", "monitor", "ssd", "memoria ram", "placa de video"),
     "celulares": ("celular", "smartphone", "iphone", "galaxy", "motorola", "xiaomi", "tablet"),
-    "games": ("gamer", "playstation", "ps5", "xbox", "nintendo", "headset", "controle"),
+    "games": ("playstation", "ps5", "xbox", "nintendo", "headset", "controle"),
     "audio_video": ("smart tv", "soundbar", "fone", "caixa de som", "projetor"),
     "casa": ("air fryer", "fritadeira", "cafeteira", "aspirador", "liquidificador", "microondas", "geladeira", "fogao"),
     "eletrodomesticos": ("maquina de lavar", "lava e seca", "tv", "televisao", "ar condicionado", "ventilador"),
     "cozinha": ("panela", "jogo de panelas", "cafeteira", "air fryer", "fritadeira", "forno eletrico", "microondas", "liquidificador"),
-    "ferramentas": ("furadeira", "parafusadeira", "serra eletrica", "lavadora de alta pressao", "ferramenta"),
+    "ferramentas": ("furadeira", "parafusadeira", "serra eletrica", "lavadora de alta pressao"),
     "beleza": ("secador", "chapinha", "escova secadora", "barbeador", "aparador", "perfume", "skincare"),
     "esporte": ("bicicleta", "esteira", "halter", "dumbbell", "tenis de corrida", "bola de futebol"),
     "brinquedos": ("lego", "boneca", "hot wheels", "brinquedo", "playmobil"),
     "pet": ("racao", "ração", "areia para gatos", "brinquedo para cachorro", "bebedouro pet"),
-    "acessorios_automotivos": ("pneu", "pneu aro", "multimidia automotiva", "camera veicular", "compressor automotivo", "acessorio automotivo"),
     "moda": ("tenis", "tênis", "sapato", "mochila", "relogio", "relógio", "oculos", "óculos", "jaqueta"),
 }
 DEAL_TERMS = ("oferta", "promocao", "promoção", "desconto", "cupom", "menor preco", "menor preço", "black friday", "oferta relampago", "oferta relâmpago", "imperdivel", "imperdível", "baixou", "por apenas")
@@ -130,7 +129,9 @@ def is_product_promotion_candidate(title, description=""):
     category = classify_category(text)
     has_deal_signal = any(normalize_text(term) in text for term in DEAL_TERMS)
     has_editorial_signal = any(normalize_text(term) in text for term in EDITORIAL_TERMS)
-    return category != "outros" and has_deal_signal and not has_editorial_signal
+    excluded_non_product_topics = ("carro", "carros", "automovel", "automoveis", "veiculo", "veiculos", "moto", "motocicleta", "tabela fipe", "mercado financeiro", "acao da bolsa", "acoes da bolsa", "criptomoeda", "bitcoin")
+    has_excluded_topic = any(normalize_text(term) in text for term in excluded_non_product_topics)
+    return category != "outros" and has_deal_signal and not has_editorial_signal and not has_excluded_topic
 
 
 def canonical_url(url):
