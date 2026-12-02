@@ -304,6 +304,25 @@
         description.textContent = lead.description;
         opportunityCell.appendChild(description);
       }
+      if (lead.product && lead.product.duplicate_review_required) {
+        const warning = document.createElement("div");
+        warning.className = "small";
+        warning.style.marginTop = "6px";
+        warning.style.padding = "6px 8px";
+        warning.style.border = "1px solid #d97706";
+        warning.style.borderRadius = "6px";
+        warning.style.background = "#fffbeb";
+        warning.style.color = "#92400e";
+        warning.textContent = "Possível duplicidade — revisão necessária; nenhum lead foi mesclado.";
+        for (const match of (lead.product.possible_duplicate_leads || []).slice(0, 5)) {
+          const detail = document.createElement("div");
+          detail.className = "small";
+          const price = match.price == null ? "preço não informado" : money(match.price);
+          detail.textContent = "Também encontrado: " + match.title + " (" + (match.source || "outra fonte") + "; " + price + ").";
+          warning.appendChild(detail);
+        }
+        opportunityCell.appendChild(warning);
+      }
       cell(tr,(lead.category || "outros") + " / " + (lead.source || lead.domain || "fonte desconhecida"));
       cell(tr,money(lead.detected_price));
       cell(tr,lead.discovery_score);
