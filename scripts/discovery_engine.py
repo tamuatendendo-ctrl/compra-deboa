@@ -127,29 +127,29 @@ def is_editorial_content(title, description=""):
 
 
 def has_specific_product_identity(title):
-    """Exige marca, modelo ou identificador além da categoria genérica."""
+    """Exige marca reconhecida, modelo identificável ou família inequívoca."""
     normalized = normalize_text(title)
-    specific_families = ("ps5", "playstation 5", "xbox series", "nintendo switch", "iphone", "galaxy", "airpods")
+    specific_families = (
+        "ps5", "playstation 5", "xbox series", "nintendo switch",
+        "iphone", "ipad", "galaxy", "airpods", "macbook", "thinkpad",
+        "ideapad", "vivobook", "zenbook", "surface", "xps",
+    )
     if any(normalize_text(item) in normalized for item in specific_families):
         return True
-    generic = {
-        "oferta", "ofertas", "promocao", "desconto", "cupom", "black", "friday",
-        "imperdivel", "baixou", "preco", "por", "apenas", "com", "para", "de",
-        "da", "do", "em", "no", "na", "e", "um", "uma", "tem", "novo", "nova",
-        "notebook", "laptop", "computador", "monitor", "celular", "smartphone",
-        "tablet", "air", "fryer", "geladeira", "refrigerador", "ar", "condicionado",
-        "ventilador", "tv", "televisao", "fone", "headset", "fone", "caixa",
-        "som", "cafeteira", "liquidificador", "aspirador", "microondas",
-        "maquina", "lavar", "lava", "seca", "tenis", "sapato", "perfume",
-        "shampoo", "panela", "jogo", "kit", "inverter", "btus", "btu", "mil", "un", "unidades",
-    }
-    tokens = re.findall(r"[a-z0-9]+", normalized)
-    meaningful = [
-        token for token in tokens
-        if token not in generic
-        and not re.fullmatch(r"\d+(?:gb|tb|mb|ram|hz|w|v|mah|litros?|l|ml|cm|mm|polegadas?)?", token)
-    ]
-    return bool(meaningful)
+
+    identity = identify_product(title)
+    if identity.get("brand") or identity.get("model_tokens"):
+        return True
+
+    # Linhas de processadores e placas de vídeo frequentemente separam
+    # família e número do modelo em tokens distintos (ex.: RTX 5070, Core i5).
+    model_patterns = (
+        r"\b(?:rtx|gtx)\s*\d{3,4}(?:\s*(?:ti|super))?\b",
+        r"\brx\s*\d{3,4}(?:\s*xt)?\b",
+        r"\bcore\s*i[3579]\b",
+        r"\bryzen\s*[3579]\b",
+    )
+    return any(re.search(pattern, normalized) for pattern in model_patterns)
 
 
 def is_product_promotion_candidate(title, description=""):
