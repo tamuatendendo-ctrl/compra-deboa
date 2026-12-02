@@ -17,7 +17,19 @@ def main(argv=None):
     observations = [{k:v for k,v in x.items() if k != "product_url"} for x in result.observations]
     (out / "observations.json").write_text(json.dumps(observations, ensure_ascii=False, indent=2), encoding="utf-8")
     summary = {k:getattr(result,k) for k in ("feeds_read","entries_seen","pages_fetched","pages_skipped")}
-    summary.update({"normalized_observations":len(observations),"errors":result.errors})
+    category_counts = {}
+    for lead in result.leads:
+        category = lead.get("category", "outros")
+        category_counts[category] = category_counts.get(category, 0) + 1
+    scores = [lead.get("discovery_score", 0) for lead in result.leads]
+    summary.update({
+        "normalized_observations": len(observations),
+        "high_priority_leads": sum(1 for score in scores if score >= 60),
+        "average_discovery_score": round(sum(scores) / len(scores), 1) if scores else 0,
+        "category_counts": category_counts,
+        "google_news_unresolved": sum(1 for lead in result.leads if lead.get("status") == "google_news_link_unresolved"),
+        "errors": result.errors,
+    })
     (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     print("Sem links afiliados criados; sem aprovação ou publicação.")
