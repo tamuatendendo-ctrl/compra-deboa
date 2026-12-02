@@ -9,7 +9,7 @@ from scripts import verify_affiliate_catalog
 
 class VerifyAffiliateCatalogTests(unittest.TestCase):
     @patch.dict(os.environ, {
-        "GARIMPEIRO_API_URL": "https://preview.example",
+        "GARIMPEIRO_API_URL": "https://preview.compra-deboa.pages.dev",
         "GARIMPEIRO_ADMIN_TOKEN": "test-token",
     })
     @patch("scripts.verify_affiliate_catalog.time.sleep")
@@ -34,7 +34,7 @@ class VerifyAffiliateCatalogTests(unittest.TestCase):
         self.assertIn("pending: 1", output.getvalue())
         self.assertIn("Nenhuma oferta foi publicada.", output.getvalue())
 
-    @patch.dict(os.environ, {"GARIMPEIRO_API_URL": "http://preview.example", "GARIMPEIRO_ADMIN_TOKEN": "token"})
+    @patch.dict(os.environ, {"GARIMPEIRO_API_URL": "http://preview.compra-deboa.pages.dev", "GARIMPEIRO_ADMIN_TOKEN": "token"})
     def test_rejects_non_https_api_url(self):
         with self.assertRaises(SystemExit):
             verify_affiliate_catalog.main()
