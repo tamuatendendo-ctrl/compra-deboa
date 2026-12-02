@@ -53,3 +53,15 @@ test("rejects non-HTTPS or oversized image URLs", () => {
   assert.equal(normalizeObservation(valid({ image_url: "http://cdn.example.com/a.jpg" })), null);
   assert.equal(normalizeObservation(valid({ image_url: "https://" + "a".repeat(2050) })), null);
 });
+
+test("accepts and preserves a valid product rating", () => {
+  const result = normalizeObservation(valid({ product_rating: 4.8 }));
+  assert.ok(result);
+  assert.equal(result.productRating, 4.8);
+});
+
+test("rejects product ratings outside the 0 to 5 range", () => {
+  assert.equal(normalizeObservation(valid({ product_rating: 5.1 })), null);
+  assert.equal(normalizeObservation(valid({ product_rating: -0.1 })), null);
+  assert.equal(normalizeObservation(valid({ product_rating: "4.8" })), null);
+});
