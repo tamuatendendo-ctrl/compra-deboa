@@ -43,16 +43,23 @@ def main(argv=None):
     # Persiste a indicação de marketplace da fonte sem tratá-la como anúncio confirmado.
     preserve_marketplace_hints(result.leads)
 
-    # Provedor externo opcional: uma consulta por execução, em rotação, sem APIs dos marketplaces.
-    from serpapi_marketplace_search import discover_one_rotating
+    # Busca externa opcional: Tavily (free tier) tem prioridade; SerpApi permanece como fallback.
+    tavily_key = os.getenv("TAVILY_API_KEY", "").strip()
     serpapi_key = os.getenv("SERPAPI_API_KEY", "").strip()
-    if serpapi_key:
-        serpapi_leads, serpapi_status = discover_one_rotating(result.leads, serpapi_key, rotation_seed)
-        known.update(x.get("lead_id") for x in result.leads)
-        result.leads.extend(x for x in serpapi_leads if x.get("lead_id") not in known)
+    if tavily_key:
+        from tavily_marketplace_search import discover_one_rotating
+        web_search_leads, web_search_status = discover_one_rotating(result.leads, tavily_key, rotation_seed)
+        web_search_provider = "tavily"
+    elif serpapi_key:
+        from serpapi_marketplace_search import discover_one_rotating
+        web_search_leads, web_search_status = discover_one_rotating(result.leads, serpapi_key, rotation_seed)
+        web_search_provider = "serpapi"
     else:
-        serpapi_leads = []
-        serpapi_status = {"status": "not_configured", "queries": 0, "results": 0}
+        web_search_leads = []
+        web_search_provider = None
+        web_search_status = {"status": "not_configured", "queries": 0, "results": 0}
+    known.update(x.get("lead_id") for x in result.leads)
+    result.leads.extend(x for x in web_search_leads if x.get("lead_id") not in known)
 
     out = Path(args.output_dir); out.mkdir(parents=True, exist_ok=True)
     (out / "leads.json").write_text(json.dumps(result.leads, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -84,7 +91,7 @@ def main(argv=None):
     summary["direct_sources"] = {
         "gatry": {"status": "ok" if gatry_ok else "error", "leads": len(gatry_leads), "errors": gatry_errors},
         "hardmob": {"status": "disabled_pending_public_access_and_policy_check", "leads": 0},
-        "serpapi_google": {**serpapi_status, "leads": len(serpapi_leads)},
+        "web_search": {"provider": web_search_provider, **web_search_status, "leads": len(web_search_leads)},
     }
     summary["marketplace_hint_counts"] = {hint: sum(1 for lead in result.leads if lead.get("marketplace_hint") == hint) for hint in ("amazon", "shopee", "mercado-livre")}
     summary["lead_samples"] = [{"title": lead.get("title"), "price": lead.get("detected_price"), "marketplace_hint": lead.get("marketplace_hint"), "url": lead.get("url")} for lead in result.leads[:10]]
