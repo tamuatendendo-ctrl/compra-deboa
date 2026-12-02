@@ -21,6 +21,8 @@ function validLead(lead) {
   if (!lead || typeof lead !== "object" || Array.isArray(lead)) return false;
   if (typeof lead.lead_id !== "string" || !/^[a-f0-9]{64}$/.test(lead.lead_id)) return false;
   if (typeof lead.title !== "string" || !lead.title.trim() || lead.title.length > 500) return false;
+  if (lead.description !== undefined && lead.description !== null &&
+      (typeof lead.description !== "string" || lead.description.length > 2000)) return false;
   if (typeof lead.url !== "string" || lead.url.length > 2048) return false;
   try {
     const url = new URL(lead.url);
@@ -64,12 +66,12 @@ export async function onRequestPost({ request, env }) {
   try {
     const sql = [
       "INSERT INTO discovery_leads",
-      "(lead_id, title, url, source, domain, category, discovery_score,",
+      "(lead_id, title, description, url, source, domain, category, discovery_score,",
       "detected_price, published_at, age_hours, discovery_status,",
       "signals_json, product_json, first_seen_at, last_seen_at)",
-      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))",
+      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))",
       "ON CONFLICT(lead_id) DO UPDATE SET",
-      "title=excluded.title, url=excluded.url, source=excluded.source,",
+      "title=excluded.title, description=excluded.description, url=excluded.url, source=excluded.source,",
       "domain=excluded.domain, category=excluded.category,",
       "discovery_score=excluded.discovery_score, detected_price=excluded.detected_price,",
       "published_at=excluded.published_at, age_hours=excluded.age_hours,",
@@ -77,7 +79,7 @@ export async function onRequestPost({ request, env }) {
       "product_json=excluded.product_json, last_seen_at=datetime('now')",
     ].join(" ");
     const statements = body.leads.map(lead => env.DB.prepare(sql).bind(
-      lead.lead_id, lead.title.trim(), lead.url, lead.source || null,
+      lead.lead_id, lead.title.trim(), lead.description || null, lead.url, lead.source || null,
       lead.domain || null, lead.category || "outros", lead.discovery_score,
       lead.detected_price ?? null, lead.published_at || null, lead.age_hours ?? null,
       lead.status, JSON.stringify(lead.signals || []),
