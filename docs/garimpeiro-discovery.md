@@ -8,12 +8,17 @@ Quando o domínio da página está explicitamente autorizado, o coletor procura 
 
 O motor reconhece identificadores de Amazon Brasil (ASIN), Mercado Livre (MLB) e Shopee quando estão disponíveis na URL ou nos dados estruturados. Também considera a URL de Offer quando o Product não informa sua própria URL. Extrai nota agregada do produto quando disponível e classifica categorias com base no título.
 
-Cada lead recebe pontuação heurística de 0 a 100 com base em sinais promocionais, categoria, preço no título, origem conhecida de ofertas e idade da publicação. Resultados editoriais (reviews, análises, notícias) recebem penalização. URLs são canonicalizadas para reduzir duplicidade por parâmetros de rastreamento. A pontuação prioriza a fila de revisão; não comprova desconto nem substitui a análise de histórico de preços.
+Cada lead recebe pontuação heurística de 0 a 100 com base em sinais promocionais, categoria, preço no título, origem conhecida de ofertas e idade da publicação. A estratégia padrão foi expandida para 30 consultas por categoria e subcategoria. Resultados editoriais (reviews, análises, notícias) recebem penalização. URLs são canonicalizadas para reduzir duplicidade por parâmetros de rastreamento. A pontuação prioriza a fila de revisão; não comprova desconto nem substitui a análise de histórico de preços.
+
+A identidade de produto extrai marca, modelo, capacidade e variante. Correspondência por título gera apenas sugestão para revisão; mesclagem automática só é considerada segura quando há o mesmo identificador do marketplace. Assim, versões Pro/Ultra/Plus e capacidades distintas não são unificadas por aproximação.
 
 ## Arquivos
 
 - scripts/discovery_engine.py: pesquisa RSS, valida domínios, respeita robots.txt, extrai JSON-LD e normaliza produtos.
-- scripts/discover_offers.py: CLI que gera leads.json, observations.json e summary.json.
+- scripts/discover_offers.py: CLI que gera leads.json, observations.json e summary.json, incluindo métricas por fonte, categoria e status.
+- scripts/product_identity.py: normalização de marca/modelo/capacidade/variante e comparação conservadora de identidades.
+- scripts/price_intelligence.py: baseline de preços com mediana, menor/maior valor observado, desconto contra histórico e detecção de referência inflada.
+- scripts/analyze_price_history.py: CLI para gerar relatório histórico por produto a partir de observações JSON.
 - scripts/ingest_observations.py: envia observações normalizadas ao endpoint administrativo de Preview.
 - tests/test_discovery.py: testes de preços BRL, identidade de marketplace, extração de Product, nota, categorias, pontuação, canonicalização e robots.txt.
 - admin/garimpeiro.html: painel administrativo com acesso restrito no front-end ao host Preview; token mantido somente em memória, consulta de filas, verificação individual de links, avaliação por lotes e expiração.
@@ -32,7 +37,7 @@ Sem allowlist, o motor continua pesquisando e gera leads, mas não acessa págin
 
 ## Quando um produto é cadastrado
 
-A observação só é normalizada quando os dados estruturados permitem identificar, sem ambiguidade, marketplace suportado, ID externo, título e preço em BRL. A observação pode então ser enviada ao endpoint de ingestão já existente, que cadastra ou atualiza o produto e registra o histórico.
+A observação só é normalizada quando os dados estruturados permitem identificar, sem ambiguidade, marketplace suportado, ID externo, título e preço em BRL. O avaliador também compara o preço de referência com a mediana histórica: se a referência superar em mais de 25% a mediana, a oportunidade recebe alerta `preco_referencia_suspeito` e não pode ser aprovada. A observação pode então ser enviada ao endpoint de ingestão já existente, que cadastra ou atualiza o produto e registra o histórico.
 
 O produto descoberto não recebe link afiliado automaticamente. Sem link individual verificado, continua inelegível para publicação. O motor não aprova nem publica ofertas e não cria links afiliados.
 
@@ -52,6 +57,10 @@ A avaliação pode marcar uma oportunidade como `approved`, mas não publica ofe
 ## Execução local
 
     python scripts/discover_offers.py --output-dir artifacts/discovery
+
+Para gerar um relatório de preços a partir de observações já exportadas:
+
+    python scripts/analyze_price_history.py --input artifacts/discovery/observations.json --output artifacts/price-intelligence.json
 
 Para enviar observações estruturadas ao ambiente de teste, configure GARIMPEIRO_API_URL e GARIMPEIRO_ADMIN_TOKEN e execute:
 
