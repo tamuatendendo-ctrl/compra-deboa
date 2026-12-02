@@ -82,7 +82,7 @@ Não se presume histórico anterior à implantação. A comparação de 30/90 di
 - `POST /api/admin/expire-offers`: expira ofertas publicadas cujo `expires_at` já venceu; converte o valor com `datetime()` para comparar corretamente timestamps ISO 8601 e UTC; exige `Authorization: Bearer <ADMIN_TOKEN>`. Não publica nem aprova ofertas.
 - Os endpoints que consultam o D1 exigem binding chamado `DB`. Os endpoints administrativos exigem secret `ADMIN_TOKEN`.
 - A fila é somente leitura nesta etapa. O endpoint `POST /api/admin/ingest-observations` aceita lotes autenticados de até 100 observações, valida marketplace/ID externo/preço/estoque/timestamp e grava produto + histórico no D1. Ele não cria ofertas aprovadas nem publica produtos.
-- A integração do front-end com a API dinâmica ainda está pendente: depende do D1 de preview provisionado, de ofertas reais aprovadas e da validação ponta a ponta. A vitrine estática atual permanece intacta e não é substituída automaticamente.
+- O front-end consulta `GET /api/offers` depois de carregar o catálogo estático, acrescenta somente ofertas publicadas pela API e evita duplicar produto por chave/título. Se D1/API estiver indisponível ou não houver ofertas publicadas, a vitrine estática permanece funcionando como fallback. A validação ponta a ponta depende do D1 de preview.
 
 ## Motor de avaliação de ofertas
 O módulo `scripts/offer_engine.py` calcula preço final (incluindo frete e cupom), desconto contra referência, comparação com mediana do histórico, disponibilidade, reputação do vendedor e estado do link afiliado.
