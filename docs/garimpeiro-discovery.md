@@ -18,10 +18,12 @@ A identidade de produto extrai marca, modelo, capacidade e variante. Correspond�
 - scripts/discover_offers.py: CLI que gera leads.json, observations.json e summary.json, incluindo métricas por fonte, categoria e status.
 - scripts/product_identity.py: normalização de marca/modelo/capacidade/variante e comparação conservadora de identidades, sem mesclagem automática por título.
 - scripts/price_intelligence.py: baseline de preços com mediana, menor/maior valor observado, desconto contra histórico e detecção de referência inflada.
-- scripts/analyze_price_history.py: CLI para gerar relatório histórico por produto a partir de observações JSON.
+- scripts/analyze_price_history.py: CLI para gerar relatório histórico por produto a partir de observações JSON, excluindo a observação atual do baseline.
+- product_match_candidates.json: pares de produtos com modelo/variante compatíveis entre fontes, apenas para revisão manual.
 - scripts/ingest_observations.py: envia observações normalizadas ao endpoint administrativo de Preview.
 - tests/test_discovery.py: testes de preços BRL, identidade de marketplace, extração de Product, nota, categorias, pontuação, canonicalização e robots.txt.
-- admin/garimpeiro.html: painel administrativo com acesso restrito no front-end ao host Preview; token mantido somente em memória, consulta de filas, verificação individual de links, avaliação por lotes e expiração.
+- admin/garimpeiro.html e admin/garimpeiro.js: painel administrativo com acesso restrito ao Preview, consulta de filas, verificação individual de links, avaliação por lotes, expiração e consulta do histórico de preços por produto.
+- functions/api/admin/price-history.js: endpoint autenticado e Preview-only para consultar observações de preço de um produto por até 365 dias.
 - .github/workflows/garimpeiro-discovery-preview.yml: execução manual, por push nas mudanças do coletor e agenda a cada quatro horas, com artefato de auditoria e ingestão somente no Preview. O cron do GitHub só roda quando o workflow está no branch padrão; enquanto o PR estiver na branch feature, use o acionamento manual ou o gatilho de push.
 
 ## Configuração
@@ -50,7 +52,7 @@ O produto descoberto não recebe link afiliado automaticamente. Sem link individ
 
 ## Painel administrativo Preview
 
-Abra `/admin/garimpeiro.html` no subdomínio Cloudflare Pages Preview. O painel recusa chamadas administrativas fora de `*.compra-deboa.pages.dev`. Os próprios endpoints administrativos também rejeitam no servidor qualquer host fora de Preview, mesmo que alguém tente chamá-los diretamente. Os testes automatizados cobrem os seis endpoints e confirmam o bloqueio em produção. O token é informado pelo operador e permanece somente na memória da página. O painel consulta filas, permite verificar links individualmente, executar avaliação em lotes e expirar ofertas vencidas no Preview. A fila de ofertas exibida é limitada aos primeiros 100 registros por consulta.
+Abra `/admin/garimpeiro.html` no subdomínio Cloudflare Pages Preview. Na fila de ofertas, use **Ver histórico** para consultar observações e estatísticas dos últimos 90 dias do produto. O painel recusa chamadas administrativas fora de `*.compra-deboa.pages.dev`. Os próprios endpoints administrativos também rejeitam no servidor qualquer host fora de Preview, mesmo que alguém tente chamá-los diretamente. Os testes automatizados cobrem os seis endpoints e confirmam o bloqueio em produção. O token é informado pelo operador e permanece somente na memória da página. O painel consulta filas, permite verificar links individualmente, executar avaliação em lotes e expirar ofertas vencidas no Preview. A fila de ofertas exibida é limitada aos primeiros 100 registros por consulta.
 
 A avaliação pode marcar uma oportunidade como `approved`, mas não publica ofertas. A verificação de link compara o ID final com o produto. A expiração só atua em ofertas publicadas vencidas.
 
