@@ -46,8 +46,11 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         }
         response = MagicMock()
         response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
-        with patch("serpapi_marketplace_search.urllib.request.urlopen", return_value=response):
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", return_value=response) as open_url:
             results = search_candidates("Notebook Samsung Galaxy Book4", "test-key")
+        request = open_url.call_args.args[0]
+        self.assertIn("gl=br", request.full_url)
+        self.assertNotIn("location=", request.full_url)
         self.assertEqual(len(results), 2)
         self.assertEqual({item["marketplace_hint"] for item in results}, {"amazon", "shopee"})
         self.assertEqual(results[0]["product"]["external_id"], "B0ABCDE123")
