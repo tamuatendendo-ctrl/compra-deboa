@@ -35,6 +35,16 @@ CATEGORY_TERMS = {
 }
 DEAL_TERMS = ("oferta", "promocao", "promoção", "desconto", "cupom", "menor preco", "menor preço", "black friday", "oferta relampago", "oferta relâmpago", "imperdivel", "imperdível", "baixou", "por apenas")
 EDITORIAL_TERMS = ("analise", "análise", "review", "unboxing", "vale a pena", "noticia", "notícia", "lancamento", "lançamento", "comparativo")
+EDITORIAL_FORMAT_PATTERNS = (
+    r"\bconfira\s+\d+\s+(?:ofertas?|produtos?|opcoes|opções|modelos?)\b",
+    r"\b\d+\s+(?:ofertas?|produtos?)\s+(?:para|de|do|da)\b",
+    r"\b(?:pontos?|dicas?)\s+para\s+(?:conferir|considerar|saber|escolher)\b",
+    r"\bcomo\s+(?:escolher|comprar|saber|funciona)\b",
+    r"\bguia\s+de\s+compra\b",
+    r"\bantes\s+de\s+comprar\b",
+    r"\bmelhores\s+(?:cartoes|cartões|produtos|ofertas|notebooks|celulares)\b",
+    r"\btop\s+\d+\b",
+)
 SEARCH_RSS = "https://news.google.com/rss/search?q={query}&hl=pt-BR&gl=BR&ceid=BR:pt-419"
 MARKETPLACE_HOSTS = {
     "amazon": ("amazon.com.br", "www.amazon.com.br"),
@@ -111,10 +121,11 @@ def is_product_promotion_candidate(title, description=""):
     description_text = normalize_text(description)
     category = classify_category(title_text)
     has_deal_signal = any(normalize_text(term) in title_text for term in DEAL_TERMS)
+    combined_text = title_text + " " + description_text
     has_editorial_signal = any(
         normalize_text(term) in title_text or normalize_text(term) in description_text
         for term in EDITORIAL_TERMS
-    )
+    ) or any(re.search(pattern, combined_text) for pattern in EDITORIAL_FORMAT_PATTERNS)
     excluded_non_product_topics = (
         "carro", "carros", "automovel", "automoveis", "veiculo", "veiculos",
         "moto", "motocicleta", "tabela fipe", "mercado financeiro",
