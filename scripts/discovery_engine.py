@@ -1,6 +1,6 @@
 """Pesquisa feeds RSS públicos e extrai dados estruturados de páginas autorizadas."""
 from __future__ import annotations
-import ipaddress, json, os, re, socket, urllib.error, urllib.parse, urllib.request
+import ipaddress, json, os, re, socket, urllib.error, urllib.parse, urllib.request, urllib.robotparser
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from html import unescape
@@ -167,6 +167,32 @@ def unwrap_google(url):
         if target and target.startswith("https://"): return target
     return url
 
+_ROBOTS_CACHE = {}
+
+def robots_allowed(url, allowed, timeout=12):
+    """Consulta robots.txt antes de buscar a página de produto; falha fechada em erro."""
+    host = (urlsplit(url).hostname or "").lower()
+    if not host_allowed(host, allowed):
+        return False
+    robots_url = "https://" + host + "/robots.txt"
+    if robots_url not in _ROBOTS_CACHE:
+        parser = urllib.robotparser.RobotFileParser()
+        parser.set_url(robots_url)
+        try:
+            raw, _ = safe_fetch(robots_url, {host}, timeout=timeout, max_bytes=256_000)
+            parser.parse(raw.decode("utf-8", errors="replace").splitlines())
+            _ROBOTS_CACHE[robots_url] = parser
+        except urllib.error.HTTPError as exc:
+            _ROBOTS_CACHE[robots_url] = True if exc.code == 404 else False
+        except Exception:
+            _ROBOTS_CACHE[robots_url] = False
+    policy = _ROBOTS_CACHE[robots_url]
+    if policy is True:
+        return True
+    if policy is False:
+        return False
+    return policy.can_fetch(USER_AGENT, url)
+
 def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=40, timeout=12):
     result = DiscoveryResult()
     allowed = {d.lower().strip().lstrip(".") for d in (allowed_domains or set()) if d.strip()}
@@ -189,7 +215,12 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
             lead = {"title": entry["title"][:500], "url": target, "source": entry["source"][:120],
                     "domain": (p.hostname or "").lower(), "detected_price": parse_brl_price(entry["title"]), "status": "lead_only"}
             is_google_redirect = bool(p.hostname and p.hostname.endswith("news.google.com"))
-            if not allowed or (not is_google_redirect and not host_allowed(p.hostname or "", allowed)):
+            if is_google_redirect:
+                result.pages_skipped += 1; result.leads.append(lead); continue
+            if not allowed or not host_allowed(p.hostname or "", allowed):
+                result.pages_skipped += 1; result.leads.append(lead); continue
+            if not robots_allowed(target, allowed, timeout):
+                result.pages_skipped += 1; lead["status"] = "blocked_by_robots"; result.leads.append(lead); continue
                 result.pages_skipped += 1; result.leads.append(lead); continue
             try:
                 fetch_allowlist = allowed | {"news.google.com", "www.google.com", "google.com"}
