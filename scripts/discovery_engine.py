@@ -310,6 +310,8 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
     feeds = [SEARCH_RSS.format(query=urllib.parse.quote_plus(q)) for q in (queries or DEFAULT_QUERIES)] + (extra_feeds or [])
     seen, product_keys = set(), set()
     for feed in feeds:
+        if result.entries_seen >= max_entries:
+            break
         try:
             feed_host = (urlsplit(feed).hostname or "").lower()
             feed_allowed = {"news.google.com", "www.google.com", "google.com"} if feed_host.endswith("google.com") else {feed_host}
@@ -318,7 +320,7 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
         except Exception as exc:
             result.errors.append(f"feed: {type(exc).__name__}: {str(exc)[:160]}"); continue
         for entry in entries:
-            if result.entries_seen >= max_entries: return result
+            if result.entries_seen >= max_entries: break
             target = unwrap_google(entry["url"])
             dedupe_key = canonical_url(target)
             if dedupe_key in seen: continue
