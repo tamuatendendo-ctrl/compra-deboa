@@ -97,6 +97,10 @@
     let leadsError = null;
     try { leads = await api("/api/admin/leads?review_status=new&min_score=0&limit=100"); }
     catch(error) { leadsError = error; }
+    let sources = {sources:[]};
+    let sourcesError = null;
+    try { sources = await api("/api/admin/source-performance?days=30"); }
+    catch(error) { sourcesError = error; }
     $("count-all").textContent = offers.count ?? 0;
     $("count-approved").textContent = (offers.offers || []).filter(x => x.status === "approved").length;
     $("count-candidate").textContent = (offers.offers || []).filter(x => x.status === "candidate").length;
@@ -151,6 +155,22 @@
       }
       leadsBody.appendChild(tr);
     }
+    const sourcesBody = $("sources-body"); sourcesBody.replaceChildren();
+    if (sourcesError) {
+      const tr=document.createElement("tr"); cell(tr,"Métricas de fontes indisponíveis: "+sourcesError.message); sourcesBody.appendChild(tr);
+    } else if (!(sources.sources || []).length) {
+      const tr=document.createElement("tr"); cell(tr,"Nenhum histórico de fontes nos últimos 30 dias."); sourcesBody.appendChild(tr);
+    } else for (const source of sources.sources) {
+      const tr=document.createElement("tr");
+      cell(tr,source.domain);
+      cell(tr,source.leads_total);
+      cell(tr,source.average_score);
+      cell(tr,source.high_priority_count);
+      cell(tr,source.reviewed_count);
+      cell(tr,source.ignored_count);
+      cell(tr,source.last_seen_at);
+      sourcesBody.appendChild(tr);
+    }
     const linkBody = $("links-body"); linkBody.replaceChildren();
     if (!(links.pending || []).length) {
       const tr=document.createElement("tr"); cell(tr,"Nenhum link pendente."); linkBody.appendChild(tr);
@@ -171,7 +191,7 @@
       });
       action.appendChild(button); linkBody.appendChild(tr);
     }
-    if (leadsError) setMessage("Ofertas e links atualizados. A fila de leads depende da migration 0002_discovery_leads.sql: "+leadsError.message,"error");
+    if (leadsError || sourcesError) setMessage("Ofertas e links atualizados. Verifique a migration 0002_discovery_leads.sql e os endpoints de leads/fontes: "+(leadsError || sourcesError).message,"error");
     else setMessage("Dados atualizados. Ofertas e leads mostram até 100 registros por consulta.", "success");
   }
   $("close-history").addEventListener("click", () => { $("history-panel").style.display="none"; });
