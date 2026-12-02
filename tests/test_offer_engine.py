@@ -41,6 +41,21 @@ class OfferEngineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.good_offer(current_price=0)
 
+    def test_stale_or_untimestamped_price_never_approves(self):
+        stale = self.good_offer(latest_price_observation_age_hours=25)
+        missing = self.good_offer(latest_price_observation_age_hours=None)
+        self.assertEqual(stale["status"], "candidate")
+        self.assertEqual(missing["status"], "candidate")
+        self.assertIn("preco_desatualizado_ou_sem_timestamp", stale["reasons"])
+
+    def test_coupon_cannot_exceed_subtotal(self):
+        with self.assertRaises(ValueError):
+            self.good_offer(current_price=80, shipping_price=10, coupon_discount=100)
+
+    def test_invalid_history_value_is_rejected(self):
+        with self.assertRaises(ValueError):
+            self.good_offer(price_history=[100, 99, 98, 97, float("nan")])
+
 
 if __name__ == "__main__":
     unittest.main()
