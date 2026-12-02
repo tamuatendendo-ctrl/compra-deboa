@@ -38,7 +38,11 @@ def validate_preview_url(value):
 def check_endpoint(base_url, token, path, timeout=15):
     request = urllib.request.Request(
         base_url.rstrip("/") + path,
-        headers={"Authorization": "Bearer " + token, "Accept": "application/json"},
+        headers={
+            "Authorization": "Bearer " + token,
+            "Accept": "application/json",
+            "User-Agent": USER_AGENT,
+        },
         method="GET",
     )
     try:
