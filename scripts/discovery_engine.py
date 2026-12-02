@@ -676,6 +676,7 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
             "detected_price": detected_price, "published_at": entry.get("published_at"),
             "category": ranking["category"], "discovery_score": ranking["score"],
             "signals": ranking["signals"], "age_hours": ranking["age_hours"],
+            "marketplace_hint": entry.get("marketplace_hint"),
             "status": "lead_only",
         }
         if p.hostname and p.hostname.endswith("news.google.com"):
