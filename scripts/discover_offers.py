@@ -4,6 +4,7 @@ import argparse, json, os
 from pathlib import Path
 from discovery_engine import discover, env_config
 from product_identity import find_product_candidates
+from lead_deduplication import find_duplicate_lead_candidates
 from gatry_collector import collect_gatry
 
 
@@ -66,8 +67,12 @@ def main(argv=None):
         and lead["product"].get("external_id")
     ]
     match_candidates = find_product_candidates(discovered_products)
+    duplicate_lead_candidates = find_duplicate_lead_candidates(result.leads)
     (out / "product_match_candidates.json").write_text(
         json.dumps(match_candidates, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    (out / "duplicate_lead_candidates.json").write_text(
+        json.dumps(duplicate_lead_candidates, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     observations = [{k:v for k,v in x.items() if k != "product_url"} for x in result.observations]
     (out / "observations.json").write_text(json.dumps(observations, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -90,6 +95,7 @@ def main(argv=None):
     summary.update({
         "normalized_observations": len(observations),
         "product_match_candidates": len(match_candidates),
+        "duplicate_lead_candidates": len(duplicate_lead_candidates),
         "google_resolutions_attempted": result.google_resolutions_attempted,
         "google_resolutions_succeeded": result.google_resolutions_succeeded,
         "google_resolutions_failed": result.google_resolutions_attempted - result.google_resolutions_succeeded,
