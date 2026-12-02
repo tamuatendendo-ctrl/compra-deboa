@@ -19,7 +19,7 @@ on:
       - "scripts/**"
       - "tests/**"
       - "catalogo-shopee-teste-250.json"
-      - ".github/workflows/garimpeiro-tests.yml"
+      - ".github/workflows/**"
 
 permissions:
   contents: read
