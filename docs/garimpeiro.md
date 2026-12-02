@@ -154,3 +154,8 @@ O módulo `scripts/affiliate_verifier.py` compara o ID externo esperado com o id
 - Falhas transitórias de rede ou destinos não reconhecidos não promovem links pendentes e não revogam automaticamente um link previamente verificado.
 - Links `invalid` e `revoked` continuam inelegíveis para revalidação automática; exigem correção explícita do vínculo.
 - Testes Node cobrem os padrões de ID e a rejeição de hosts/protocolos não permitidos.
+
+
+## Validação de observações na entrada
+- O endpoint de ingestão rejeita preço atual igual a zero ou negativo e preço de referência igual a zero; preço de referência ausente continua permitido, mas não pode sustentar desconto percentual.
+- Os testes automatizados cobrem normalização UTC, cálculo de preço final, datas futuras, IDs, estoque, cupom e URLs de imagem.
