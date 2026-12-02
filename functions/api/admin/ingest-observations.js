@@ -30,6 +30,9 @@ export function normalizeObservation(item) {
   const referencePrice = validMoney(item.reference_price, { optional: true });
   const shippingPrice = validMoney(item.shipping_price, { optional: true });
   const couponDiscount = validMoney(item.coupon_discount, { optional: true }) ?? 0;
+  const productRating = item.product_rating === undefined || item.product_rating === null
+    ? null
+    : item.product_rating;
   const availability = item.availability || "unknown";
   const observedAtInput = item.observed_at ?? new Date().toISOString();
   if (typeof observedAtInput !== "string" || observedAtInput.length > 40) return null;
@@ -39,6 +42,7 @@ export function normalizeObservation(item) {
     : null;
 
   if (!MARKETS.has(marketplace) || !ID_PATTERNS[marketplace].test(externalId)) return null;
+  if (productRating !== null && (typeof productRating !== "number" || !Number.isFinite(productRating) || productRating < 0 || productRating > 5)) return null;
   if (!title || title.length > 500 || !source || source.length > 80) return null;
   if (!Number.isFinite(price) ||
       (referencePrice !== null && !Number.isFinite(referencePrice)) ||
@@ -69,7 +73,7 @@ export function normalizeObservation(item) {
 
   return {
     marketplace, externalId, title, source, price, referencePrice,
-    shippingPrice, couponDiscount, availability, observedAt, imageUrl,
+    shippingPrice, couponDiscount, productRating, availability, observedAt, imageUrl,
     category: typeof item.category === "string" ? item.category.trim().slice(0, 100) : null,
     categoryLabel: typeof item.category_label === "string" ? item.category_label.trim().slice(0, 100) : null,
     productKey: `${marketplace}:${externalId}`,
@@ -107,7 +111,7 @@ export async function onRequestPost({ request, env }) {
         last_seen_at=excluded.last_seen_at
     `).bind(
       item.productKey, item.marketplace, item.externalId, item.title,
-      item.category, item.categoryLabel, item.imageUrl, item.observedAt,
+      item.category, item.categoryLabel, item.imageUrl, item.productRating, item.observedAt,
     ));
     statements.push(env.DB.prepare(`
       INSERT OR IGNORE INTO price_observations
