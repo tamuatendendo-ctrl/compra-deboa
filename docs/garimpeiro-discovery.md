@@ -8,7 +8,7 @@ Na execução de referência de 02/12/2026, foram gerados 38 leads: 20 do Gatry 
 
 O campo `marketplace_hint` registra apenas a loja indicada pelo card ou pelo RSS por loja (Gatry e Derrubou, por exemplo). Ele é preservado na fila e destacado na tela de localização para priorizar a pesquisa, mas nunca cria correspondência, produto ou link afiliado automaticamente. A confirmação continua exigindo conferência do anúncio exato no marketplace.
 
-O adaptador SerpApi é uma camada opcional de descoberta adicional. Quando a chave própria estiver configurada, faz no máximo uma consulta Google por execução, alternando os leads; filtra os resultados para links diretos nos domínios Amazon Brasil, Shopee Brasil e Mercado Livre Brasil. Isso localiza páginas indexadas, mas não confirma preço atual, estoque, vendedor, variante ou atribuição afiliada.
+A busca externa complementar aceita Tavily Search (preferencial) e SerpApi (fallback). Com `TAVILY_API_KEY`, executa no máximo uma consulta básica por execução, em rotação, com filtro rígido para os domínios Amazon Brasil, Shopee Brasil e Mercado Livre Brasil; o plano gratuito atual da Tavily informa 1.000 créditos mensais sem cartão. Se Tavily não estiver configurada, `SERPAPI_API_KEY` mantém o adaptador Google existente. Os resultados localizam páginas indexadas, mas não confirmam preço atual, estoque, vendedor, variante ou atribuição afiliada.
 
 Quando o domínio da página está explicitamente autorizado, o coletor procura dados estruturados Schema.org Product/Offer em JSON-LD. Uma observação de produto só é criada quando há, simultaneamente, identidade verificável em um dos três marketplaces (URL/ID reconhecível), nome do produto e uma Offer explícita com preço em BRL e disponibilidade `InStock`. Preço isolado no título, descrição ou no objeto Product, moeda ausente e estoque ausente/desconhecido/indisponível não geram observação: o resultado permanece apenas como lead para revisão. Se houver várias Offers, é selecionada uma que cumpra todos esses requisitos. O coletor respeita robots.txt, exige HTTPS, bloqueia hosts/IPs não públicos, fixa o IP público validado na conexão TLS para mitigar DNS rebinding e bloqueia redirects de coleta para fora da allowlist. Não executa JavaScript da página e não tenta contornar login, CAPTCHA, paywall, bloqueios ou mecanismos anti-bot.
 
@@ -21,7 +21,8 @@ A identidade de produto extrai marca, modelo, capacidade e variante. Correspond�
 ## Arquivos
 
 - scripts/discovery_engine.py: pesquisa feeds RSS/Atom configurados, valida domínios, respeita robots.txt, extrai descrições e JSON-LD e normaliza produtos.
-- scripts/serpapi_marketplace_search.py: adaptador opcional de busca Google via SerpApi; pesquisa no máximo um lead por execução em rotação, aceita somente links diretos dos três marketplaces e registra candidatos para conferência, sem gerar observações ou publicar.
+- scripts/tavily_marketplace_search.py: adaptador opcional de busca web via Tavily; pesquisa no máximo um lead por execução em rotação, restringe resultados aos três marketplaces e registra candidatos para conferência, sem gerar observações ou publicar.
+- scripts/serpapi_marketplace_search.py: adaptador Google via SerpApi mantido como fallback.
 - scripts/discover_offers.py: CLI que gera leads.json, observations.json e summary.json, incluindo métricas por fonte, categoria e status.
 - scripts/product_identity.py: normalização de marca/modelo/capacidade/variante e comparação conservadora de identidades, sem mesclagem automática por título.
 - scripts/price_intelligence.py: baseline de preços com mediana, menor/maior valor observado, desconto contra histórico e detecção de referência inflada.
@@ -48,7 +49,8 @@ A identidade de produto extrai marca, modelo, capacidade e variante. Correspond�
 Secrets opcionais no GitHub:
 
 - GARIMPEIRO_SEARCH_QUERIES: opcional, uma consulta por linha para feeds Google News personalizados. Não há consultas Google News padrão ativas; sem este secret e sem feeds extras, a descoberta usa o coletor direto do Gatry e o RSS padrão do Derrubou para Mercado Livre.
-- SERPAPI_API_KEY: opcional; habilita uma consulta de busca Google por execução, em rotação, usando o provedor externo SerpApi. Limites e custos dependem do plano vigente do provedor; a execução não consome buscas se o secret estiver ausente.
+- TAVILY_API_KEY: opcional e preferencial; habilita uma consulta básica por execução, em rotação, com filtro para os três marketplaces. O plano gratuito informado pela Tavily oferece 1.000 créditos/mês sem cartão; cada busca básica consome crédito.
+- SERPAPI_API_KEY: opcional; fallback Google se `TAVILY_API_KEY` estiver ausente. Limites e custos dependem do plano vigente; a execução não consome buscas se ambos os secrets estiverem ausentes.
 - GARIMPEIRO_EXTRA_FEEDS: URLs HTTPS de feeds RSS/Atom adicionais, uma por linha; o workflow encaminha este secret ao coletor.
 - GARIMPEIRO_ALLOWED_DOMAINS: domínios autorizados para leitura de páginas, separados por vírgula.
 - GARIMPEIRO_API_URL e GARIMPEIRO_ADMIN_TOKEN: endpoint e token do Preview para ingestão.
