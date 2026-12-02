@@ -108,3 +108,37 @@ def find_duplicate_lead_candidates(leads, threshold=0.78):
         if candidate:
             candidates.append(candidate)
     return sorted(candidates, key=lambda item: (item["similarity"], item["containment"]), reverse=True)
+
+
+def annotate_duplicate_candidates(leads, candidates):
+    """Anexa alertas resumidos ao JSON ingerido, sem modificar status nem identidade."""
+    by_id = {lead.get("lead_id"): lead for lead in leads if lead.get("lead_id")}
+    annotations = {lead_id: [] for lead_id in by_id}
+    for candidate in candidates:
+        left_id, right_id = candidate.get("left_lead_id"), candidate.get("right_lead_id")
+        left, right = by_id.get(left_id), by_id.get(right_id)
+        if not left or not right:
+            continue
+        annotations[left_id].append({
+            "lead_id": right_id, "title": _title(right),
+            "source": right.get("source") or right.get("domain"),
+            "price": right.get("detected_price"),
+            "similarity": candidate.get("similarity"),
+        })
+        annotations[right_id].append({
+            "lead_id": left_id, "title": _title(left),
+            "source": left.get("source") or left.get("domain"),
+            "price": left.get("detected_price"),
+            "similarity": candidate.get("similarity"),
+        })
+    for lead_id, matches in annotations.items():
+        if not matches:
+            continue
+        lead = by_id[lead_id]
+        product = lead.get("product")
+        if not isinstance(product, dict):
+            product = {}
+        product["duplicate_review_required"] = True
+        product["possible_duplicate_leads"] = matches[:10]
+        lead["product"] = product
+    return leads
