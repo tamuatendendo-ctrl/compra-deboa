@@ -66,7 +66,7 @@ export async function onRequestPost({ request, env }) {
   if (!Number.isSafeInteger(linkId) || linkId <= 0) return json({ error: "invalid_link_id" }, 400);
 
   const row = await env.DB.prepare(`
-    SELECT al.id, al.marketplace, al.external_id, al.affiliate_url, al.verification_status
+    SELECT al.id, al.marketplace, al.external_id, al.affiliate_url, al.verification_status, al.affiliate_owner_confirmed
     FROM affiliate_links al WHERE al.id = ?
   `).bind(linkId).first();
   if (!row) return json({ error: "link_not_found" }, 404);
@@ -75,6 +75,7 @@ export async function onRequestPost({ request, env }) {
   }
   const wasVerified = row.verification_status === "verified";
   if (!row.external_id) return json({ status: "pending", reason: "external_id_unconfirmed" }, 200);
+  if (Number(row.affiliate_owner_confirmed) !== 1) return json({ status: "pending", reason: "affiliate_account_not_confirmed" }, 200);
 
   let source;
   try { source = new URL(row.affiliate_url); } catch { return json({ status: "pending", reason: "malformed_url" }, 200); }
