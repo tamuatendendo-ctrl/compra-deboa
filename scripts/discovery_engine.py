@@ -334,23 +334,6 @@ def unwrap_google(url):
         if target and target.startswith("https://"): return target
     return url
 
-class GoogleNewsRedirect(Exception):
-    def __init__(self, target):
-        super().__init__("Google News redirect resolved")
-        self.target = target
-
-
-class CapturePublicRedirect(urllib.request.HTTPRedirectHandler):
-    """Captura o destino público sem baixar a página do publisher."""
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        parsed = urlsplit(newurl)
-        if (parsed.scheme != "https" or not parsed.hostname or parsed.username or
-                parsed.password or parsed.port not in (None, 443)):
-            raise urllib.error.URLError("redirect Google News fora de HTTPS")
-        resolve_public_ip(parsed.hostname, parsed.port or 443)
-        raise GoogleNewsRedirect(newurl)
-
-
 def parse_google_batch_response(raw):
     """Extrai a URL de publisher da resposta batchexecute sem avaliar JavaScript."""
     text = raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else str(raw)
