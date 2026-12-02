@@ -93,10 +93,15 @@
       api("/api/admin/offers?status=all&limit=100"),
       api("/api/admin/affiliate-links?limit=100"),
     ]);
+    let leads = {leads:[]};
+    let leadsError = null;
+    try { leads = await api("/api/admin/leads?review_status=new&min_score=0&limit=100"); }
+    catch(error) { leadsError = error; }
     $("count-all").textContent = offers.count ?? 0;
     $("count-approved").textContent = (offers.offers || []).filter(x => x.status === "approved").length;
     $("count-candidate").textContent = (offers.offers || []).filter(x => x.status === "candidate").length;
     $("count-pending").textContent = links.count ?? 0;
+    $("count-leads").textContent = leadsError ? "—" : (leads.count ?? 0);
     const offerBody = $("offers-body"); offerBody.replaceChildren();
     if (!(offers.offers || []).length) {
       const tr=document.createElement("tr"); cell(tr,"Nenhuma oferta na página consultada."); offerBody.appendChild(tr);
@@ -116,6 +121,34 @@
       historyButton.addEventListener("click", () => showPriceHistory(item.product_key,item.title));
       historyCell.appendChild(historyButton);
       offerBody.appendChild(tr);
+    }
+    const leadsBody = $("leads-body"); leadsBody.replaceChildren();
+    if (leadsError) {
+      const tr=document.createElement("tr"); cell(tr,"Fila de leads indisponível. Verifique se a migration 0002_discovery_leads.sql foi aplicada."); leadsBody.appendChild(tr);
+    } else if (!(leads.leads || []).length) {
+      const tr=document.createElement("tr"); cell(tr,"Nenhum lead novo para revisão."); leadsBody.appendChild(tr);
+    } else for (const lead of leads.leads) {
+      const tr=document.createElement("tr");
+      linkCell(tr,lead.url,lead.title);
+      cell(tr,(lead.category || "outros") + " / " + (lead.source || lead.domain || "fonte desconhecida"));
+      cell(tr,money(lead.detected_price));
+      cell(tr,lead.discovery_score);
+      cell(tr,lead.discovery_status);
+      const actions=cell(tr,"");
+      for (const [status,label] of [["reviewed","Revisado"],["ignored","Ignorar"]]) {
+        const button=document.createElement("button");
+        button.className="secondary"; button.textContent=label; button.style.margin="2px";
+        button.addEventListener("click", async () => {
+          button.disabled=true;
+          try {
+            await api("/api/admin/review-lead",{method:"POST",body:JSON.stringify({lead_id:lead.lead_id,review_status:status})});
+            setMessage("Lead atualizado: "+label.toLowerCase()+".","success");
+            await loadData();
+          } catch(error) { setMessage("Falha ao atualizar lead: "+error.message,"error"); button.disabled=false; }
+        });
+        actions.appendChild(button);
+      }
+      leadsBody.appendChild(tr);
     }
     const linkBody = $("links-body"); linkBody.replaceChildren();
     if (!(links.pending || []).length) {
@@ -137,7 +170,8 @@
       });
       action.appendChild(button); linkBody.appendChild(tr);
     }
-    setMessage("Dados atualizados. A fila de ofertas mostra até 100 registros por consulta.", "success");
+    if (leadsError) setMessage("Ofertas e links atualizados. A fila de leads depende da migration 0002_discovery_leads.sql: "+leadsError.message,"error");
+    else setMessage("Dados atualizados. Ofertas e leads mostram até 100 registros por consulta.", "success");
   }
   $("close-history").addEventListener("click", () => { $("history-panel").style.display="none"; });
   $("connect").addEventListener("click", async () => {
@@ -147,7 +181,7 @@
     try { await loadData(); setConnected(true); $("token").value=""; }
     catch(error) { token=""; setConnected(false); setMessage("Não foi possível conectar: "+error.message,"error"); }
   });
-  $("disconnect").addEventListener("click", () => { token=""; setConnected(false); $("count-all").textContent=$("count-approved").textContent=$("count-candidate").textContent=$("count-pending").textContent="—"; setMessage("Sessão desconectada."); });
+  $("disconnect").addEventListener("click", () => { token=""; setConnected(false); $("count-all").textContent=$("count-approved").textContent=$("count-candidate").textContent=$("count-pending").textContent=$("count-leads").textContent="—"; setMessage("Sessão desconectada."); });
   $("refresh").addEventListener("click", async () => { try { await loadData(); } catch(error) { setMessage(error.message,"error"); } });
   $("evaluate").addEventListener("click", async () => {
     $("evaluate").disabled=true; let cursor=""; let total=0; let batches=0;
