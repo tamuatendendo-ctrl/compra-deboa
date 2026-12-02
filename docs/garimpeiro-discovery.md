@@ -46,7 +46,7 @@ A identidade de produto extrai marca, modelo, capacidade e variante. Correspond�
 Secrets opcionais no GitHub:
 
 - GARIMPEIRO_SEARCH_QUERIES: opcional, uma consulta por linha para feeds Google News personalizados. Não há consultas Google News padrão ativas; sem este secret e sem feeds extras, a descoberta usa o coletor direto do Gatry e o RSS padrão do Derrubou para Mercado Livre.
-- SERPAPI_API_KEY: opcional; habilita uma consulta de busca Google por execução, em rotação, usando o provedor externo SerpApi. O plano gratuito divulgado oferece 250 buscas/mês; a execução não consome buscas se o secret estiver ausente.
+- SERPAPI_API_KEY: opcional; habilita uma consulta de busca Google por execução, em rotação, usando o provedor externo SerpApi. Limites e custos dependem do plano vigente do provedor; a execução não consome buscas se o secret estiver ausente.
 - GARIMPEIRO_EXTRA_FEEDS: URLs HTTPS de feeds RSS/Atom adicionais, uma por linha; o workflow encaminha este secret ao coletor.
 - GARIMPEIRO_ALLOWED_DOMAINS: domínios autorizados para leitura de páginas, separados por vírgula.
 - GARIMPEIRO_API_URL e GARIMPEIRO_ADMIN_TOKEN: endpoint e token do Preview para ingestão.
