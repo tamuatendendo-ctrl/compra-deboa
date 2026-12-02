@@ -32,5 +32,14 @@ class GatryCollectorTests(unittest.TestCase):
         self.assertEqual(leads, [])
         self.assertEqual(errors, [])
 
+    def test_price_and_marketplace_are_scoped_to_each_card(self):
+        html = b"""<article><a href='/promocoes/a/item-a'>Produto A notebook</a><span>R$ 2.499,90</span><span>Amazon</span></article><article><a href='/promocoes/b/item-b'>Produto B fone</a><span>R$ 89,90</span><span>Shopee</span></article>"""
+        with patch("gatry_collector.robots_allowed", return_value=True), patch("gatry_collector.safe_fetch", return_value=(html, "https://gatry.com/promocoes")):
+            leads, errors = collect_gatry()
+        self.assertEqual(errors, [])
+        self.assertEqual(len(leads), 2)
+        self.assertEqual([x["detected_price"] for x in leads], [2499.90, 89.90])
+        self.assertEqual([x["marketplace_hint"] for x in leads], ["amazon", "shopee"])
+
 if __name__ == "__main__":
     unittest.main()
