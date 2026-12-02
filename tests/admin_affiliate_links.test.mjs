@@ -7,14 +7,14 @@ const request = (url, token = "secret") => new Request(url, {
 });
 
 test("pending affiliate links require admin authorization", async () => {
-  const response = await onRequestGet({ request: request("https://example.test/api/admin/affiliate-links", "wrong"), env: { ADMIN_TOKEN: "secret", DB: {} } });
+  const response = await onRequestGet({ request: request("https://feature-garimpeiro-foundation.compra-deboa.pages.dev/api/admin/affiliate-links", "wrong"), env: { ADMIN_TOKEN: "secret", DB: {} } });
   assert.equal(response.status, 401);
 });
 
 test("pending affiliate links validate cursor and limit", async () => {
   const db = { prepare() { throw new Error("database should not be queried"); } };
-  const invalidCursor = await onRequestGet({ request: request("https://example.test/api/admin/affiliate-links?after_id=-1"), env: { ADMIN_TOKEN: "secret", DB: db } });
-  const invalidLimit = await onRequestGet({ request: request("https://example.test/api/admin/affiliate-links?limit=501"), env: { ADMIN_TOKEN: "secret", DB: db } });
+  const invalidCursor = await onRequestGet({ request: request("https://feature-garimpeiro-foundation.compra-deboa.pages.dev/api/admin/affiliate-links?after_id=-1"), env: { ADMIN_TOKEN: "secret", DB: db } });
+  const invalidLimit = await onRequestGet({ request: request("https://feature-garimpeiro-foundation.compra-deboa.pages.dev/api/admin/affiliate-links?limit=501"), env: { ADMIN_TOKEN: "secret", DB: db } });
   assert.equal(invalidCursor.status, 400);
   assert.equal(invalidLimit.status, 400);
 });
@@ -32,7 +32,7 @@ test("pending affiliate links return stable cursor pagination", async () => {
       ] }) }; } };
     },
   };
-  const response = await onRequestGet({ request: request("https://example.test/api/admin/affiliate-links?after_id=10&limit=2"), env: { ADMIN_TOKEN: "secret", DB: db } });
+  const response = await onRequestGet({ request: request("https://feature-garimpeiro-foundation.compra-deboa.pages.dev/api/admin/affiliate-links?after_id=10&limit=2"), env: { ADMIN_TOKEN: "secret", DB: db } });
   const payload = await response.json();
   assert.equal(response.status, 200);
   assert.equal(payload.count, 2);
