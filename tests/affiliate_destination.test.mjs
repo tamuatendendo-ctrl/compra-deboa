@@ -65,7 +65,7 @@ test("revalidates an already verified link and refreshes its verification timest
     assert.equal(payload.status, "verified");
     assert.equal(payload.revalidated, true);
     assert.equal(updates.length, 1);
-    assert.match(updates[0].sql, /verification_status IN \\('pending', \'verified\'\\)/);
+    assert.ok(updates[0].sql.includes("verification_status IN ('pending', 'verified')"));
   } finally {
     globalThis.fetch = originalFetch;
   }
