@@ -84,7 +84,13 @@ test("affiliate verifier invalidates a destination that belongs to another produ
     affiliate_url: "https://s.shopee.com.br/short", verification_status: "verified",
   });
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response(null, { status: 302, headers: { location: "https://shopee.com.br/product/12345/111111111" } });
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return calls === 1
+      ? new Response(null, { status: 302, headers: { location: "https://shopee.com.br/product/12345/111111111" } })
+      : new Response(null, { status: 200 });
+  };
   try {
     const response = await onRequestPost({ request: makeRequest(), env: { ADMIN_TOKEN: "secret", DB: db } });
     const payload = await response.json();
