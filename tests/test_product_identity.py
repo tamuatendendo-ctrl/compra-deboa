@@ -1,5 +1,5 @@
 import unittest
-from scripts.product_identity import identify_product, compare_products
+from scripts.product_identity import identify_product, compare_products, find_product_candidates
 
 
 class ProductIdentityTests(unittest.TestCase):
@@ -35,6 +35,16 @@ class ProductIdentityTests(unittest.TestCase):
         a = identify_product("Samsung Galaxy S24 Ultra 256GB")
         b = identify_product("Samsung Galaxy S24 Plus 256GB")
         self.assertNotEqual(a["identity_key"], b["identity_key"])
+
+    def test_candidate_generator_returns_review_pairs_without_merging(self):
+        a = identify_product("Samsung Galaxy S24 Ultra 256GB", "amazon", "B0ABC12345")
+        a.update({"marketplace":"amazon","external_id":"B0ABC12345","title":"Samsung Galaxy S24 Ultra 256GB"})
+        b = identify_product("Samsung Galaxy S24 Ultra 256GB", "mercado-livre", "MLB1234567890")
+        b.update({"marketplace":"mercado-livre","external_id":"MLB1234567890","title":"Samsung Galaxy S24 Ultra 256GB"})
+        candidates = find_product_candidates([a,b])
+        self.assertEqual(len(candidates), 1)
+        self.assertTrue(candidates[0]["review_required"])
+        self.assertFalse(candidates[0]["merge_allowed"])
 
     def test_insufficient_title_does_not_create_identity(self):
         result = identify_product("Fone bluetooth sem fio")
