@@ -39,5 +39,7 @@ def main(argv=None):
     (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     print("Sem links afiliados criados; sem aprovação ou publicação.")
+    if result.feeds_read == 0:
+        raise SystemExit("Nenhum feed pôde ser consultado; execução marcada como falha para não mascarar ausência de coleta.")
 
 if __name__ == "__main__": main()
