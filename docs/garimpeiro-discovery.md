@@ -17,7 +17,7 @@ Cada lead recebe pontuação heurística de 0 a 100 com base em sinais promocion
 - scripts/ingest_observations.py: envia observações normalizadas ao endpoint administrativo de Preview.
 - tests/test_discovery.py: testes de preços BRL, identidade de marketplace, extração de Product, nota, categorias, pontuação, canonicalização e robots.txt.
 - admin/garimpeiro.html: painel administrativo com acesso restrito no front-end ao host Preview; token mantido somente em memória, consulta de filas, verificação individual de links, avaliação por lotes e expiração.
-- .github/workflows/garimpeiro-discovery-preview.yml: execução manual ou a cada quatro horas, com artefato de auditoria e ingestão somente no Preview.
+- .github/workflows/garimpeiro-discovery-preview.yml: execução manual, por push nas mudanças do coletor e agenda a cada quatro horas, com artefato de auditoria e ingestão somente no Preview. O cron do GitHub só roda quando o workflow está no branch padrão; enquanto o PR estiver na branch feature, use o acionamento manual ou o gatilho de push.
 
 ## Configuração
 
