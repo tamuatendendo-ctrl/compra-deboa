@@ -31,16 +31,24 @@ function normalizeObservation(item) {
   const shippingPrice = validMoney(item.shipping_price, { optional: true });
   const couponDiscount = validMoney(item.coupon_discount, { optional: true }) ?? 0;
   const availability = item.availability || "unknown";
-  const observedAt = item.observed_at || new Date().toISOString();
+  const observedAtInput = item.observed_at ?? new Date().toISOString();
+  if (typeof observedAtInput !== "string" || observedAtInput.length > 40) return null;
+  const observedAtDate = new Date(observedAtInput);
+  const observedAt = Number.isFinite(observedAtDate.getTime())
+    ? observedAtDate.toISOString()
+    : null;
 
   if (!MARKETS.has(marketplace) || !ID_PATTERNS[marketplace].test(externalId)) return null;
   if (!title || title.length > 500 || !source || source.length > 80) return null;
   if (![price, referencePrice, shippingPrice, couponDiscount].every(Number.isFinite)) return null;
   if (couponDiscount > price + (shippingPrice || 0)) return null;
   if (!["in_stock", "out_of_stock", "unknown"].includes(availability)) return null;
-  if (!Number.isFinite(Date.parse(observedAt))) return null;
+  if (!observedAt) return null;
+  // Observações futuras podem distorcer o histórico e a mediana de preços.
+  if (observedAtDate.getTime() > Date.now() + 5 * 60 * 1000) return null;
 
   const imageUrl = item.image_url || null;
+  if (imageUrl && (typeof imageUrl !== "string" || imageUrl.length > 2048)) return null;
   if (imageUrl) {
     try {
       const parsed = new URL(imageUrl);
@@ -58,8 +66,8 @@ function normalizeObservation(item) {
   return {
     marketplace, externalId, title, source, price, referencePrice,
     shippingPrice, couponDiscount, availability, observedAt, imageUrl,
-    category: typeof item.category === "string" ? item.category.slice(0, 100) : null,
-    categoryLabel: typeof item.category_label === "string" ? item.category_label.slice(0, 100) : null,
+    category: typeof item.category === "string" ? item.category.trim().slice(0, 100) : null,
+    categoryLabel: typeof item.category_label === "string" ? item.category_label.trim().slice(0, 100) : null,
     productKey: `${marketplace}:${externalId}`,
     finalPrice: Number(finalPrice.toFixed(2)),
     discount: discount === null ? null : Number(discount.toFixed(2)),
