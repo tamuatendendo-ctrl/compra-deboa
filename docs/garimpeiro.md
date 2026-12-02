@@ -126,3 +126,11 @@ O módulo `scripts/affiliate_verifier.py` compara o ID externo esperado com o id
 - A ingestão normaliza `observed_at` para ISO 8601 UTC antes de gravar, rejeita timestamps inválidos e datas mais de cinco minutos no futuro.
 - URLs de imagem recebidas pela ingestão têm limite de tamanho e continuam restritas a HTTPS.
 - Os testes de banco cobrem publicação sem expiração e tentativa de remover a expiração de uma oferta publicada.
+
+
+## Estrutura dos coletores
+- `scripts/marketplace_collectors.py` define o contrato comum `MarketplaceCollector`, o resultado padronizado `CollectionResult` e o `CollectorRegistry`.
+- Amazon, Mercado Livre e Shopee aparecem no registry, mas o registry padrão é vazio e retorna `disabled` para todos.
+- Não existe requisição HTTP, scraping ou coleta implícita. Um adaptador real só poderá ser registrado explicitamente após a fonte autorizada, autenticação e limites de uso serem definidos.
+- O coletor apenas retorna observações; persistência continua separada no endpoint autenticado de ingestão. Coletar não aprova nem publica ofertas.
+- Testes cobrem o estado desabilitado padrão, registro explícito, prevenção de duplicidade e rejeição de marketplaces não suportados.
