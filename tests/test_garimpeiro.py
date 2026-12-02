@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 IMPORTER = ROOT / "scripts" / "import_affiliate_catalog.py"
 CATALOG = ROOT / "catalogo-shopee-teste-250.json"
 MIGRATION = ROOT / "migrations" / "0001_garimpeiro.sql"
+OWNER_MIGRATION = ROOT / "migrations" / "0003_affiliate_owner_confirmation.sql"
 
 
 class GarimpeiroTests(unittest.TestCase):
@@ -18,6 +19,7 @@ class GarimpeiroTests(unittest.TestCase):
         self.db = sqlite3.connect(":memory:")
         self.db.execute("PRAGMA foreign_keys = ON")
         self.db.executescript(MIGRATION.read_text(encoding="utf-8"))
+        self.db.executescript(OWNER_MIGRATION.read_text(encoding="utf-8"))
 
     def tearDown(self):
         self.db.close()
@@ -29,6 +31,14 @@ class GarimpeiroTests(unittest.TestCase):
         )
         self.db.executescript(generated.stdout)
         return generated.stdout
+
+
+    def test_affiliate_owner_confirmation_defaults_to_false(self):
+        self.import_catalog()
+        confirmed = self.db.execute(
+            "SELECT affiliate_owner_confirmed FROM affiliate_links LIMIT 1"
+        ).fetchone()[0]
+        self.assertEqual(confirmed, 0)
 
     def test_catalog_imports_every_item_as_pending(self):
         catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
