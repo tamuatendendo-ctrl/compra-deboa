@@ -75,7 +75,7 @@ Não se presume histórico anterior à implantação. A comparação de 30/90 di
 
 ## Endpoints iniciais
 - `GET /api/offers`: retorna apenas ofertas com status `published`, produto ativo, link afiliado `verified` e `expires_at` explícito ainda vigente. Ofertas sem prazo de expiração não são exibidas. Resposta limitada a 100 itens e cache público curto.
-- `GET /api/admin/affiliate-links`: lista links pendentes; exige `Authorization: Bearer <ADMIN_TOKEN>` e não armazena o segredo no repositório.
+- `GET /api/admin/affiliate-links`: lista links pendentes com paginação por `after_id` e `limit` (1 a 500); exige `Authorization: Bearer <ADMIN_TOKEN>` e não armazena o segredo no repositório.
 - `POST /api/admin/expire-offers`: expira ofertas publicadas cujo `expires_at` já venceu; converte o valor com `datetime()` para comparar corretamente timestamps ISO 8601 e UTC; exige `Authorization: Bearer <ADMIN_TOKEN>`. Não publica nem aprova ofertas.
 - Os endpoints que consultam o D1 exigem binding chamado `DB`. Os endpoints administrativos exigem secret `ADMIN_TOKEN`.
 - A fila é somente leitura nesta etapa. O endpoint `POST /api/admin/ingest-observations` aceita lotes autenticados de até 100 observações, valida marketplace/ID externo/preço/estoque/timestamp e grava produto + histórico no D1. Ele não cria ofertas aprovadas nem publica produtos.
@@ -97,6 +97,11 @@ O módulo `scripts/affiliate_verifier.py` compara o ID externo esperado com o id
 - Domínios desconhecidos, URLs encurtadas ainda não resolvidas, IDs ausentes e formatos ambíguos permanecem pendentes.
 - Divergência inequívoca de ID retorna `invalid`; igualdade exata retorna `verified`.
 - O módulo não faz requisições HTTP e não segue redirects. Ele só pode receber uma URL final obtida por uma etapa de rede segura. Assim, não marca links como verificados por mera semelhança de host.
+
+### Verificação em lote pelo computador
+- `scripts/verify_affiliate_catalog.py` percorre todas as páginas de links pendentes e chama `POST /api/admin/verify-affiliate` individualmente para cada vínculo.
+- Configure `GARIMPEIRO_API_URL` com a URL HTTPS do preview e `GARIMPEIRO_ADMIN_TOKEN` com o secret `ADMIN_TOKEN`; o script não grava nem imprime o token.
+- O script apenas verifica destinos. Links sem ID externo ou com redirecionamento não reconhecido continuam `pending`; divergências inequívocas ficam `invalid`. Nenhuma oferta é publicada.
 
 ### Verificação online controlada
 - `POST /api/admin/verify-affiliate` recebe `{ "link_id": <id> }` e exige `Authorization: Bearer <ADMIN_TOKEN>`.
