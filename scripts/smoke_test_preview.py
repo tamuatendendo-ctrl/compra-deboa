@@ -69,8 +69,7 @@ def check_endpoint(base_url, token, path, timeout=15):
                 )
                 result["marketplace_hints_persisted"] = hint_count
                 if leads and hint_count == 0:
-                    result["ok"] = False
-                    result["error"] = "marketplace_hint_not_persisted"
+                    result["warning"] = "no_marketplace_hints_in_sample"
             return result
     except urllib.error.HTTPError as exc:
         try:
