@@ -34,6 +34,16 @@ class PriceIntelligenceTests(unittest.TestCase):
         self.assertEqual(result["observations_used"], 6)
         self.assertEqual(result["lowest_observed_price"], 98)
 
+    def test_rejects_non_finite_current_price(self):
+        with self.assertRaises(ValueError):
+            analyze_price_history(self.history, float("nan"), as_of=self.now)
+
+    def test_ignores_non_finite_observations_and_parses_reference_safely(self):
+        values = self.history + [{"price": float("inf"), "observed_at": self.now.isoformat()}]
+        result = analyze_price_history(values, 70, as_of=self.now, suspicious_reference_price="not-a-price")
+        self.assertEqual(result["observations_used"], 6)
+        self.assertFalse(result["reference_price_suspicious"])
+
     def test_deduplicates_same_timestamp_and_price(self):
         values = self.history + [self.history[0]]
         result = analyze_price_history(values, 70, as_of=self.now)
