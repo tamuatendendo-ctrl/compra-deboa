@@ -13,7 +13,7 @@ Adicionar coleta, histórico de preços, validação e publicação automática 
 
 ## Arquitetura aprovada para implementação
 1. Coletor Python executado por GitHub Actions em agenda configurável.
-2. Adaptadores independentes por marketplace, priorizando APIs oficiais e credenciais de afiliado autorizadas.
+2. Adaptadores independentes por marketplace, usando feeds RSS/Atom, fontes públicas autorizadas e dados estruturados; APIs oficiais são opcionais e nunca pré-requisito.
 3. Validador determinístico: preço final, frete, cupom, disponibilidade, reputação do vendedor e histórico observado.
 4. Cloudflare Pages Functions como API do site, com binding D1.
 5. Cloudflare D1 como fonte persistente para produtos, observações de preço, ofertas, eventos de publicação e execuções de coleta.
@@ -27,6 +27,8 @@ A migração `migrations/0001_garimpeiro.sql` cria:
 - `offers`: ciclo de vida da oportunidade e resultado da validação.
 - `publication_events`: trilha de auditoria das publicações e retiradas.
 - `source_runs`: observabilidade das coletas.
+
+A migração adicional `migrations/0002_discovery_leads.sql` cria `discovery_leads`, uma fila persistente de oportunidades encontradas pelo motor, com score, origem, sinais, produto estruturado e estado de revisão (`new`, `reviewed`, `ignored`). Reingestões atualizam os dados da oportunidade sem sobrescrever o estado de revisão.
 
 Não se presume histórico anterior à implantação. A comparação de 30/90 dias só poderá ser considerada confiável depois de acumular observações suficientes ou integrar fonte histórica legítima.
 
@@ -63,7 +65,7 @@ Não se presume histórico anterior à implantação. A comparação de 30/90 di
 ## Próximas etapas operacionais (dependem do ambiente)
 
 1. Provisionar/selecionar um D1 de preview e configurar o binding Pages `DB`.
-2. Criar o secret `ADMIN_TOKEN` no ambiente Preview e aplicar `migrations/0001_garimpeiro.sql`.
+2. Criar o secret `ADMIN_TOKEN` no ambiente Preview e aplicar, nesta ordem, `migrations/0001_garimpeiro.sql` e `migrations/0002_discovery_leads.sql`.
 3. Executar `scripts/import_affiliate_catalog.py` e importar o SQL gerado no D1.
 4. Executar `scripts/verify_affiliate_catalog.py` para validar destinos; revisar manualmente os vínculos que permanecerem pendentes ou inválidos.
 5. Conectar uma fonte autorizada de preço/estoque por marketplace e enviar observações via `scripts/ingest_observations.py`.
@@ -79,8 +81,12 @@ Não se presume histórico anterior à implantação. A comparação de 30/90 di
 ## Endpoints iniciais
 - `GET /api/offers`: retorna apenas ofertas com status `published`, produto ativo, link afiliado `verified` e `expires_at` explícito ainda vigente. Ofertas sem prazo de expiração não são exibidas. Resposta limitada a 100 itens e cache público curto.
 - `GET /api/admin/affiliate-links`: lista links pendentes com paginação por `after_id` e `limit` (1 a 500); exige `Authorization: Bearer <ADMIN_TOKEN>` e não armazena o segredo no repositório.
+- `POST /api/admin/ingest-leads`: persiste até 100 leads descobertos por lote, sem aprovar ou publicar.
+- `GET /api/admin/leads`: consulta fila de leads por estado de revisão e score, com paginação estável.
+- `POST /api/admin/review-lead`: marca um lead como novo, revisado ou ignorado; não cria produto nem publica.
+- `GET /api/admin/price-history`: consulta observações de preço de um produto por janela de até 365 dias.
 - `POST /api/admin/expire-offers`: expira ofertas publicadas cujo `expires_at` já venceu; converte o valor com `datetime()` para comparar corretamente timestamps ISO 8601 e UTC; exige `Authorization: Bearer <ADMIN_TOKEN>`. Não publica nem aprova ofertas.
-- Os endpoints que consultam o D1 exigem binding chamado `DB`. Os endpoints administrativos exigem secret `ADMIN_TOKEN`.
+- Todos os endpoints administrativos exigem `ADMIN_TOKEN`, binding `DB` quando consultam o banco e host Cloudflare Pages Preview; as APIs administrativas rejeitam chamadas em produção no próprio servidor.
 - A fila é somente leitura nesta etapa. O endpoint `POST /api/admin/ingest-observations` aceita lotes autenticados de até 100 observações, valida marketplace/ID externo/preço/estoque/timestamp e grava produto + histórico no D1. Ele não cria ofertas aprovadas nem publica produtos.
 - O front-end consulta `GET /api/offers` depois de carregar o catálogo estático, acrescenta somente ofertas publicadas pela API e evita duplicar produto por chave/título. Se D1/API estiver indisponível ou não houver ofertas publicadas, a vitrine estática permanece funcionando como fallback. A validação ponta a ponta depende do D1 de preview.
 
