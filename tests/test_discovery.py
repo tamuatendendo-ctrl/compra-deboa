@@ -75,8 +75,8 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(obs["category"], "informatica")
 
     def test_discovery_distributes_entries_across_feeds_and_caps_decoding(self):
-        feed_one = b"""<rss><channel><item><title>Oferta notebook gamer R$ 2.000</title><link>https://news.google.com/rss/articles/one</link><source>Publisher One</source></item><item><title>Oferta notebook gamer R$ 1.900</title><link>https://news.google.com/rss/articles/one-b</link></item></channel></rss>"""
-        feed_two = b"""<rss><channel><item><title>Promoção celular Samsung R$ 1.500</title><link>https://news.google.com/rss/articles/two</link><source>Publisher Two</source></item></channel></rss>"""
+        feed_one = """<rss><channel><item><title>Oferta notebook gamer R$ 2.000</title><link>https://news.google.com/rss/articles/one</link><source>Publisher One</source></item><item><title>Oferta notebook gamer R$ 1.900</title><link>https://news.google.com/rss/articles/one-b</link></item></channel></rss>""".encode("utf-8")
+        feed_two = """<rss><channel><item><title>Promoção celular Samsung R$ 1.500</title><link>https://news.google.com/rss/articles/two</link><source>Publisher Two</source></item></channel></rss>""".encode("utf-8")
         with patch("discovery_engine.safe_fetch", side_effect=[(feed_one, "https://news.google.com/rss/search?q=one"), (feed_two, "https://news.google.com/rss/search?q=two")]):
             with patch("discovery_engine.resolve_google_news_url", return_value="https://publisher.example/deal") as resolver:
                 result = discover(
