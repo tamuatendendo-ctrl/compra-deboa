@@ -82,7 +82,7 @@
   const money = (value) => value == null ? "—" : Number(value).toLocaleString("pt-BR", {style:"currency",currency:"BRL"});
   const setMessage = (text, type = "") => { message.textContent = text; message.className = "notice" + (type ? " " + type : ""); };
   const setConnected = (value) => {
-    protectedButtons.forEach(id => $(id).disabled = !value);
+    protectedButtons.forEach(id => $(id).disabled = !value || (id === "leads-batch-prepare" && loadedLeads.length === 0));
     $("disconnect").disabled = !value;
     $("connect").disabled = value;
   };
