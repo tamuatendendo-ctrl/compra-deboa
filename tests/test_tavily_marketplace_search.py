@@ -10,7 +10,7 @@ from tavily_marketplace_search import build_query, discover_one_rotating, search
 
 class TavilyMarketplaceSearchTests(unittest.TestCase):
     def test_builds_exact_product_query(self):
-        self.assertEqual(build_query('Notebook "ASUS"'), 'Notebook ASUS')
+        self.assertEqual(build_query('Notebook "ASUS"'), '"Notebook ASUS"')
 
     def test_requires_provider_key(self):
         with self.assertRaisesRegex(ValueError, "TAVILY_API_KEY"):
