@@ -40,8 +40,8 @@ def main(argv=None):
         except (TypeError, ValueError):
             continue
         result = analyze_price_history(
-            history, current, as_of=now, lookback_days=args.lookback_days,
-            suspicious_reference_price=latest[-1].get("reference_price", latest[-1].get("original_price")),
+            latest[:-1], current, as_of=now, lookback_days=args.lookback_days,
+            suspicious_reference_price=latest[-1].get("reference_price") or latest[-1].get("original_price"),
         )
         reports.append({
             "marketplace": marketplace, "external_id": external_id,
