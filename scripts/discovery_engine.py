@@ -13,7 +13,22 @@ DEFAULT_QUERIES = [
     'site:pelando.com.br oferta',
     'site:promobit.com.br oferta',
     'desconto notebook OR celular OR periférico Brasil',
+    'promoção smartphone OR celular OR tablet Brasil',
+    'oferta monitor OR teclado OR mouse gamer Brasil',
+    'promoção geladeira OR máquina de lavar OR air fryer Brasil',
+    'cupom desconto informática OR videogame Brasil',
+    '"menor preço" eletrônicos OR eletrodomésticos Brasil',
 ]
+CATEGORY_TERMS = {
+    "informatica": ("notebook", "laptop", "pc gamer", "computador", "monitor", "ssd", "memoria ram", "placa de video"),
+    "celulares": ("celular", "smartphone", "iphone", "galaxy", "motorola", "xiaomi", "tablet"),
+    "games": ("gamer", "playstation", "ps5", "xbox", "nintendo", "headset", "controle"),
+    "casa": ("air fryer", "fritadeira", "cafeteira", "aspirador", "liquidificador", "microondas", "geladeira", "fogao"),
+    "eletrodomesticos": ("maquina de lavar", "lava e seca", "tv", "televisao", "ar condicionado", "ventilador"),
+    "audio_video": ("smart tv", "soundbar", "fone", "caixa de som", "projetor"),
+}
+DEAL_TERMS = ("oferta", "promocao", "promoção", "desconto", "cupom", "menor preco", "menor preço", "black friday", "oferta relampago", "oferta relâmpago", "imperdivel", "imperdível", "baixou", "por apenas")
+EDITORIAL_TERMS = ("analise", "análise", "review", "unboxing", "vale a pena", "noticia", "notícia", "lancamento", "lançamento", "comparativo")
 SEARCH_RSS = "https://news.google.com/rss/search?q={query}&hl=pt-BR&gl=BR&ceid=BR:pt-419"
 MARKETPLACE_HOSTS = {
     "amazon": ("amazon.com.br", "www.amazon.com.br"),
@@ -26,6 +41,67 @@ class DiscoveryResult:
     def __init__(self):
         self.leads, self.observations, self.errors = [], [], []
         self.feeds_read = self.entries_seen = self.pages_fetched = self.pages_skipped = 0
+
+
+def normalize_text(value):
+    value = unescape(str(value or "")).lower()
+    value = re.sub(r"[^\w\s]", " ", value, flags=re.UNICODE)
+    return re.sub(r"\s+", " ", value).strip()
+
+
+def classify_category(value):
+    normalized = normalize_text(value)
+    for category, terms in CATEGORY_TERMS.items():
+        if any(normalize_text(term) in normalized for term in terms):
+            return category
+    return "outros"
+
+
+def score_lead(title, source="", detected_price=None, published_at=None):
+    normalized = normalize_text(title)
+    signals = []
+    score = 0
+    if any(normalize_text(term) in normalized for term in DEAL_TERMS):
+        score += 35
+        signals.append("termo_promocional")
+    if any(normalize_text(term) in normalized for term in EDITORIAL_TERMS):
+        score -= 20
+        signals.append("conteudo_editorial")
+    category = classify_category(normalized)
+    if category != "outros":
+        score += 15
+        signals.append("produto_categorizavel")
+    if detected_price is not None:
+        score += 15
+        signals.append("preco_identificado_no_titulo")
+    source_text = normalize_text(source)
+    if any(domain in source_text for domain in ("pelando", "promobit", "gatry", "hardmob")):
+        score += 15
+        signals.append("fonte_comunidade_de_ofertas")
+    age_hours = None
+    if published_at:
+        try:
+            published = datetime.fromisoformat(published_at.replace("Z", "+00:00"))
+            if published.tzinfo is None:
+                published = published.replace(tzinfo=timezone.utc)
+            age_hours = max(0.0, (datetime.now(timezone.utc) - published.astimezone(timezone.utc)).total_seconds() / 3600)
+            if age_hours <= 24:
+                score += 10
+                signals.append("publicado_nas_ultimas_24h")
+            elif age_hours > 168:
+                score -= 15
+                signals.append("resultado_antigo")
+        except (ValueError, TypeError):
+            pass
+    return {"score": max(0, min(100, score)), "category": category, "signals": signals, "age_hours": round(age_hours, 1) if age_hours is not None else None}
+
+
+def canonical_url(url):
+    parsed = urlsplit(url)
+    query = urllib.parse.parse_qsl(parsed.query, keep_blank_values=True)
+    ignored = ("utm_", "gclid", "fbclid", "ref", "ref_", "tag")
+    kept = [(k, v) for k, v in query if not k.lower().startswith(ignored)]
+    return urllib.parse.urlunsplit((parsed.scheme.lower(), (parsed.hostname or "").lower(), parsed.path.rstrip("/"), urllib.parse.urlencode(sorted(kept)), ""))
 
 def host_allowed(host, allowed):
     host = (host or "").lower().rstrip(".")
@@ -47,13 +123,13 @@ class SafeRedirect(urllib.request.HTTPRedirectHandler):
         self.allowed = allowed
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         p = urlsplit(newurl)
-        if p.scheme != "https" or not p.hostname or not host_allowed(p.hostname, self.allowed) or not public_host(p.hostname):
+        if p.scheme != "https" or not p.hostname or p.username or p.password or p.port not in (None, 443) or not host_allowed(p.hostname, self.allowed) or not public_host(p.hostname):
             raise urllib.error.URLError("redirect bloqueado por política de domínio/HTTPS")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 def safe_fetch(url, allowed, timeout=12, max_bytes=2_000_000):
     p = urlsplit(url)
-    if p.scheme != "https" or not p.hostname or not host_allowed(p.hostname, allowed) or not public_host(p.hostname):
+    if p.scheme != "https" or not p.hostname or p.username or p.password or p.port not in (None, 443) or not host_allowed(p.hostname, allowed) or not public_host(p.hostname):
         raise ValueError("URL fora da allowlist HTTPS ou host não público")
     opener = urllib.request.build_opener(SafeRedirect(allowed))
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "text/html,application/rss+xml,application/xml"})
@@ -155,13 +231,20 @@ def product_observation(product, page_url, source):
     if isinstance(image, list): image = next((x for x in image if isinstance(x, str)), None)
     if isinstance(image, dict): image = image.get("url")
     if not isinstance(image, str) or not image.startswith("https://"): image = None
+    aggregate = product.get("aggregateRating") if isinstance(product.get("aggregateRating"), dict) else {}
+    try:
+        rating = float(aggregate.get("ratingValue")) if aggregate.get("ratingValue") is not None else None
+        if rating is not None and not 0 <= rating <= 5: rating = None
+    except (TypeError, ValueError):
+        rating = None
+    category = str(product.get("category") or classify_category(title))[:100] or None
     return {
         "marketplace": market, "external_id": external_id, "title": title[:500],
         "price": price, "reference_price": None, "shipping_price": None, "coupon_discount": 0,
         "availability": availability, "source": source[:80],
         "observed_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
-        "image_url": image, "category": str(product.get("category") or "")[:100] or None,
-        "category_label": None, "product_rating": None, "product_url": product_url,
+        "image_url": image, "category": category,
+        "category_label": None, "product_rating": rating, "product_url": product_url,
     }
 
 def feed_entries(xml_data):
@@ -169,12 +252,23 @@ def feed_entries(xml_data):
     for item in root.findall(".//item"):
         title, link = item.findtext("title") or "", item.findtext("link") or ""
         src = item.find("source")
-        if title and link: entries.append({"title": title.strip(), "url": link.strip(), "source": (src.text if src is not None and src.text else "rss")})
+        if title and link:
+            published = item.findtext("pubDate") or item.findtext("{http://purl.org/dc/elements/1.1/}date")
+            published_at = None
+            if published:
+                try:
+                    from email.utils import parsedate_to_datetime
+                    published_at = parsedate_to_datetime(published).astimezone(timezone.utc).isoformat()
+                except (TypeError, ValueError, OverflowError):
+                    published_at = None
+            entries.append({"title": title.strip(), "url": link.strip(), "source": (src.text if src is not None and src.text else "rss"), "published_at": published_at})
     ns = {"a": "http://www.w3.org/2005/Atom"}
     for entry in root.findall(".//a:entry", ns):
         title = entry.findtext("a:title", default="", namespaces=ns); node = entry.find("a:link", ns)
         link = node.get("href", "") if node is not None else ""
-        if title and link: entries.append({"title": title.strip(), "url": link.strip(), "source": "atom"})
+        if title and link:
+            published = entry.findtext("a:published", default="", namespaces=ns) or entry.findtext("a:updated", default="", namespaces=ns)
+            entries.append({"title": title.strip(), "url": link.strip(), "source": "atom", "published_at": published or None})
     return entries
 
 def unwrap_google(url):
@@ -226,14 +320,20 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
         for entry in entries:
             if result.entries_seen >= max_entries: return result
             target = unwrap_google(entry["url"])
-            if target in seen: continue
-            seen.add(target); result.entries_seen += 1
+            dedupe_key = canonical_url(target)
+            if dedupe_key in seen: continue
+            seen.add(dedupe_key); result.entries_seen += 1
             p = urlsplit(target)
+            detected_price = parse_brl_price(entry["title"])
+            ranking = score_lead(entry["title"], entry.get("source", ""), detected_price, entry.get("published_at"))
             lead = {"title": entry["title"][:500], "url": target, "source": entry["source"][:120],
-                    "domain": (p.hostname or "").lower(), "detected_price": parse_brl_price(entry["title"]), "status": "lead_only"}
+                    "domain": (p.hostname or "").lower(), "detected_price": detected_price,
+                    "published_at": entry.get("published_at"), "category": ranking["category"],
+                    "discovery_score": ranking["score"], "signals": ranking["signals"],
+                    "age_hours": ranking["age_hours"], "status": "lead_only"}
             is_google_redirect = bool(p.hostname and p.hostname.endswith("news.google.com"))
             if is_google_redirect:
-                result.pages_skipped += 1; result.leads.append(lead); continue
+                result.pages_skipped += 1; lead["status"] = "google_news_link_unresolved"; result.leads.append(lead); continue
             if not allowed or not host_allowed(p.hostname or "", allowed):
                 result.pages_skipped += 1; result.leads.append(lead); continue
             if not robots_allowed(target, allowed, timeout):
@@ -259,6 +359,7 @@ def discover(queries=None, extra_feeds=None, allowed_domains=None, max_entries=4
                 result.errors.append(f"page {p.hostname}: {type(exc).__name__}: {str(exc)[:120]}")
                 lead["status"] = "fetch_failed_or_blocked"
             result.leads.append(lead)
+    result.leads.sort(key=lambda item: (item.get("discovery_score", 0), item.get("published_at") or ""), reverse=True)
     return result
 
 def env_config():
