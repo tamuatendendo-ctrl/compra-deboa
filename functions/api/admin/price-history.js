@@ -6,7 +6,7 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
 function previewOnly(request) {
   try {
     const hostname = new URL(request.url).hostname.toLowerCase();
-    return hostname.endsWith(".compra-deboa.pages.dev") && hostname !== "compra-deboa.pages.dev";
+    return /^[a-z0-9-]+\.compra-deboa\.pages\.dev$/.test(hostname);
   } catch {
     return false;
   }
