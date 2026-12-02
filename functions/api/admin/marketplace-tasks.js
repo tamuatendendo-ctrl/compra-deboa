@@ -1,5 +1,5 @@
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
-function previewOnly(request){try{return /^[a-z0-9-]+\\.compra-deboa\\.pages\\.dev$/.test(new URL(request.url).hostname.toLowerCase())}catch{return false}}
+function previewOnly(request){try{return /^[a-z0-9-]+\.compra-deboa\.pages\.dev$/.test(new URL(request.url).hostname.toLowerCase())}catch{return false}}
 function authorized(request,env){return Boolean(env.ADMIN_TOKEN)&&request.headers.get("authorization")==="Bearer "+env.ADMIN_TOKEN}
 const MARKETPLACES=["amazon","shopee","mercado-livre"];
 const USER_STATUSES=["searching","no_match","rejected"];
