@@ -39,6 +39,11 @@ class VerifyAffiliateCatalogTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             verify_affiliate_catalog.main()
 
+    @patch.dict(os.environ, {"GARIMPEIRO_API_URL": "https://compradeboa.com", "GARIMPEIRO_ADMIN_TOKEN": "token"})
+    def test_rejects_production_domain(self):
+        with self.assertRaises(SystemExit):
+            verify_affiliate_catalog.main()
+
 
 if __name__ == "__main__":
     unittest.main()
