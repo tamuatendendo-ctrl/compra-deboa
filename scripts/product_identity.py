@@ -9,10 +9,17 @@ GENERIC = {
     "branca", "azul", "vermelho", "vermelha", "verde", "gb", "tb",
 }
 BRANDS = (
-    "apple", "samsung", "motorola", "xiaomi", "redmi", "lenovo", "dell",
+    "apple", "samsung", "motorola", "xiaomi", "redmi", "poco", "lenovo", "dell",
     "hp", "acer", "asus", "lg", "sony", "philips", "electrolux", "consul",
-    "brastemp", "logitech", "razer", "hyperx", "corsair", "kingston",
-    "intel", "amd", "nvidia", "microsoft", "nintendo",
+    "brastemp", "mondial", "britania", "arno", "oster", "philco", "midea",
+    "panasonic", "tcl", "hisense", "gree", "elgin", "jbl", "bose", "beats",
+    "edifier", "anker", "baseus", "ugreen", "sandisk", "crucial", "logitech",
+    "razer", "hyperx", "corsair", "kingston", "gigabyte", "msi", "zotac",
+    "sapphire", "xpg", "seagate", "garmin", "dji", "nike", "adidas", "puma",
+    "asics", "olympikus", "lego", "mattel", "grow", "estrela", "nivea",
+    "loreal", "pantene", "dove", "john", "frieda", "oral", "colgate",
+    "tramontina", "brinox", "tupperware", "stanley", "invicta", "mor",
+    "coza", "sanremo", "intel", "amd", "nvidia", "microsoft", "nintendo",
 )
 
 
