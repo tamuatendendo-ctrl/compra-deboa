@@ -1,9 +1,9 @@
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from discovery_engine import DEFAULT_QUERIES, _ROBOTS_CACHE, canonical_url, extract_jsonld_products, marketplace_identity, parse_brl_price, product_observation, robots_allowed, resolve_public_ip, score_lead
+from discovery_engine import DEFAULT_QUERIES, GoogleNewsRedirect, _ROBOTS_CACHE, canonical_url, extract_jsonld_products, marketplace_identity, parse_brl_price, product_observation, resolve_google_news_url, robots_allowed, resolve_public_ip, score_lead
 
 class DiscoveryTests(unittest.TestCase):
     def test_brl_prices(self):
@@ -73,6 +73,23 @@ class DiscoveryTests(unittest.TestCase):
         obs = product_observation(product, "https://publisher.example/deal", "test")
         self.assertEqual(obs["product_rating"], 4.7)
         self.assertEqual(obs["category"], "informatica")
+
+    def test_google_news_redirect_is_resolved_without_fetching_publisher(self):
+        fake_opener = MagicMock()
+        fake_opener.open.side_effect = GoogleNewsRedirect("https://publisher.example/deal")
+        with patch("discovery_engine.urllib.request.build_opener", return_value=fake_opener):
+            with patch("discovery_engine.resolve_public_ip", return_value="8.8.8.8"):
+                result = resolve_google_news_url("https://news.google.com/rss/articles/example")
+        self.assertEqual(result, "https://publisher.example/deal")
+        fake_opener.open.assert_called_once()
+
+    def test_google_news_redirect_rejects_non_https_target(self):
+        fake_opener = MagicMock()
+        fake_opener.open.side_effect = GoogleNewsRedirect("http://publisher.example/deal")
+        with patch("discovery_engine.urllib.request.build_opener", return_value=fake_opener):
+            with patch("discovery_engine.resolve_public_ip", return_value="8.8.8.8"):
+                result = resolve_google_news_url("https://news.google.com/rss/articles/example")
+        self.assertIsNone(result)
 
     def test_dns_resolution_rejects_private_or_mixed_addresses(self):
         public_record = (2, 1, 6, "", ("8.8.8.8", 443))
