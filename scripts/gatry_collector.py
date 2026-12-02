@@ -51,10 +51,10 @@ def collect_gatry(timeout=15):
     except Exception as exc:
         return [], [f"gatry: {type(exc).__name__}: {str(exc)[:140]}"]
     html = raw.decode("utf-8", errors="replace")
-    parser = _AnchorParser()
+    parser = _AnchorParser(html)
     parser.feed(html)
     leads, seen = [], set()
-    for anchor in parser.anchors:
+    for anchor_index, anchor in enumerate(parser.anchors):
         href = urljoin(final_url, anchor["href"])
         parsed = urlsplit(href)
         if parsed.hostname != "gatry.com" or not parsed.path.startswith("/promocoes/"):
