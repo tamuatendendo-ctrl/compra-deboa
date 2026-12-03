@@ -127,12 +127,33 @@ def inspect_product_page(url: str, expected_marketplace: str, expected_id: str, 
         # Algumas páginas públicas não expõem JSON-LD, mas publicam metadados
         # Open Graph/itemprop. Só aceitar quando preço, BRL e estoque aparecem
         # explicitamente e o ID do produto continua coincidente.
+        meta_parser = _ProductMetaParser()
+        meta_parser.feed(html)
+        meta_values = meta_parser.values
         meta_product = _meta_product_offer(html, final_url, expected_marketplace, expected_id, "")
         if meta_product:
             observation = product_observation(meta_product, final_url, "marketplace-public-meta")
             if observation and (observation["marketplace"], observation["external_id"]) == (expected_marketplace, expected_id):
                 return observation, "meta_offer_verified"
-        return None, "no_verified_structured_offer"
+        # Diagnóstico explícito: página acessível não significa oferta verificável.
+        # Diferenciar ausência de metadados de preço, moeda ou disponibilidade
+        # evita mascarar bloqueios/templates incompletos como um único erro.
+        price_present = any(meta_values.get(key) for key in (
+            "product:price:amount", "og:price:amount", "price", "itemprop:price"
+        ))
+        currency_present = any(meta_values.get(key) for key in (
+            "product:price:currency", "og:price:currency", "pricecurrency", "itemprop:pricecurrency"
+        ))
+        availability_present = any(meta_values.get(key) for key in (
+            "product:availability", "og:availability", "availability", "itemprop:availability"
+        ))
+        if not price_present:
+            return None, "page_loaded_without_price_metadata"
+        if not currency_present:
+            return None, "page_loaded_without_currency_metadata"
+        if not availability_present:
+            return None, "page_loaded_without_availability_metadata"
+        return None, "page_loaded_offer_not_verified"
     except Exception as exc:
         return None, "page_unavailable:" + type(exc).__name__
 
