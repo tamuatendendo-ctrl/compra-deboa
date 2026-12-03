@@ -1,15 +1,16 @@
+import { adminHostAllowed } from "./_access.js";
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
   headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
 });
 
-function previewOnly(request) {
+function previewOnly(request, env) {
   try {
     const hostname = new URL(request.url).hostname.toLowerCase();
-    return /^[a-z0-9-]+\.compra-deboa\.pages\.dev$/.test(hostname);
-  } catch {
-    return false;
-  }
+    const isPreview = hostname.endsWith(".compra-deboa.pages.dev") && hostname !== "compra-deboa.pages.dev";
+    const isProduction = hostname === "compradeboa.com" && env?.GARIMPEIRO_PRODUCTION_ENABLED === "true";
+    return isPreview || isProduction;
+  } catch { return false; }
 }
 
 function authorized(request, env) {
@@ -52,7 +53,7 @@ function validLead(lead) {
 }
 
 export async function onRequestPost({ request, env }) {
-  if (!previewOnly(request)) return json({ error: "preview_only" }, 403);
+  if (!adminHostAllowed(request, env)) return json({ error: "preview_only" }, 403);
   if (!authorized(request, env)) return json({ error: "unauthorized" }, 401);
   if (!env.DB) return json({ error: "database_unavailable" }, 503);
 
