@@ -16,8 +16,9 @@ import urllib.request
 
 def validate_api_url(base_url):
     parsed = urllib.parse.urlsplit(base_url)
-    allowed_host = bool(parsed.hostname and parsed.hostname.endswith(".compra-deboa.pages.dev"))
-    return parsed.scheme == "https" and allowed_host and not parsed.username and not parsed.password
+    host = (parsed.hostname or "").lower()
+    allowed_host = (host.endswith(".compra-deboa.pages.dev") and host != "compra-deboa.pages.dev") or host == "compradeboa.com"
+    return parsed.scheme == "https" and allowed_host and not parsed.username and not parsed.password and parsed.port in (None, 443)
 
 
 def evaluate_batch(base_url, token, after_product_key=""):
@@ -42,7 +43,7 @@ def main():
     if not base_url or not token:
         raise SystemExit("Defina GARIMPEIRO_API_URL e GARIMPEIRO_ADMIN_TOKEN no ambiente.")
     if not validate_api_url(base_url):
-        raise SystemExit("GARIMPEIRO_API_URL precisa ser HTTPS e pertencer ao domínio Compra de Boa/Cloudflare Pages.")
+        raise SystemExit("GARIMPEIRO_API_URL precisa ser HTTPS em um Preview Pages ou em https://compradeboa.com.")
 
     totals = {"evaluated": 0, "approved": 0, "candidates": 0, "pending_affiliate": 0}
     cursor = ""
