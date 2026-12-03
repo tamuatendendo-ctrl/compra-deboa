@@ -130,9 +130,13 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
         price = parse_brl_price(price_text) if re.search(r"R\$\s*\d", price_text, re.I) else None
         ranking = score_lead(title_text + " " + snippet, "tavily-search", price)
         lead_id = hashlib.sha256(normalized_url.encode("utf-8")).hexdigest()
-        structured_observation, page_validation = inspect_product_page(
-            url, marketplace, external_id, timeout=min(timeout, 8)
-        )
+        match_assessment = assess_marketplace_candidate(title, title_text)
+        if match_assessment["status"] == "strong_candidate":
+            structured_observation, page_validation = inspect_product_page(
+                url, marketplace, external_id, timeout=min(timeout, 8)
+            )
+        else:
+            structured_observation, page_validation = None, "skipped_low_match_confidence"
         candidates.append({
             "lead_id": lead_id,
             "title": title_text[:500],
@@ -154,7 +158,7 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
                 "title": title_text[:500],
                 "product_url": url,
                 "identity_basis": "marketplace_id" if external_id else "url_without_confirmed_product_id",
-                "match_assessment": assess_marketplace_candidate(title, title_text),
+                "match_assessment": match_assessment,
             },
             "match_assessment": assess_marketplace_candidate(title, title_text),
             "page_validation": page_validation,
