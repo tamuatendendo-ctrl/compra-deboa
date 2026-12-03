@@ -206,3 +206,31 @@ O módulo `scripts/affiliate_verifier.py` compara o ID externo esperado com o id
 ## Runbook de ativação do Preview
 
 Consulte [garimpeiro-runbook.md](garimpeiro-runbook.md) para o passo a passo de criação do D1 Preview, aplicação das migrations, configuração dos secrets e execução do smoke test read-only.
+
+
+## Fluxo operacional de publicação e distribuição (implementação 0006)
+
+O ciclo comercial do GARIMPEIRO é: descoberta → revisão do lead → localização do anúncio → cadastro de produto, página e imagem → geração manual do link afiliado pelo operador dentro do painel → verificação do destino → aprovação manual da oferta → publicação no Compra de Boa → fila Telegram.
+
+### Critério comercial
+- O critério inicial é economia nominal de pelo menos R$ 20 entre preço de referência e preço atual.
+- Não exige histórico mínimo, comparação com menor preço do mercado, consulta ao checkout ou validação de condições de pagamento no checkout.
+- A página do produto é a referência operacional; o operador aprova manualmente no painel.
+- A oferta publicada recebe expiração padrão de 48 horas.
+
+### Publicação no site
+- `POST /api/admin/review-offer` aprova/rejeita manualmente uma oferta.
+- Aprovação exige página do produto, link afiliado verificado e economia nominal mínima de R$ 20.
+- `POST /api/admin/publish-offer` publica somente ofertas aprovadas e cria os eventos de publicação e entrega Telegram.
+- `GET /api/offers` entrega as ofertas publicadas e vigentes; o `script.js` já as injeta na vitrine dinâmica.
+- A migration `0006_publication_telegram.sql` adiciona `products.product_url`, a fila `telegram_deliveries` e unicidade do evento de publicação no site.
+
+### Telegram
+- `GET/POST /api/admin/telegram-queue` consulta pendências e confirma mensagens enviadas.
+- `scripts/telegram_dispatch.py` envia mensagem/foto com preço, economia, marketplace, link afiliado e link do Compra de Boa.
+- `.github/workflows/garimpeiro-telegram.yml` agenda a distribuição a cada 15 minutos.
+- Secrets necessários: `GARIMPEIRO_API_URL`, `GARIMPEIRO_ADMIN_TOKEN`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`.
+- O agendamento só executa a partir do branch padrão do GitHub; em branch/PR, usar `workflow_dispatch`.
+
+### Limites de implantação
+O painel e as rotas administrativas continuam protegidos para Cloudflare Pages Preview. O código de publicação e distribuição está preparado, mas a ativação real exige aplicar as migrations no D1 correto, configurar secrets/bindings e promover o PR/deployment de forma controlada. Nenhum envio real ao Telegram ou publicação em produção é afirmado sem essas configurações.
