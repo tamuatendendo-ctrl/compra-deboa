@@ -15,6 +15,7 @@ function preview(request, env) {
 }
 function auth(r,e){return Boolean(e.ADMIN_TOKEN)&&r.headers.get("authorization")===`Bearer ${e.ADMIN_TOKEN}`}
 function idFrom(m,v){try{let u=new URL(v),c=M[m];if(u.protocol!=="https:"||!c?.hosts.includes(u.hostname.toLowerCase()))return null;let x=decodeURIComponent(u.pathname).match(c.re);if(!x)return null;let id=m==="shopee"?(x[1]||x[2]):x[1];return m==="mercado-livre"?id.toUpperCase().replace("-",""):id.toUpperCase()}catch{return null}}
+function affiliateExternalId(m,v,catalogId){try{if(m!=="mercado-livre")return catalogId;const u=new URL(v);const filters=u.searchParams.get("pdp_filters")||"";const match=filters.match(/item_id:?\s*(MLB-?\d{6,})/i);const candidate=(match?.[1]||u.searchParams.get("wid")||"").toUpperCase().replace("-","");return /^MLB\d{6,}$/.test(candidate)?candidate:catalogId}catch{return catalogId}}
 function affiliateAllowed(m,v){try{let u=new URL(v);if(u.protocol!=="https:")return false;let h={amazon:["link.amazon","amzn.to","amazon.com.br","www.amazon.com.br"],"mercado-livre":["meli.la","mercadolivre.com.br","www.mercadolivre.com.br","produto.mercadolivre.com.br"],shopee:["s.shopee.com.br","shopee.com.br","www.shopee.com.br"]};return h[m]?.includes(u.hostname.toLowerCase())||false}catch{return false}}
 export async function onRequestPost({request,env}){
  if(!adminHostAllowed(request,env))return json({error:"preview_only"},403);if(!auth(request,env))return json({error:"unauthorized"},401);if(!env.DB)return json({error:"database_unavailable"},503);
@@ -22,16 +23,16 @@ export async function onRequestPost({request,env}){
  let m=String(b.marketplace||""),ownerConfirmed=b.affiliate_owner_confirmed===true,title=String(b.title||"").trim(),eid=String(b.external_id||"").trim().toUpperCase(),purl=String(b.product_url||""),imageUrl=String(b.image_url||""),aurl=String(b.affiliate_url||""),seller=String(b.seller||"").trim(),price=Number(String(b.current_price||"").replace(",",".")),originalPrice=Number(String(b.original_price||"").replace(",",".")),ship=Number(String(b.shipping_price||"0").replace(",","."));
  if(!M[m])return json({error:"invalid_marketplace"},400);if(title.length<4||title.length>300)return json({error:"invalid_title"},400);if(!eid||eid.length>80||idFrom(m,purl)!==eid)return json({error:"product_url_id_mismatch"},400);if(!affiliateAllowed(m,aurl))return json({error:"affiliate_url_host_not_allowed"},400);if(!ownerConfirmed)return json({error:"affiliate_owner_confirmation_required"},400);if(!Number.isFinite(price)||price<=0||!Number.isFinite(originalPrice)||originalPrice<=price||!Number.isFinite(ship)||ship<0)return json({error:"invalid_price_or_reference_price"},400);if(seller.length>160)return json({error:"invalid_seller"},400);if(imageUrl){try{const image=new URL(imageUrl);if(image.protocol!=="https:"||image.username||image.password||imageUrl.length>2048)return json({error:"invalid_image_url"},400)}catch{return json({error:"invalid_image_url"},400)}}
  let leadId=String(b.lead_id||"");if(!/^[a-f0-9]{64}$/.test(leadId))return json({error:"invalid_lead_id"},400);
- let key=m+":"+eid;
+ let key=m+":"+eid;const affiliateId=affiliateExternalId(m,purl,eid);
  try{
   if(!await env.DB.prepare("SELECT lead_id FROM discovery_leads WHERE lead_id=?").bind(leadId).first())return json({error:"lead_not_found"},404);
   await env.DB.prepare(`INSERT INTO products(product_key,marketplace,external_id,title,product_url,image_url,seller_name,active,last_seen_at) VALUES(?,?,?,?,?,?,?,1,datetime('now')) ON CONFLICT(product_key) DO UPDATE SET title=excluded.title,product_url=excluded.product_url,image_url=COALESCE(excluded.image_url,products.image_url),seller_name=excluded.seller_name,last_seen_at=datetime('now'),active=1`).bind(key,m,eid,title,purl,imageUrl||null,seller||null).run();
   let existing=await env.DB.prepare("SELECT id,affiliate_url FROM affiliate_links WHERE product_key=?").bind(key).first();
   if(existing&&existing.affiliate_url!==aurl)return json({error:"affiliate_link_already_registered",existing_link_id:existing.id},409);
   if(existing) {
-    await env.DB.prepare("UPDATE affiliate_links SET affiliate_owner_confirmed=1, updated_at=datetime('now') WHERE id=?").bind(existing.id).run();
+    await env.DB.prepare("UPDATE affiliate_links SET external_id=?,affiliate_owner_confirmed=1, updated_at=datetime('now') WHERE id=?").bind(affiliateId,existing.id).run();
   } else {
-    await env.DB.prepare("INSERT INTO affiliate_links(product_key,marketplace,external_id,affiliate_url,source,verification_status,affiliate_owner_confirmed) VALUES(?,?,?,?,'manual','pending',1)").bind(key,m,eid,aurl).run();
+    await env.DB.prepare("INSERT INTO affiliate_links(product_key,marketplace,external_id,affiliate_url,source,verification_status,affiliate_owner_confirmed) VALUES(?,?,?,?,'manual','pending',1)").bind(key,m,affiliateId,aurl).run();
   }
   await env.DB.prepare("INSERT INTO price_observations(product_key,price,original_price,shipping_price,final_price,availability,source) VALUES(?,?,?,?,?,'in_stock','manual_marketplace_check')").bind(key,price,originalPrice,ship,price+ship).run();
   await env.DB.prepare("UPDATE marketplace_match_tasks SET status='candidate_registered',candidate_product_key=?,updated_at=datetime('now') WHERE lead_id=? AND marketplace=?").bind(key,leadId,m).run();
