@@ -112,14 +112,14 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
     """Resolve lojas para um único resultado Shopping; nunca percorre mais de um produto."""
     page_token = str(shopping_item.get("immersive_product_page_token") or "").strip()
     product_id = str(shopping_item.get("product_id") or "").strip()
-    if product_id:
-        # A API Google Product agrega lojas do produto; offers=true amplia os dados
-        # de ofertas retornados sem adicionar uma terceira consulta.
-        params = {"engine": "google_product", "product_id": product_id, "offer_view": "true", "offers": "true", "gl": "br", "hl": "pt"}
-        stats["product_details_identifier"] = "product_id"
-    elif page_token:
+    if page_token:
+        # O token identifica a oferta/variante exata e é aceito pela Google Product API.
         params = {"engine": "google_product", "page_token": page_token, "offers": "true", "gl": "br", "hl": "pt"}
         stats["product_details_identifier"] = "page_token"
+    elif product_id:
+        # Fallback para produtos sem token de oferta.
+        params = {"engine": "google_product", "product_id": product_id, "offer_view": "true", "offers": "true", "gl": "br", "hl": "pt"}
+        stats["product_details_identifier"] = "product_id"
     else:
         stats.update({
             "product_details_status": "skipped_missing_product_identifier",
@@ -374,9 +374,9 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
             else:
                 marketplace_rank = 3
             # Prefere oferta exata (page_token) e título com maior especificidade.
-            has_product_id = 0 if str(item.get("product_id") or "").strip() else 1
+            has_page_token = 0 if str(item.get("immersive_product_page_token") or "").strip() else 1
             title_quality = -len(normalize_title(str(item.get("title") or "")).split())
-            return (marketplace_rank, has_product_id, title_quality)
+            return (marketplace_rank, has_page_token, title_quality)
         identified_items.sort(key=detail_priority)
         detail_item = identified_items[0] if identified_items else None
         if detail_item is not None:

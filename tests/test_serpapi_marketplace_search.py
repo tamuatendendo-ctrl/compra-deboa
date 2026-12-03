@@ -241,11 +241,10 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(open_url.call_count, 2)
         query = parse_qs(urlsplit(open_url.call_args_list[1].args[0].full_url).query)
         self.assertEqual(query["engine"], ["google_product"])
-        self.assertEqual(query["product_id"], ["111"])
+        self.assertEqual(query["page_token"], ["exact-token"])
         self.assertEqual(query["offers"], ["true"])
-        self.assertEqual(query["offer_view"], ["true"])
-        self.assertNotIn("page_token", query)
-        self.assertEqual(diagnostics["product_details_identifier"], "product_id")
+        self.assertNotIn("product_id", query)
+        self.assertEqual(diagnostics["product_details_identifier"], "page_token")
         self.assertEqual(diagnostics["total_serpapi_queries"], 2)
 
     def test_skips_product_details_when_shopping_already_returns_marketplace_candidates(self):
@@ -312,9 +311,8 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         query = parse_qs(urlsplit(open_url.call_args_list[1].args[0].full_url).query)
         self.assertEqual(open_url.call_count, 2)
         self.assertEqual(query["engine"], ["google_product"])
-        self.assertEqual(query["product_id"], ["amazon-product"])
+        self.assertEqual(query["page_token"], ["amazon-exact-offer"])
         self.assertEqual(query["offers"], ["true"])
-        self.assertEqual(query["offer_view"], ["true"])
         self.assertEqual(diagnostics["product_details_source_label"], "Amazon.com.br - Retail")
 
 
