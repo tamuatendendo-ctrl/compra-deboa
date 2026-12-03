@@ -87,7 +87,7 @@ def _meta_product_offer(html: str, url: str, marketplace: str, external_id: str,
         "product:availability", "og:availability", "availability", "itemprop:availability"
     ) if values.get(key)), "")
     availability_token = re.sub(r"[^a-z]", "", availability.lower().split("/")[-1])
-    if not price or currency.upper() != "BRL" or availability_token not in {"instock", "in"}:
+    if not price or currency.upper() != "BRL" or availability_token != "instock":
         return None
     title = values.get("og:title") or values.get("twitter:title") or " ".join(parser.title_parts) or fallback_title
     return {
