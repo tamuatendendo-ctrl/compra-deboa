@@ -1,4 +1,4 @@
-import { adminHostAllowed } from "./_access.js";
+import { adminHostAllowed } from "../../../lib/admin_access.js";
 import { evaluateObservedOffer } from "../../../scripts/offer_evaluator.js";
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
