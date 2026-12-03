@@ -7,6 +7,15 @@ from marketplace_candidate_match import assess_marketplace_candidate
 
 
 class MarketplaceCandidateMatchTests(unittest.TestCase):
+    def test_promotional_price_does_not_reduce_product_identity_score(self):
+        result = assess_marketplace_candidate(
+            "Tênis Smash V2 Puma por R$ 229,99",
+            "Tênis Puma Smash v2 | Amazon.com.br",
+        )
+        self.assertEqual(result["status"], "strong_candidate")
+        self.assertEqual(result["score"], 100)
+        self.assertNotIn("229", result["missing_tokens"])
+
     def test_same_model_and_variant_is_strong_candidate_not_confirmed(self):
         result = assess_marketplace_candidate(
             "Panela de Arroz Philco PPAE01 1,6L 220V",
