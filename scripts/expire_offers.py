@@ -1,12 +1,8 @@
 #!/usr/bin/env python3
-"""Expira ofertas vencidas no ambiente Preview do Cloudflare Pages.
+"""Expira ofertas vencidas no ambiente Compra de Boa selecionado.
 
-Variáveis obrigatórias:
-  GARIMPEIRO_API_URL=https://<preview>.compra-deboa.pages.dev
-  GARIMPEIRO_ADMIN_TOKEN=<secret ADMIN_TOKEN>
-
-O destino é restrito a previews *.compra-deboa.pages.dev para impedir execução
-acidental contra o domínio de produção.
+GARIMPEIRO_API_URL aceita um subdomínio HTTPS de Preview ou https://compradeboa.com.
+A API de produção permanece bloqueada até GARIMPEIRO_PRODUCTION_ENABLED=true.
 """
 import json
 import os
@@ -14,14 +10,11 @@ import urllib.parse
 import urllib.request
 
 
-def validate_preview_url(base_url):
+def validate_api_url(base_url):
     parsed = urllib.parse.urlsplit(base_url)
-    return (
-        parsed.scheme == "https"
-        and bool(parsed.hostname and parsed.hostname.endswith(".compra-deboa.pages.dev"))
-        and not parsed.username
-        and not parsed.password
-    )
+    host = (parsed.hostname or "").lower()
+    allowed_host = (host.endswith(".compra-deboa.pages.dev") and host != "compra-deboa.pages.dev") or host == "compradeboa.com"
+    return parsed.scheme == "https" and allowed_host and not parsed.username and not parsed.password and parsed.port in (None, 443)
 
 
 def expire_offers(base_url, token):
@@ -44,8 +37,8 @@ def main():
     token = os.environ.get("GARIMPEIRO_ADMIN_TOKEN", "").strip()
     if not base_url or not token:
         raise SystemExit("Defina GARIMPEIRO_API_URL e GARIMPEIRO_ADMIN_TOKEN.")
-    if not validate_preview_url(base_url):
-        raise SystemExit("A expiração agendada aceita somente URLs HTTPS de preview *.compra-deboa.pages.dev.")
+    if not validate_api_url(base_url):
+        raise SystemExit("GARIMPEIRO_API_URL precisa ser HTTPS em um Preview Pages ou em https://compradeboa.com.")
 
     result = expire_offers(base_url, token)
     print(f"Ofertas expiradas nesta execução: {int(result.get('expired', 0))}")
