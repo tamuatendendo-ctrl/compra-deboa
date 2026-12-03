@@ -21,10 +21,10 @@ class ExpireOffersCliTests(unittest.TestCase):
         self.assertIn("Ofertas expiradas nesta execução: 4", output.getvalue())
         self.assertIn("Nenhuma oferta foi aprovada ou publicada.", output.getvalue())
 
-    def test_rejects_production_domain(self):
-        self.assertFalse(expire_offers.validate_preview_url("https://compradeboa.com"))
-        self.assertFalse(expire_offers.validate_preview_url("https://evil.example"))
-        self.assertTrue(expire_offers.validate_preview_url("https://preview.compra-deboa.pages.dev"))
+    def test_accepts_preview_and_production_but_rejects_untrusted_hosts(self):
+        self.assertTrue(expire_offers.validate_api_url("https://compradeboa.com"))
+        self.assertFalse(expire_offers.validate_api_url("https://evil.example"))
+        self.assertTrue(expire_offers.validate_api_url("https://preview.compra-deboa.pages.dev"))
 
 
 if __name__ == "__main__":
