@@ -1,3 +1,4 @@
+import { adminTokenAuthorized, normalizedAdminToken } from "../../../../lib/admin_auth.js";
 import { adminHostAllowed } from "../../../../lib/admin_access.js";
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
@@ -15,10 +16,9 @@ function cookieValue(request) {
 export async function onRequestGet({ request, env }) {
   if (!adminHostAllowed(request, env)) return json({ error: "admin_host_disabled" }, 403);
   const session = cookieValue(request);
-  if (!env.ADMIN_TOKEN) return json({ authenticated: false }, 401);
+  if (!normalizedAdminToken(env)) return json({ authenticated: false }, 401);
   if (!session) {
-    const authorization = request.headers.get("authorization") || "";
-    return authorization === "Bearer " + env.ADMIN_TOKEN
+    return adminTokenAuthorized(request, env)
       ? json({ authenticated: true })
       : json({ authenticated: false }, 401);
   }
