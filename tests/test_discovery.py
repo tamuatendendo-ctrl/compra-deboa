@@ -17,7 +17,15 @@ class DiscoveryTests(unittest.TestCase):
         self.assertIsNone(parse_brl_price("sem preço"))
         self.assertEqual(parse_brl_price("R$ 269,90 em 6x R$ 44,98"), 269.90)
         self.assertIsNone(parse_brl_price("Compre R$ 200,00 na loja e ganhe até R$ 40,00 de desconto no frete"))
+        self.assertIsNone(parse_brl_price("Compre R$ 200,00 na loja e ganhe até R$ 40,00 de desconto no frete"))
         self.assertIsNone(parse_brl_price("6x R$ 44,98"))
+    def test_tavily_query_uses_clean_product_identity(self):
+        from scripts.tavily_marketplace_search import build_query
+        query = build_query("Panela Philco PPAE01 220V por R$ 85,40 no Pix")
+        self.assertEqual(query, "Panela Philco PPAE01 220V")
+        self.assertNotIn("R$", query)
+        self.assertNotIn("Pix", query)
+
     def test_jsonld_product_to_observation(self):
         html = """<script type="application/ld+json">{"@type":"Product","name":"Mouse Gamer","sku":"B0ABC12345","url":"https://www.amazon.com.br/dp/B0ABC12345","offers":{"price":"89.90","priceCurrency":"BRL","availability":"https://schema.org/InStock"}}</script>"""
         product = extract_jsonld_products(html)[0]
