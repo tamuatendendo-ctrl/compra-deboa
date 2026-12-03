@@ -1,3 +1,4 @@
+import { adminHostAllowed } from "./_access.js";
 import { evaluateObservedOffer } from "../../../scripts/offer_evaluator.js";
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
@@ -5,13 +6,13 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
   headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
 });
 
-function previewOnly(request) {
+function previewOnly(request, env) {
   try {
     const hostname = new URL(request.url).hostname.toLowerCase();
-    return hostname.endsWith(".compra-deboa.pages.dev") && hostname !== "compra-deboa.pages.dev";
-  } catch {
-    return false;
-  }
+    const isPreview = hostname.endsWith(".compra-deboa.pages.dev") && hostname !== "compra-deboa.pages.dev";
+    const isProduction = hostname === "compradeboa.com" && env?.GARIMPEIRO_PRODUCTION_ENABLED === "true";
+    return isPreview || isProduction;
+  } catch { return false; }
 }
 
 function authorized(request, env) {
@@ -22,7 +23,7 @@ function authorized(request, env) {
 // Avalia observações recentes e grava somente candidate/pending_affiliate/approved.
 // Não publica, não altera links afiliados e não cria eventos de publicação.
 export async function onRequestPost({ request, env }) {
-  if (!previewOnly(request)) return json({ error: "preview_only" }, 403);
+  if (!adminHostAllowed(request, env)) return json({ error: "preview_only" }, 403);
   if (!authorized(request, env)) return json({ error: "unauthorized" }, 401);
   if (!env.DB) return json({ error: "database_unavailable" }, 503);
 
