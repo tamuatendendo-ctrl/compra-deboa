@@ -1,5 +1,5 @@
 import unittest
-from urllib.parse import unquote, urlsplit, parse_qs
+from urllib.parse import unquote_plus, urlsplit, parse_qs
 from scripts.marketplace_search_tasks import build_tasks
 
 class MarketplaceSearchTaskTests(unittest.TestCase):
@@ -31,7 +31,7 @@ class MarketplaceSearchTaskTests(unittest.TestCase):
             elif marketplace == "shopee":
                 query=parse_qs(urlsplit(url).query)["keyword"][0]
             else:
-                query=unquote(urlsplit(url).path.rsplit("/",1)[-1])
+                query=unquote_plus(urlsplit(url).path.rsplit("/",1)[-1])
             self.assertEqual(query, "Panela de Arroz Elétrica Philco 5 Xícaras 1,6L PPAE01 220V")
             self.assertNotIn("85,40", query)
             self.assertNotIn("Pix", query)
