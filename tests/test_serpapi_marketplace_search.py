@@ -26,6 +26,10 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
             "Geladeira HQ HQ230RDFS",
         )
         self.assertEqual(
+            build_query("Geladeira HQ defrost 290 litros branca HQ-290RDF por R$ 1.769"),
+            "Geladeira HQ 290RDF",
+        )
+        self.assertEqual(
             build_query("Notebook Samsung Galaxy Book4 16GB RAM 512GB SSD"),
             "Notebook Samsung Galaxy Book4",
         )
