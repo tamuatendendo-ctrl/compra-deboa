@@ -1,3 +1,4 @@
+import { normalizedAdminToken } from "../../../../lib/admin_auth.js";
 import { adminHostAllowed } from "../../../../lib/admin_access.js";
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {
   status,
@@ -17,10 +18,11 @@ function previewOnly(request, env) {
   }
 export async function onRequestPost({ request, env }) {
   if (!adminHostAllowed(request, env)) return json({ error: "preview_only" }, 403);
-  if (!env.ADMIN_TOKEN || !env.DB) return json({ error: "session_service_unavailable" }, 503);
+  const adminToken = normalizedAdminToken(env);
+  if (!adminToken || !env.DB) return json({ error: "session_service_unavailable" }, 503);
   let body;
   try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
-  if (typeof body.token !== "string" || body.token !== env.ADMIN_TOKEN) return json({ error: "unauthorized" }, 401);
+  if (typeof body.token !== "string" || body.token.trim() !== adminToken) return json({ error: "unauthorized" }, 401);
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   const session = hex(bytes);
   const sessionHash = await digest(session);
