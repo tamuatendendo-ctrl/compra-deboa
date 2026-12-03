@@ -82,6 +82,29 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(results[0]["source"], "serpapi-google-shopping")
         self.assertTrue(all(item["status"] == "search_result_candidate" for item in results))
 
+    def test_reports_filter_reasons_without_exposing_product_urls(self):
+        payload = {"shopping_results": [
+            {"title": "Produto Amazon", "product_link": "https://www.amazon.com.br/dp/B0ABCDE123"},
+            {"title": "Resultado Google", "product_link": "https://www.google.com/shopping/product/123"},
+            {"title": "Sem destino"},
+            {"product_link": "https://www.amazon.com.br/dp/B0ABCDE124"},
+            {"title": "Link sem identificador", "product_link": "https://www.amazon.com.br/resultado"},
+        ]}
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+        diagnostics = {}
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", return_value=response):
+            results = search_candidates("Produto Amazon", "test-key", diagnostics=diagnostics)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(diagnostics["raw_shopping_results"], 5)
+        self.assertEqual(diagnostics["accepted_marketplace_results"], 1)
+        self.assertEqual(diagnostics["rejected_non_marketplace_or_indirect_url"], 1)
+        self.assertEqual(diagnostics["rejected_missing_url"], 1)
+        self.assertEqual(diagnostics["rejected_missing_title"], 1)
+        self.assertEqual(diagnostics["rejected_invalid_marketplace_identity"], 1)
+        self.assertEqual(diagnostics["marketplace_hosts_seen"], {"www.amazon.com.br": 2})
+        self.assertNotIn("url", diagnostics)
+
     def test_deduplicates_same_direct_product(self):
         payload = {"shopping_results": [
             {"title": "Notebook Samsung Galaxy Book4", "product_link": "https://www.amazon.com.br/dp/B0ABCDE123?tag=one", "price": "R$ 2.999,90"},
