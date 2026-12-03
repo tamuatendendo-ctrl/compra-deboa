@@ -280,7 +280,8 @@
     $("count-approved").textContent = (offers.offers || []).filter(x => x.status === "approved").length;
     $("count-candidate").textContent = (offers.offers || []).filter(x => x.status === "candidate").length;
     $("count-pending").textContent = links.count ?? 0;
-    $("count-leads").textContent = leadsError ? "—" : (leads.count ?? 0);\n    $("count-published").textContent = (offers.offers || []).filter(x => x.status === "published").length;
+    $("count-leads").textContent = leadsError ? "—" : (leads.count ?? 0);
+    $("count-published").textContent = (offers.offers || []).filter(x => x.status === "published").length;
     const offerBody = $("offers-body"); offerBody.replaceChildren();
     if (!(offers.offers || []).length) {
       const tr=document.createElement("tr"); cell(tr,"Nenhuma oferta na página consultada."); offerBody.appendChild(tr);
