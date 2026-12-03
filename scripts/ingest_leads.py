@@ -12,12 +12,9 @@ from pathlib import Path
 def validate_api_url(base_url):
     parsed = urllib.parse.urlsplit(base_url)
     host = (parsed.hostname or "").lower()
-    return (
-        parsed.scheme == "https" and host.endswith(".compra-deboa.pages.dev")
-        and host != "compra-deboa.pages.dev"
-        and not parsed.username and not parsed.password
-        and parsed.port in (None, 443)
-    )
+    preview_host = host.endswith(".compra-deboa.pages.dev") and host != "compra-deboa.pages.dev"
+    production_host = host == "compradeboa.com"
+    return parsed.scheme == "https" and (preview_host or production_host) and not parsed.username and not parsed.password and parsed.port in (None, 443)
 
 
 def api_post(base_url, token, leads):
@@ -46,7 +43,7 @@ def main(argv=None):
     if not base_url or not token:
         raise SystemExit("Defina GARIMPEIRO_API_URL e GARIMPEIRO_ADMIN_TOKEN.")
     if not validate_api_url(base_url):
-        raise SystemExit("GARIMPEIRO_API_URL precisa ser HTTPS em um subdomínio Pages Preview.")
+        raise SystemExit("GARIMPEIRO_API_URL precisa ser HTTPS em um subdomínio Pages Preview ou em https://compradeboa.com.")
     try:
         leads = json.loads(Path(args.input).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
