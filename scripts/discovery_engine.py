@@ -283,6 +283,10 @@ def parse_brl_price(value):
         # Desconto no frete/cupom não é preço do item.
         if re.match(r"\s*(?:de\s+)?desconto\s+no\s+frete", after, re.I):
             continue
+        if re.match(r"\s+na\s+loja\s+e\s+ganhe", after, re.I):
+            continue
+        if re.search(r"\bcompre\s*$", before, re.I):
+            continue
         if re.search(r"\b(?:frete|envio)\b", before[-35:], re.I):
             continue
         valid_currency_matches.append(match)
