@@ -15,6 +15,9 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(parse_brl_price("Notebook ASUS TUF A16 Ryzen 7 RTX 4050 16 GB 512 GB SSD 144 Hz por R$ 7.506,28"), 7506.28)
         self.assertEqual(parse_brl_price("Notebook RTX 3050 16GB 512GB SSD 144 Hz"), None)
         self.assertIsNone(parse_brl_price("sem preço"))
+        self.assertEqual(parse_brl_price("R$ 269,90 em 6x R$ 44,98"), 269.90)
+        self.assertIsNone(parse_brl_price("Compre R$ 200,00 na loja e ganhe até R$ 40,00 de desconto no frete"))
+        self.assertIsNone(parse_brl_price("6x R$ 44,98"))
     def test_jsonld_product_to_observation(self):
         html = """<script type="application/ld+json">{"@type":"Product","name":"Mouse Gamer","sku":"B0ABC12345","url":"https://www.amazon.com.br/dp/B0ABC12345","offers":{"price":"89.90","priceCurrency":"BRL","availability":"https://schema.org/InStock"}}</script>"""
         product = extract_jsonld_products(html)[0]
