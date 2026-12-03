@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Envia leads descobertos para a fila administrativa do Garimpeiro no Preview."""
+"""Envia leads descobertos para a fila administrativa do Garimpeiro no ambiente selecionado."""
 import argparse
 import json
 import os
@@ -26,7 +26,7 @@ def api_post(base_url, token, leads):
             "Authorization": "Bearer " + token,
             "Content-Type": "application/json",
             "Accept": "application/json",
-            "User-Agent": "Garimpeiro-Preview-Ingest/1.0",
+            "User-Agent": "Garimpeiro-Ingest/1.0",
         },
         method="POST",
     )
