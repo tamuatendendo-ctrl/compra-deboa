@@ -282,9 +282,21 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
                     "host": raw_host, "reason": reason, "assessment": product_assessment,
                 })
             continue
-        if (store_assessment.get("status") in {"variant_conflict", "low_relevance"}
-                and not store_assessment.get("related_candidate")) or store_assessment.get("missing_voltage"):
-            reason = "missing_required_variant" if store_assessment.get("missing_variant") or store_assessment.get("missing_voltage") else str(store_assessment.get("status"))
+        # O vendedor precisa estar oferecendo o mesmo item resolvido pelo Google
+        # Product. A flexibilidade vale entre a fonte e a alternativa, não entre
+        # a alternativa e os anúncios de lojas agregados na mesma página.
+        store_vs_product = assess_marketplace_candidate(product_title, store_title)
+        store_product_ok = (
+            store_vs_product.get("status") in {"strong_candidate", "manual_review"}
+            and not store_vs_product.get("variant_conflicts")
+            and not store_vs_product.get("missing_voltage")
+            and int(store_vs_product.get("score") or 0) >= 35
+        )
+        if not store_product_ok or (
+            store_assessment.get("status") == "variant_conflict"
+            or store_assessment.get("missing_voltage")
+        ):
+            reason = "store_product_mismatch" if not store_product_ok else "missing_required_variant"
             stats["product_details_rejected_stores"][reason] = stats["product_details_rejected_stores"].get(reason, 0) + 1
             if len(stats["product_details_rejected_store_samples"]) < 10:
                 stats["product_details_rejected_store_samples"].append({
