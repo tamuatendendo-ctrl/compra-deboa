@@ -183,7 +183,12 @@ def _detail_lookup_eligible(assessment: dict) -> bool:
     if assessment.get("status") == "strong_candidate":
         return True
     if assessment.get("related_candidate") is True:
-        return True
+        # Categoria isolada não basta: evita que um brinquedo "geladeira",
+        # por exemplo, seja tratado como alternativa a um refrigerador real.
+        # Exigimos ao menos duas âncoras lexicais e score mínimo para pagar
+        # a consulta de detalhes e apresentar uma alternativa ao usuário.
+        matched = assessment.get("matched_tokens") or []
+        return int(assessment.get("score") or 0) >= 25 and len(matched) >= 2
     if assessment.get("status") != "manual_review" or assessment.get("variant_conflicts"):
         return False
     if int(assessment.get("score") or 0) < 35:
@@ -588,7 +593,10 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
             else:
                 marketplace_rank = 2
             has_page_token = 0 if str(item.get("immersive_product_page_token") or "").strip() else 1
-            return (marketplace_rank, -int(assessment.get("score") or 0), has_page_token)
+            # Correspondência forte tem prioridade sobre alternativa relacionada.
+            # Dentro do mesmo nível, prioriza relevância textual antes do vendedor.
+            match_rank = 0 if assessment.get("status") == "strong_candidate" else 1
+            return (match_rank, -int(assessment.get("score") or 0), marketplace_rank, has_page_token)
         identified_items.sort(key=detail_priority)
         if identified_items:
             detail_item, shopping_assessment = identified_items[0]
