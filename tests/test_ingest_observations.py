@@ -37,7 +37,6 @@ class IngestObservationsTests(unittest.TestCase):
         self.assertTrue(ingest_observations.validate_api_url("https://preview.compra-deboa.pages.dev"))
         self.assertFalse(ingest_observations.validate_api_url("https://attacker.example"))
         self.assertTrue(ingest_observations.validate_api_url("https://compradeboa.com"))\n        self.assertFalse(ingest_observations.validate_api_url("http://compradeboa.com"))
-        self.assertFalse(ingest_observations.validate_api_url("http://compradeboa.com"))
 
 
 if __name__ == "__main__":
