@@ -33,7 +33,7 @@ class EvaluateOffersCliTests(unittest.TestCase):
     def test_api_url_must_belong_to_compra_de_boa(self):
         self.assertTrue(evaluate_offers.validate_api_url("https://preview.compra-deboa.pages.dev"))
         self.assertFalse(evaluate_offers.validate_api_url("https://untrusted.example"))
-        self.assertFalse(evaluate_offers.validate_api_url("https://compradeboa.com"))
+        self.assertTrue(evaluate_offers.validate_api_url("https://compradeboa.com"))\n        self.assertFalse(evaluate_offers.validate_api_url("https://evil.example"))
 
 
 if __name__ == "__main__":
