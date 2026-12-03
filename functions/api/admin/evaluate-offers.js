@@ -1,3 +1,4 @@
+import { adminTokenAuthorized } from "../../../lib/admin_auth.js";
 import { adminHostAllowed } from "../../../lib/admin_access.js";
 import { evaluateObservedOffer } from "../../../scripts/offer_evaluator.js";
 
@@ -15,10 +16,7 @@ function previewOnly(request, env) {
   } catch { return false; }
 }
 
-function authorized(request, env) {
-  return Boolean(env.ADMIN_TOKEN) &&
-    request.headers.get("authorization") === `Bearer ${env.ADMIN_TOKEN}`;
-}
+function authorized(request, env) { return adminTokenAuthorized(request, env); }
 
 // Avalia observações recentes e grava somente candidate/pending_affiliate/approved.
 // Não publica, não altera links afiliados e não cria eventos de publicação.
