@@ -1,0 +1,43 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from marketplace_candidate_match import assess_marketplace_candidate
+
+
+class MarketplaceCandidateMatchTests(unittest.TestCase):
+    def test_same_model_and_variant_is_strong_candidate_not_confirmed(self):
+        result = assess_marketplace_candidate(
+            "Panela de Arroz Philco PPAE01 1,6L 220V",
+            "Panela Elétrica Philco PPAE01 1,6L 220V",
+        )
+        self.assertEqual(result["status"], "strong_candidate")
+        self.assertFalse(result["is_confirmed_match"])
+
+    def test_voltage_conflict_blocks_strong_match(self):
+        result = assess_marketplace_candidate(
+            "Panela de Arroz Philco PPAE01 1,6L 220V",
+            "Panela Elétrica Philco PPAE01 1,6L 110V",
+        )
+        self.assertEqual(result["status"], "variant_conflict")
+        self.assertEqual(result["variant_conflicts"][0]["spec"], "voltage")
+
+    def test_capacity_conflict_blocks_strong_match(self):
+        result = assess_marketplace_candidate(
+            "Panela de Arroz Philco PPAE01 1,6L",
+            "Panela Elétrica Philco PPAE01 5L",
+        )
+        self.assertEqual(result["status"], "variant_conflict")
+
+    def test_unrelated_product_is_low_relevance(self):
+        result = assess_marketplace_candidate(
+            "Garrafa Squeeze Stitch Disney 670ML",
+            "Garrafa Azul Love 670ml Plástica Capricho",
+        )
+        self.assertEqual(result["status"], "low_relevance")
+        self.assertFalse(result["is_confirmed_match"])
+
+
+if __name__ == "__main__":
+    unittest.main()
