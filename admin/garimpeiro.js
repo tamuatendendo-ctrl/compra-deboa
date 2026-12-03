@@ -298,10 +298,16 @@
       linkCell(tr,item.affiliate_url,"Abrir afiliado");
       const actions=cell(tr,"");actions.className="actions";
       if(["candidate","pending_affiliate"].includes(item.status)&&item.affiliate_status==="verified"){
-        const approve=document.createElement("button");approve.textContent="Aprovar oferta";
+        const approve=document.createElement("button");approve.textContent="Aprovar e publicar";
         approve.addEventListener("click",async()=>{approve.disabled=true;try{
           await api("/api/admin/review-offer",{method:"POST",body:JSON.stringify({offer_id:item.offer_id,action:"approve"})});
-          setMessage("Oferta aprovada. Agora ela pode ser publicada no Compra de Boa.","success");await loadData();
+          try {
+            const result=await api("/api/admin/publish-offer",{method:"POST",body:JSON.stringify({offer_id:item.offer_id,expiration_hours:48})});
+            setMessage("Oferta aprovada e publicada no Compra de Boa. Distribuição Telegram adicionada à fila. Expira em "+result.expires_at+".","success");
+          } catch(publishError) {
+            setMessage("Oferta aprovada, mas a publicação falhou: "+publishError.message+". Ela permanece aprovada para nova tentativa.","error");
+          }
+          await loadData();
         }catch(error){setMessage("Não foi possível aprovar: "+error.message,"error");approve.disabled=false;}});
         actions.appendChild(approve);
       }
