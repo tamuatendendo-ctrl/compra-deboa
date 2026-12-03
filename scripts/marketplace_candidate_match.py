@@ -109,11 +109,17 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
     if source_voltage and candidate_voltage and source_voltage.isdisjoint(candidate_voltage):
         conflicts.append({"spec": "voltage", "source": sorted(source_voltage), "candidate": sorted(candidate_voltage)})
 
+    # Similaridade de palavras de categoria/função não prova identidade.
+    # Para ser candidato forte, exige âncora compartilhada de marca ou modelo.
+    shared_model = bool(source_models & candidate_models)
+    shared_brand = bool(source_brand and candidate_brand and source_brand == candidate_brand)
+    has_identity_anchor = shared_model or shared_brand
+
     if conflicts:
         status = "variant_conflict"
     elif missing_variant:
         status = "manual_review"
-    elif coverage >= 0.70 and len(matched) >= 2:
+    elif coverage >= 0.70 and len(matched) >= 2 and has_identity_anchor:
         status = "strong_candidate"
     elif coverage >= 0.35 and len(matched) >= 1:
         status = "manual_review"
