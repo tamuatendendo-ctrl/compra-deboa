@@ -17,6 +17,13 @@ import urllib.parse
 import urllib.request
 
 
+def validate_api_url(base_url):
+    parsed = urllib.parse.urlsplit(base_url)
+    host = (parsed.hostname or "").lower()
+    allowed_host = (host.endswith(".compra-deboa.pages.dev") and host != "compra-deboa.pages.dev") or host == "compradeboa.com"
+    return parsed.scheme == "https" and allowed_host and not parsed.username and not parsed.password and parsed.port in (None, 443)
+
+
 def api_request(base_url, token, path, payload=None):
     body = None if payload is None else json.dumps(payload).encode("utf-8")
     headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
@@ -33,10 +40,7 @@ def main():
     token = os.environ.get("GARIMPEIRO_ADMIN_TOKEN", "").strip()
     if not base_url or not token:
         raise SystemExit("Defina GARIMPEIRO_API_URL e GARIMPEIRO_ADMIN_TOKEN no ambiente.")
-    parsed_base = urllib.parse.urlsplit(base_url)
-    host = (parsed_base.hostname or "").lower()
-    allowed_host = (host.endswith(".compra-deboa.pages.dev") and host != "compra-deboa.pages.dev") or host == "compradeboa.com"
-    if parsed_base.scheme != "https" or not allowed_host or parsed_base.username or parsed_base.password or parsed_base.port not in (None, 443):
+    if not validate_api_url(base_url):
         raise SystemExit("GARIMPEIRO_API_URL precisa ser HTTPS em um Preview Pages ou em https://compradeboa.com.")
 
     counts = {"verified": 0, "invalid": 0, "pending": 0, "errors": 0}
