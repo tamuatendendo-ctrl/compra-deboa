@@ -315,7 +315,7 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
             "stores": [{
                 "name": "Amazon.com.br",
                 "title": "Air Fryer Oven Digital Inox WAP Prosdócimo WAOD3 220V",
-                "link": "https://www.amazon.com.br/dp/B0RELATED123",
+                "link": "https://www.amazon.com.br/dp/B0RELAT123",
                 "price": "R$ 599,90",
             }],
         }}
