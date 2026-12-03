@@ -72,7 +72,7 @@ Ele não cria, atualiza, verifica nem publica registros.
 ## 6. Executar a descoberta e confirmar ingestão
 
 1. Abra o PR #5 e aguarde o deployment Preview do Cloudflare Pages.
-2. Confirme que o smoke test retorna quatro verificações aprovadas.
+2. Confirme que o smoke test retorna cinco verificações aprovadas.
 3. No GitHub Actions, abra **Garimpeiro discovery (preview only)** e execute manualmente ou faça push de uma alteração no branch.
 4. Confira o artifact `garimpeiro-discovery-report` e os arquivos `summary.json`, `leads.json`, `observations.json` e `product_match_candidates.json`.
 5. Se os secrets estiverem configurados, o workflow enviará leads e observações estruturadas somente para o Preview.
