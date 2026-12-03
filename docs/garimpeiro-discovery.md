@@ -186,3 +186,6 @@ A última correção do teste de timestamps usa uma referência relativa ao rel�
 
 
 Os resultados de marketplace também recebem uma triagem textual conservadora de relevância. Ela compara tokens distintivos e especificações explícitas, sinaliza conflitos de tensão/capacidade e nunca marca um anúncio como correspondência confirmada; todos permanecem candidatos sujeitos a conferência.
+
+
+A busca auxiliar em marketplaces aceita apenas páginas de produto com identificador reconhecível (por exemplo, ASIN, ID de anúncio/listing ou ID de produto), descartando páginas genéricas de busca e páginas de desafio de segurança. Preço só é extraído quando o texto contém marcador explícito `R$`; números sem moeda ficam desconhecidos. A triagem também bloqueia conflito explícito de marca, modelo, especificações ou tensão, mesmo quando há especificações genéricas em comum.
