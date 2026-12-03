@@ -19,7 +19,8 @@ npx wrangler d1 execute compra-deboa-preview --remote --file=migrations/0001_gar
 npx wrangler d1 execute compra-deboa-preview --remote --file=migrations/0002_discovery_leads.sql
 npx wrangler d1 execute compra-deboa-preview --remote --file=migrations/0003_affiliate_owner_confirmation.sql
 npx wrangler d1 execute compra-deboa-preview --remote --file=migrations/0004_admin_sessions.sql
-npx wrangler d1 execute compra-deboa-preview --remote --file=migrations/0005_marketplace_match_tasks.sql\nnpx wrangler d1 execute compra-deboa-preview --remote --file=migrations/0006_publication_telegram.sql
+npx wrangler d1 execute compra-deboa-preview --remote --file=migrations/0005_marketplace_match_tasks.sql
+npx wrangler d1 execute compra-deboa-preview --remote --file=migrations/0006_publication_telegram.sql
 ```
 
 Se o banco tiver outro nome, substitua `compra-deboa-preview`. A ordem é obrigatória: as migrations 0003, 0004 e 0005 adicionam, respectivamente, a confirmação declaratória de titularidade do link, as sessões administrativas e a fila de correspondência por marketplace. Não pule nenhuma migration.
@@ -40,7 +41,9 @@ No GitHub, abra **Settings → Secrets and variables → Actions** e crie:
 |---|---|
 | `GARIMPEIRO_API_URL` | URL base HTTPS do deployment Preview, sem caminho, query ou barra final |
 | `GARIMPEIRO_ADMIN_TOKEN` | O mesmo valor de `ADMIN_TOKEN` do Pages Preview |
-| `GARIMPEIRO_ALLOWED_DOMAINS` | Domínios autorizados para coleta automatizada, separados por vírgula |\n| `TELEGRAM_BOT_TOKEN` | Token do bot criado no BotFather (somente GitHub Actions) |\n| `TELEGRAM_CHAT_ID` | ID do canal/grupo privado que receberá as ofertas |
+| `GARIMPEIRO_ALLOWED_DOMAINS` | Domínios autorizados para coleta automatizada, separados por vírgula |
+| `TELEGRAM_BOT_TOKEN` | Token do bot criado no BotFather (somente GitHub Actions) |
+| `TELEGRAM_CHAT_ID` | ID do canal/grupo privado que receberá as ofertas |
 
 Opcionalmente, configure:
 
