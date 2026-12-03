@@ -290,6 +290,13 @@ def parse_brl_price(value):
         if re.search(r"\b(?:frete|envio)\b", before[-35:], re.I):
             continue
         valid_currency_matches.append(match)
+    if len(valid_currency_matches) > 1:
+        last = valid_currency_matches[-1]
+        before_last = text[max(0, last.start() - 35):last.start()]
+        # Vários valores sem relação explícita "por R$" são ambíguos
+        # (Pix, preço cheio, parcelamento ou frete); não escolher um deles.
+        if not re.search(r"\bpor\s*$", before_last, re.I):
+            return None
     raw = valid_currency_matches[-1].group(1) if valid_currency_matches else None
     if currency_matches and not valid_currency_matches:
         return None
