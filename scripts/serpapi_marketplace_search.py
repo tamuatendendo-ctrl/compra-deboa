@@ -120,7 +120,7 @@ def _shopping_price_details(item: dict) -> tuple[float | None, str | None]:
         price = _explicit_brl_price(item.get("extracted_price"))
 
     installment_description = str(item.get("installments_description") or "")
-    installment_amount_text = re.sub(r"^\\s*\\d+\\s*x\\s*(?:de\\s*)?", "", installment_description, flags=re.I)
+    installment_amount_text = re.sub(r"^\s*\d+\s*x\s*(?:de\s*)?", "", installment_description, flags=re.I)
     installment_amount = _explicit_brl_price(installment_amount_text)
     try:
         duration = int(item.get("monthly_payment_duration") or 0)
