@@ -36,15 +36,20 @@ def build_query(title: str) -> str:
     return clean
 
 
-def _shopping_result_url(item: dict) -> str | None:
+def _shopping_result_url(item: dict) -> tuple[str | None, str]:
     # product_link é o destino comercial; link pode ser um redirect interno do Google.
+    saw_url = False
     for key in ("product_link", "link"):
         value = item.get(key)
-        parsed = urllib.parse.urlsplit(str(value or ""))
-        if parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password:
-            if _marketplace_for_host(parsed.hostname):
-                return str(value)
-    return None
+        if not value:
+            continue
+        saw_url = True
+        parsed = urllib.parse.urlsplit(str(value))
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+            continue
+        if _marketplace_for_host(parsed.hostname):
+            return str(value), "accepted"
+    return None, "non_marketplace_or_indirect_url" if saw_url else "missing_url"
 
 
 def _shopping_price(item: dict) -> float | None:
@@ -61,7 +66,7 @@ def _shopping_price(item: dict) -> float | None:
     return None
 
 
-def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]:
+def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: dict | None = None) -> list[dict]:
     """Executa uma consulta Google Shopping; aceita apenas links diretos dos 3 marketplaces."""
     if not api_key or not api_key.strip():
         raise ValueError("SERPAPI_API_KEY não configurada")
@@ -88,23 +93,45 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
 
     candidates, seen = [], set()
     shopping_results = payload.get("shopping_results", []) if isinstance(payload, dict) else []
+    stats = diagnostics if diagnostics is not None else {}
+    stats.update({
+        "raw_shopping_results": len(shopping_results),
+        "accepted_marketplace_results": 0,
+        "rejected_missing_title": 0,
+        "rejected_missing_url": 0,
+        "rejected_non_marketplace_or_indirect_url": 0,
+        "rejected_invalid_marketplace_identity": 0,
+        "rejected_security_or_captcha": 0,
+        "rejected_duplicate": 0,
+        "marketplace_hosts_seen": {},
+    })
     for item in shopping_results:
         if not isinstance(item, dict):
+            stats["rejected_non_marketplace_or_indirect_url"] += 1
             continue
-        url = _shopping_result_url(item)
         title_text = str(item.get("title") or "").strip()
-        if not url or not title_text:
+        if not title_text:
+            stats["rejected_missing_title"] += 1
+            continue
+        url, url_status = _shopping_result_url(item)
+        if not url:
+            stats["rejected_" + url_status] += 1
             continue
         parsed = urllib.parse.urlsplit(url)
-        marketplace = _marketplace_for_host(parsed.hostname or "")
+        host = (parsed.hostname or "").lower()
+        marketplace = _marketplace_for_host(host)
+        stats["marketplace_hosts_seen"][host] = stats["marketplace_hosts_seen"].get(host, 0) + 1
         identity = marketplace_identity(url, {})
         if not marketplace or not identity or identity[0] != marketplace or not identity[1]:
+            stats["rejected_invalid_marketplace_identity"] += 1
             continue
         normalized_title = normalize_title(title_text)
         if re.search(r"\b(?:seguranca|security|captcha|robot|resultado da busca|navegador|browser|verifique|humano|human)\b", normalized_title, re.I):
+            stats["rejected_security_or_captcha"] += 1
             continue
         normalized_url = canonical_url(url)
         if normalized_url in seen:
+            stats["rejected_duplicate"] += 1
             continue
         seen.add(normalized_url)
         # Shopping fornece preço estruturado, mas só o tratamos como BRL se o retorno
@@ -145,6 +172,7 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
             },
             "note": "Resultado do Google Shopping via SerpApi. Confirmar modelo, variante, vendedor, preço atual, frete e disponibilidade antes de cadastrar.",
         })
+        stats["accepted_marketplace_results"] += 1
     return candidates
 
 
@@ -170,9 +198,11 @@ def discover_one_rotating(leads: list[dict], api_key: str, rotation_seed: int = 
     pool = sorted(eligible, key=priority)[:10]
     lead = pool[rotation_seed % len(pool)]
     try:
-        results = search_candidates(lead["title"], api_key)
+        diagnostics = {}
+        results = search_candidates(lead["title"], api_key, diagnostics=diagnostics)
         return results, {
             "status": "ok", "queries": 1, "provider": "serpapi_google_shopping",
+            "diagnostics": diagnostics,
             "source_lead_id": lead.get("lead_id"), "source_lead_title": lead.get("title"),
             "eligible_leads": len(eligible), "qualified_leads": len(pool), "results": len(results),
         }
