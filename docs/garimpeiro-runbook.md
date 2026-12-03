@@ -19,7 +19,7 @@ npx wrangler d1 execute compra-deboa-preview --remote --file=migrations/0001_gar
 npx wrangler d1 execute compra-deboa-preview --remote --file=migrations/0002_discovery_leads.sql
 npx wrangler d1 execute compra-deboa-preview --remote --file=migrations/0003_affiliate_owner_confirmation.sql
 npx wrangler d1 execute compra-deboa-preview --remote --file=migrations/0004_admin_sessions.sql
-npx wrangler d1 execute compra-deboa-preview --remote --file=migrations/0005_marketplace_match_tasks.sql
+npx wrangler d1 execute compra-deboa-preview --remote --file=migrations/0005_marketplace_match_tasks.sql\nnpx wrangler d1 execute compra-deboa-preview --remote --file=migrations/0006_publication_telegram.sql
 ```
 
 Se o banco tiver outro nome, substitua `compra-deboa-preview`. A ordem é obrigatória: as migrations 0003, 0004 e 0005 adicionam, respectivamente, a confirmação declaratória de titularidade do link, as sessões administrativas e a fila de correspondência por marketplace. Não pule nenhuma migration.
@@ -40,7 +40,7 @@ No GitHub, abra **Settings → Secrets and variables → Actions** e crie:
 |---|---|
 | `GARIMPEIRO_API_URL` | URL base HTTPS do deployment Preview, sem caminho, query ou barra final |
 | `GARIMPEIRO_ADMIN_TOKEN` | O mesmo valor de `ADMIN_TOKEN` do Pages Preview |
-| `GARIMPEIRO_ALLOWED_DOMAINS` | Domínios autorizados para coleta automatizada, separados por vírgula |
+| `GARIMPEIRO_ALLOWED_DOMAINS` | Domínios autorizados para coleta automatizada, separados por vírgula |\n| `TELEGRAM_BOT_TOKEN` | Token do bot criado no BotFather (somente GitHub Actions) |\n| `TELEGRAM_CHAT_ID` | ID do canal/grupo privado que receberá as ofertas |
 
 Opcionalmente, configure:
 
@@ -86,3 +86,25 @@ Ele não cria, atualiza, verifica nem publica registros.
 - Confirmar a política comercial e os critérios de desconto antes de habilitar qualquer publicação.
 
 **Segurança:** não aplicar migrations no banco de produção, não configurar o binding Preview para apontar ao banco Production e não fazer merge do PR até a validação ponta a ponta estar concluída.
+
+
+## 8. Aprovar e publicar uma oferta no site
+
+1. No painel, abra o lead e localize o anúncio correspondente.
+2. Informe a URL pública da página do produto, imagem (opcional), preço atual, preço de referência e frete.
+3. Use os atalhos de portal de afiliados exibidos no próprio painel para gerar o link na sua conta; cole o link e confirme a titularidade.
+4. Registre o produto. O link aparece na fila de links afiliados.
+5. Clique em **Verificar**. O destino precisa apontar para o ID exato do produto cadastrado.
+6. A fila de ofertas passa a permitir **Aprovar oferta** quando a economia nominal for de pelo menos R$ 20, existir página de produto e o link estiver verificado.
+7. Clique em **Publicar no site**. A oferta é publicada por 48 horas por padrão e passa a aparecer na vitrine dinâmica em `/api/offers` e no site `https://compradeboa.com/`.
+8. A publicação cria automaticamente uma entrega pendente para o Telegram.
+
+O sistema não consulta checkout nem exige menor preço do mercado. A avaliação comercial usa o preço da página do produto e a economia nominal contra o preço de referência. A aprovação e a publicação são ações manuais no painel.
+
+## 9. Distribuição Telegram
+
+- O workflow `.github/workflows/garimpeiro-telegram.yml` consulta a fila a cada 15 minutos e também pode ser executado manualmente.
+- O script `scripts/telegram_dispatch.py` envia a imagem e os dados da oferta para o canal/grupo configurado e confirma a entrega na API.
+- É necessário criar o bot no BotFather, adicioná-lo como administrador do canal/grupo e configurar `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` nos GitHub Actions Secrets.
+- Enquanto o PR estiver em branch de desenvolvimento, execute o workflow por `workflow_dispatch`; o agendamento do GitHub Actions só passa a rodar quando o workflow estiver no branch padrão.
+- A fila e os endpoints administrativos permanecem restritos ao Preview nesta etapa. Para ativar em produção, é necessário aplicar a migration 0006 no D1 de produção, configurar o binding `DB`, o token administrativo e promover as rotas administrativas com a implantação controlada do PR.
