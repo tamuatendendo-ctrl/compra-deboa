@@ -304,7 +304,7 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(diagnostics["total_serpapi_queries"], 1)
         self.assertEqual(diagnostics["product_details_queries"], 0)
 
-    def test_does_not_spend_paid_detail_query_on_same_brand_but_different_model(self):
+    def test_allows_paid_detail_query_for_related_same_category_different_model(self):
         shopping_payload = {"shopping_results": [{
             "title": "Air Fryer Oven Digital Inox WAP Prosdócimo WAOD3",
             "source": "Amazon.com.br - Retail",
@@ -318,11 +318,10 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
                 "Air Fryer elétrica WAP Barbecue Heat 8 em 1 digital WC AB1030 (220V)",
                 "test-key", diagnostics=diagnostics,
             )
-        self.assertEqual(open_url.call_count, 1)
-        self.assertEqual(results, [])
-        self.assertEqual(diagnostics["product_details_queries"], 0)
-        self.assertEqual(diagnostics["product_details_status"], "skipped_no_matching_shopping_result")
-        self.assertGreaterEqual(diagnostics["shopping_results_skipped_before_detail"]["variant_conflict"], 1)
+        self.assertEqual(open_url.call_count, 2)
+        self.assertEqual(diagnostics["product_details_queries"], 1)
+        self.assertEqual(diagnostics["product_details_status"], "ok")
+        self.assertEqual(diagnostics["product_details_shopping_match_assessment"]["match_level"], "related")
 
     def test_allows_paid_lookup_for_manual_review_with_shared_exact_model_anchor(self):
         shopping_payload = {"shopping_results": [{
