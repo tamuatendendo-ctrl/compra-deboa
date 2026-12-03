@@ -395,6 +395,8 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
                 "title": source_title,
                 "link": "https://produto.mercadolivre.com.br/MLB-1234567890-notebook-asus-tuf",
                 "price": "R$ 6.999,00",
+                "original_price": "R$ 7.999,00",
+                "discount": "12% off",
             }],
         }}
         responses = []
