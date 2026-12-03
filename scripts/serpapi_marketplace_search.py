@@ -158,13 +158,16 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
     page_token = str(shopping_item.get("immersive_product_page_token") or "").strip()
     product_id = str(shopping_item.get("product_id") or "").strip()
     if page_token:
-        # O token identifica a oferta/variante exata e é aceito pela Google Product API.
-        params = {"engine": "google_product", "page_token": page_token, "offers": "true", "gl": "br", "hl": "pt"}
+        # O token de oferta exige o mecanismo Google Immersive Product.
+        # more_stores amplia a resposta de 3-5 para até 13 vendedores.
+        params = {"engine": "google_immersive_product", "page_token": page_token, "more_stores": "true", "gl": "br", "hl": "pt"}
         stats["product_details_identifier"] = "page_token"
+        stats["product_details_engine"] = "google_immersive_product"
     elif product_id:
-        # Fallback para produtos sem token de oferta.
-        params = {"engine": "google_product", "product_id": product_id, "offer_view": "true", "offers": "true", "gl": "br", "hl": "pt"}
+        # Fallback para produtos sem token de oferta: página geral do produto.
+        params = {"engine": "google_product", "product_id": product_id, "offer_view": "true", "gl": "br", "hl": "pt"}
         stats["product_details_identifier"] = "product_id"
+        stats["product_details_engine"] = "google_product"
     else:
         stats.update({
             "product_details_status": "skipped_missing_product_identifier",
