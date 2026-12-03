@@ -112,14 +112,15 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
     """Resolve lojas para um único resultado Shopping; nunca percorre mais de um produto."""
     page_token = str(shopping_item.get("immersive_product_page_token") or "").strip()
     product_id = str(shopping_item.get("product_id") or "").strip()
-    if product_id:
-        # product_id agrega as lojas que vendem o mesmo produto; page_token é
-        # mais específico para uma oferta/variante individual.
-        params = {"engine": "google_product", "product_id": product_id, "offer_view": "true", "gl": "br", "hl": "pt"}
-        stats["product_details_identifier"] = "product_id"
-    elif page_token:
-        params = {"engine": "google_product", "page_token": page_token, "gl": "br", "hl": "pt"}
+    if page_token:
+        # A API Immersive Product expande a lista de lojas (até 13) em uma
+        # única consulta e usa o token exato da oferta/variante do Shopping.
+        params = {"engine": "google_immersive_product", "page_token": page_token, "more_stores": "true", "gl": "br", "hl": "pt"}
         stats["product_details_identifier"] = "page_token"
+    elif product_id:
+        # Fallback quando o resultado não fornece token de oferta.
+        params = {"engine": "google_product", "product_id": product_id, "offer_view": "true", "offers": "true", "gl": "br", "hl": "pt"}
+        stats["product_details_identifier"] = "product_id"
     else:
         stats.update({
             "product_details_status": "skipped_missing_product_identifier",
