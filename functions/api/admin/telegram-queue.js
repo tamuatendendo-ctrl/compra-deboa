@@ -1,3 +1,4 @@
+import { adminHostAllowed } from "./_access.js";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 function preview(r){try{const h=new URL(r.url).hostname.toLowerCase();return h.endsWith(".compra-deboa.pages.dev")&&h!=="compra-deboa.pages.dev"}catch{return false}}
 function auth(r,e){return Boolean(e.ADMIN_TOKEN)&&r.headers.get("authorization")===`Bearer ${e.ADMIN_TOKEN}`}
