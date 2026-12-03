@@ -26,6 +26,7 @@ class TavilyMarketplaceSearchTests(unittest.TestCase):
             {"title": "Matéria sobre promoção", "url": "https://example.com/noticia", "content": "R$ 1,00"},
             {"title": "Página falsa", "url": "https://amazon.com.br.evil.example/dp/B0ABCDE123", "content": "R$ 1,00"},
             {"title": "Produto sem identificador na URL", "url": "https://www.amazon.com.br/s?k=notebook", "content": "Confira o produto"},
+            {"title": "Segurança — Mercado Livre", "url": "https://produto.mercadolivre.com.br/MLB-7665070666-notebook-exemplo-_JM", "content": "Verifique se você é humano"},
         ]}
         response = MagicMock()
         response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
