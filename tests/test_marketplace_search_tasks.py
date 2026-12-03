@@ -36,6 +36,28 @@ class MarketplaceSearchTaskTests(unittest.TestCase):
             self.assertNotIn("85,40", query)
             self.assertNotIn("Pix", query)
 
+    def test_skips_tavily_candidate_with_variant_conflict(self):
+        leads=[{
+            "lead_id":"c"*64,
+            "title":"Liquidificador Philips Walita RI2110 vermelho 220V",
+            "source":"tavily-search",
+            "product":{"title":"Liquidificador Philips Walita RI2110 vermelho 220V",
+                      "match_assessment":{"status":"variant_conflict","score":40}},
+            "match_assessment":{"status":"variant_conflict","score":40},
+        }]
+        self.assertEqual(build_tasks(leads),[])
+
+    def test_keeps_tavily_candidate_for_meaningful_manual_review(self):
+        leads=[{
+            "lead_id":"d"*64,
+            "title":"Notebook ASUS TUF A16",
+            "source":"tavily-search",
+            "product":{"title":"Notebook ASUS TUF A16",
+                      "match_assessment":{"status":"manual_review","score":45}},
+            "match_assessment":{"status":"manual_review","score":45},
+        }]
+        self.assertEqual(len(build_tasks(leads)),1)
+
     def test_empty_titles_are_ignored(self):
         self.assertEqual(build_tasks([{"title":" "},{}]),[])
 
