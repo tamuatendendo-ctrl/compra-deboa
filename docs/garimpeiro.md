@@ -42,10 +42,12 @@ Não se presume histórico anterior à implantação. A comparação de 30/90 di
 2. Cada link afiliado é associado a um único `product_key`; a URL também é única no banco. O catálogo atual pode ser importado para alimentar essa tabela.
 3. Links encurtados precisam ser resolvidos e comparados com o produto de destino. Formato de URL ou presença de um ID no caminho não bastam para confirmar a correspondência.
 4. Sem vínculo válido, a oferta recebe status `pending_affiliate` e aparece na fila de revisão manual com produto, preço, imagem e marketplace.
-5. Após inserir e verificar o link, a oferta volta ao fluxo de score/aprovação e pode ser publicada automaticamente.
-6. O cadastro de produto e a associação do link afiliado são etapas distintas. A descoberta externa não gera nem valida atribuição de afiliado.
+5. Após inserir e verificar o link, a oferta fica disponível para aprovação manual no painel.
+6. A aprovação exige página do produto, link afiliado verificado e economia nominal de pelo menos R$ 20.
+7. A publicação é acionada manualmente pelo operador; a oferta passa a aparecer na vitrine dinâmica e entra na fila Telegram.
+8. O cadastro de produto e a associação do link afiliado são etapas distintas. A descoberta externa não gera nem valida atribuição de afiliado.
 
-**Regra invariável:** a rotina de publicação deve bloquear qualquer oferta sem URL afiliada verificada. Não converter automaticamente um link comum de produto em link afiliado.
+**Regra invariável:** nunca publicar sem URL afiliada verificada, página do produto e aprovação manual. Não converter automaticamente um link comum de produto em link de afiliado.
 
 ## Segurança e operação
 - Nenhuma chave, token ou segredo deve ser versionado no Git.
@@ -92,12 +94,13 @@ Não se presume histórico anterior à implantação. A comparação de 30/90 di
 - O front-end consulta `GET /api/offers` depois de carregar o catálogo estático, acrescenta somente ofertas publicadas pela API e evita duplicar produto por chave/título. Se D1/API estiver indisponível ou não houver ofertas publicadas, a vitrine estática permanece funcionando como fallback. A validação ponta a ponta depende do D1 de preview.
 
 ## Motor de avaliação de ofertas
-O módulo `scripts/offer_engine.py` calcula preço final (incluindo frete e cupom), desconto contra referência, comparação com mediana do histórico, disponibilidade, reputação do vendedor e estado do link afiliado.
-- Política inicial conservadora: mínimo de 5 observações históricas, desconto mínimo de 15% contra referência e 10% contra mediana histórica, disponibilidade confirmada, score mínimo 70 e observação de preço com até 24 horas. Sem timestamp ou com dado vencido, não aprova.
-- Esses parâmetros são configuráveis por `OfferPolicy`; a idade do preço é informada por `latest_price_observation_age_hours`. Os thresholds são provisórios e devem ser calibrados com dados reais antes da ativação.
-- Sem histórico suficiente ou preço de referência, a oferta permanece `candidate`; sem link verificado, fica `pending_affiliate`.
-- O motor nunca publica diretamente: sempre retorna `publishable=false`. A publicação continua sujeita à API e às travas do banco.
-- Testes unitários cobrem descontos, frete/cupom, estoque, histórico e bloqueio de afiliado.
+Os módulos `scripts/offer_evaluator.js` e `scripts/offer_engine.py` calculam economia nominal entre preço de referência e preço atual, incluindo frete e cupom quando informados.
+- Critério comercial: economia nominal mínima de R$ 20.
+- Não exige histórico mínimo, comparação com menor preço do mercado, reputação do vendedor ou consulta ao checkout.
+- O timestamp da observação é usado apenas para sinalizar preço desatualizado; a aprovação final é manual no painel.
+- Sem link afiliado verificado, a oferta fica `pending_affiliate`; com link verificado, permanece `candidate` até aprovação humana.
+- O motor nunca publica diretamente: sempre retorna `publishable=false`. A publicação é uma ação explícita no painel.
+- Testes unitários cobrem economia nominal, frete/cupom, link afiliado e estados de revisão.
 
 ## Verificador de destino afiliado
 O módulo `scripts/affiliate_verifier.py` compara o ID externo esperado com o identificador encontrado na URL final já resolvida:
