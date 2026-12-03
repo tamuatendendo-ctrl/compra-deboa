@@ -1,3 +1,4 @@
+import { adminHostAllowed } from "../_access.js";
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
 });
@@ -12,6 +13,7 @@ function cookieValue(request) {
   return match ? match.slice(COOKIE.length + 1) : "";
 }
 export async function onRequestGet({ request, env }) {
+  if (!adminHostAllowed(request, env)) return json({ error: "admin_host_disabled" }, 403);
   const session = cookieValue(request);
   if (!env.ADMIN_TOKEN) return json({ authenticated: false }, 401);
   if (!session) {
