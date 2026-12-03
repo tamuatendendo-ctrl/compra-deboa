@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from product_identity import normalize_title
+from product_identity import identify_product, normalize_title
 
 _GENERIC = {
     "de", "da", "do", "das", "dos", "com", "para", "por", "em", "e",
@@ -35,8 +35,17 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
     missing = sorted(source_tokens - candidate_tokens)
     coverage = len(matched) / len(source_tokens) if source_tokens else 0.0
 
-    source_specs, candidate_specs = _specs(source_title), _specs(candidate_title)
+    source_identity = identify_product(source_title)
+    candidate_identity = identify_product(candidate_title)
     conflicts = []
+    source_brand, candidate_brand = source_identity.get("brand"), candidate_identity.get("brand")
+    if source_brand and candidate_brand and source_brand != candidate_brand:
+        conflicts.append({"spec": "brand", "source": source_brand, "candidate": candidate_brand})
+    source_models = set(source_identity.get("model_tokens") or [])
+    candidate_models = set(candidate_identity.get("model_tokens") or [])
+    if source_models and candidate_models and source_models.isdisjoint(candidate_models):
+        conflicts.append({"spec": "model", "source": sorted(source_models), "candidate": sorted(candidate_models)})
+    source_specs, candidate_specs = _specs(source_title), _specs(candidate_title)
     for unit, values in source_specs.items():
         other = candidate_specs.get(unit, [])
         # Comparar a ordem apenas quando ambos os títulos informam a mesma
