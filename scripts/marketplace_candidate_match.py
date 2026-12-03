@@ -166,7 +166,7 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
     source_category = category_family(source_title)
     candidate_category = category_family(candidate_title)
     same_category = bool(source_category and source_category == candidate_category)
-    related_candidate = bool(same_category and not any(x.get("spec") == "voltage" for x in conflicts))
+    related_candidate = bool(status != "strong_candidate" and same_category and not any(x.get("spec") == "voltage" for x in conflicts))
 
     # Similaridade de palavras de categoria/função não prova identidade.
     # Para ser candidato forte, exige âncora compartilhada de marca ou modelo.
