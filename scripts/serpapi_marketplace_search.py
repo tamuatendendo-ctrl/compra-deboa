@@ -487,17 +487,35 @@ def discover_one_rotating(leads: list[dict], api_key: str, rotation_seed: int = 
     eligible = [lead for lead in leads if str(lead.get("title") or "").strip()]
     if not eligible:
         return [], {"status": "no_eligible_leads", "queries": 0, "provider": "serpapi_google_shopping"}
-    # Prioriza leads com identidade comercial e especificações; alterna dentro dos 10 melhores.
+    # Quando existem leads com código de modelo comercial, prioriza esses itens.
+    # Isso evita gastar a consulta única em produtos genéricos sem identidade suficiente.
+    def has_specific_model_code(lead: dict) -> bool:
+        normalized = normalize_title(str(lead.get("title") or ""))
+        for token in normalized.split():
+            if len(token) < 4:
+                continue
+            if re.fullmatch(r"\d+(?:gb|tb|hz|w|v|mah|ml|mm|cm|l)|\d{3,4}[hup]|(?:ddr|lpddr)\d+|(?:rtx|gtx|rx)\d{3,4}", token):
+                continue
+            if re.fullmatch(r"[a-z]{2,8}\d[a-z0-9]*|\d{1,4}[a-z]{1,8}\d[a-z0-9]*", token):
+                return True
+        return False
+
     def priority(lead: dict) -> tuple:
         normalized = normalize_title(str(lead.get("title") or ""))
         score = 0
+        if has_specific_model_code(lead):
+            score += 12
         if re.search(r"\b[a-z]{2,}\b", normalized):
             score += 2
         if re.search(r"\b[a-z]{1,5}[- ]?\w*\d\w*\b", normalized):
             score += 4
         score += min(3, len(re.findall(r"\b\d+(?:[.,]\d+)?\s*(?:gb|tb|w|v|mah|hz|ml|l)\b", normalized)))
+        if lead.get("marketplace_hint"):
+            score += 1
         return (-score, str(lead.get("lead_id") or ""), str(lead.get("title") or ""))
-    pool = sorted(eligible, key=priority)[:10]
+
+    coded_leads = [lead for lead in eligible if has_specific_model_code(lead)]
+    pool = sorted(coded_leads or eligible, key=priority)[:10]
     lead = pool[rotation_seed % len(pool)]
     try:
         diagnostics = {}

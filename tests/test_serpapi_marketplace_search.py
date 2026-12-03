@@ -172,6 +172,16 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(status["source_lead_id"], "b")
 
 
+    def test_rotation_prefers_model_coded_leads_over_generic_products(self):
+        leads = [
+            {"lead_id": "generic", "title": "Air Fryer Oven Britânia 11L 8 funções 1800W painel digital"},
+            {"lead_id": "model", "title": "Air Fryer elétrica WAP Barbecue Heat WC AB1030 220V"},
+        ]
+        with patch("serpapi_marketplace_search.search_candidates", return_value=[]) as search:
+            _, status = discover_one_rotating(leads, "test-key", rotation_seed=0)
+        self.assertEqual(status["source_lead_id"], "model")
+        self.assertEqual(search.call_count, 1)
+
     def test_resolves_google_shopping_product_to_allowlisted_marketplace_stores_with_one_detail_query(self):
         shopping_payload = {
             "shopping_results": [{
