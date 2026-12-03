@@ -5,7 +5,7 @@ import re
 from html import unescape
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
-from discovery_engine import USER_AGENT, parse_brl_price, robots_allowed, safe_fetch, normalize_text, score_lead, classify_category, is_editorial_content, has_specific_product_identity
+from discovery_engine import parse_brl_price, robots_allowed, safe_fetch, normalize_text, score_lead, classify_category, is_product_promotion_candidate
 
 BASE = "https://gatry.com"
 LISTING = BASE + "/promocoes"
@@ -79,9 +79,7 @@ def collect_gatry(timeout=15):
             continue
         currency_match = re.search(r"R\$\s*([0-9.]+(?:,[0-9]{2})?)", context, re.I)
         price = parse_brl_price(currency_match.group(0)) if currency_match else None
-        if (price is None or is_editorial_content(title, context)
-                or classify_category(title) == "outros"
-                or not has_specific_product_identity(title)):
+        if (price is None or not is_product_promotion_candidate(title, context, source_is_deal_feed=True)):
             continue
         normalized = normalize_text(context)
         marketplace = next((m for m, terms in (
