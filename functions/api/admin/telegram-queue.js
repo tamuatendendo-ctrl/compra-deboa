@@ -1,9 +1,9 @@
 import { adminHostAllowed } from "./_access.js";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
-function preview(r){try{const h=new URL(r.url).hostname.toLowerCase();return h.endsWith(".compra-deboa.pages.dev")&&h!=="compra-deboa.pages.dev"}catch{return false}}
+
 function auth(r,e){return Boolean(e.ADMIN_TOKEN)&&r.headers.get("authorization")===`Bearer ${e.ADMIN_TOKEN}`}
 export async function onRequestGet({request,env}){
- if(!preview(request))return json({error:"preview_only"},403);
+ if(!adminHostAllowed(request,env))return json({error:"preview_only"},403);
  if(!auth(request,env))return json({error:"unauthorized"},401);
  if(!env.DB)return json({error:"database_unavailable"},503);
  const limit=Math.min(50,Math.max(1,Number(new URL(request.url).searchParams.get("limit")||20)));
@@ -19,7 +19,7 @@ export async function onRequestGet({request,env}){
  }catch{return json({error:"telegram_queue_failed"},500)}
 }
 export async function onRequestPost({request,env}){
- if(!preview(request))return json({error:"preview_only"},403);
+ if(!adminHostAllowed(request,env))return json({error:"preview_only"},403);
  if(!auth(request,env))return json({error:"unauthorized"},401);
  if(!env.DB)return json({error:"database_unavailable"},503);
  let b;try{b=await request.json()}catch{return json({error:"invalid_json"},400)}
