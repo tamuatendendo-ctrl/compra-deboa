@@ -16,6 +16,15 @@ class MarketplaceCandidateMatchTests(unittest.TestCase):
         self.assertEqual(result["score"], 100)
         self.assertNotIn("229", result["missing_tokens"])
 
+    def test_numeric_prefix_model_code_ending_in_letters_is_shared(self):
+        result = assess_marketplace_candidate(
+            "Geladeira HQ defrost 290 litros branca HQ-290RDF",
+            "Geladeira HQ 290RDF branca 290 litros",
+        )
+        self.assertIn("290rdf", result["source_model_codes"])
+        self.assertIn("290rdf", result["candidate_model_codes"])
+        self.assertEqual(result["status"], "strong_candidate")
+
     def test_same_model_and_variant_is_strong_candidate_not_confirmed(self):
         result = assess_marketplace_candidate(
             "Panela de Arroz Philco PPAE01 1,6L 220V",
