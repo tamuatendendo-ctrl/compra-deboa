@@ -46,7 +46,7 @@ def build_query(title: str) -> str:
     model_codes = [
         token for token in tokens
         if len(token) >= 4
-        and re.fullmatch(r"[a-z]{2,8}\d[a-z0-9]*|\d{1,4}[a-z]{1,8}\d[a-z0-9]*", token)
+        and re.fullmatch(r"[a-z]{2,8}\d[a-z0-9]*|\d{1,4}[a-z]{1,8}\d[a-z0-9]*|\d{2,4}[a-z]{2,8}", token)
         and not excluded.fullmatch(token)
     ]
     category_terms = (
