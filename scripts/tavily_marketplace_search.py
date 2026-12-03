@@ -9,6 +9,7 @@ import urllib.request
 from urllib.error import HTTPError, URLError
 
 from discovery_engine import canonical_url, classify_category, marketplace_identity, parse_brl_price, score_lead
+from product_search_query import normalize_product_query
 
 MARKETPLACE_DOMAINS = {
     "amazon": ("amazon.com.br",),
@@ -26,11 +27,14 @@ def _marketplace_for_host(host: str) -> str | None:
 
 
 def build_query(title: str) -> str:
-    clean = re.sub(r'["\r\n]+', " ", str(title or "")).strip()
-    clean = re.sub(r"\s+", " ", clean)[:180]
+    # Busca por identidade do produto; preço e linguagem promocional contaminam
+    # a consulta e reduzem a chance de encontrar o mesmo item no marketplace.
+    clean = normalize_product_query(title)
+    clean = re.sub(r'["\r\n]+', " ", clean)
+    clean = re.sub(r"\s+", " ", clean).strip()
     if len(clean) < 5:
         raise ValueError("Título insuficiente para pesquisa")
-    return f'"{clean}"'
+    return clean
 
 
 def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]:
