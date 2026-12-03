@@ -108,6 +108,19 @@ def _serpapi_json(params: dict, api_key: str, timeout: int) -> dict:
     return payload
 
 
+
+def _detail_lookup_eligible(assessment: dict) -> bool:
+    """Permite lookup de revisão manual apenas com modelo comercial compartilhado."""
+    if assessment.get("status") == "strong_candidate":
+        return True
+    if assessment.get("status") != "manual_review" or assessment.get("variant_conflicts"):
+        return False
+    if int(assessment.get("score") or 0) < 55:
+        return False
+    source_codes = set(assessment.get("source_model_codes") or [])
+    candidate_codes = set(assessment.get("candidate_model_codes") or [])
+    return bool(source_codes & candidate_codes)
+
 def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: str, timeout: int, stats: dict) -> list[dict]:
     """Resolve lojas para um único resultado Shopping; nunca percorre mais de um produto."""
     page_token = str(shopping_item.get("immersive_product_page_token") or "").strip()
@@ -186,7 +199,7 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
         store_assessment = assess_marketplace_candidate(source_title, store_title)
         # O título resolvido deve corresponder fortemente à fonte. O título da
         # loja pode ser abreviado, mas nunca contradizer modelo ou variante.
-        if product_assessment.get("status") != "strong_candidate":
+        if not _detail_lookup_eligible(product_assessment):
             reason = "product_title_" + str(product_assessment.get("status") or "not_strong")
             stats["product_details_rejected_stores"][reason] = stats["product_details_rejected_stores"].get(reason, 0) + 1
             if len(stats["product_details_rejected_store_samples"]) < 10:
@@ -195,7 +208,7 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
                     "host": raw_host, "reason": reason, "assessment": product_assessment,
                 })
             continue
-        if store_assessment.get("status") in {"variant_conflict", "low_relevance"}:
+        if not _detail_lookup_eligible(store_assessment):
             reason = str(store_assessment.get("status"))
             stats["product_details_rejected_stores"][reason] = stats["product_details_rejected_stores"].get(reason, 0) + 1
             if len(stats["product_details_rejected_store_samples"]) < 10:
@@ -408,7 +421,7 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
             # resultado lexicalmente fraco. A validação é feita antes da API de detalhes.
             # A segunda consulta é paga: só usamos um produto cuja identidade
             # já tenha correspondência forte com a oportunidade de origem.
-            if assessment.get("status") != "strong_candidate":
+            if not _detail_lookup_eligible(assessment):
                 bucket = stats.setdefault("shopping_results_skipped_before_detail", {})
                 reason = str(assessment.get("status") or "unknown")
                 bucket[reason] = bucket.get(reason, 0) + 1

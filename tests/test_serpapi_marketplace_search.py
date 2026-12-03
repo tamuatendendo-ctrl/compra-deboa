@@ -283,6 +283,37 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(diagnostics["product_details_status"], "skipped_no_matching_shopping_result")
         self.assertGreaterEqual(diagnostics["shopping_results_skipped_before_detail"]["variant_conflict"], 1)
 
+    def test_allows_paid_lookup_for_manual_review_with_shared_exact_model_anchor(self):
+        shopping_payload = {"shopping_results": [{
+            "title": "Notebook ASUS TUF Gaming A16 FA607NUQ 16GB RAM 512GB SSD",
+            "source": "Horizon Play",
+            "immersive_product_page_token": "same-model-token",
+        }]}
+        product_payload = {"product_results": {
+            "title": "Notebook ASUS TUF Gaming A16 FA607NUQ Ryzen 7 RTX 4050 16GB RAM 512GB SSD",
+            "stores": [{
+                "name": "Amazon.com.br",
+                "title": "Notebook ASUS TUF Gaming A16 FA607NUQ Ryzen 7 RTX 4050 16GB RAM 512GB SSD",
+                "link": "https://www.amazon.com.br/dp/B0ABCDE123",
+                "price": "R$ 5.999,00",
+            }],
+        }}
+        responses = []
+        for payload in (shopping_payload, product_payload):
+            response = MagicMock()
+            response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+            responses.append(response)
+        diagnostics = {}
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", side_effect=responses) as open_url:
+            results = search_candidates(
+                "Notebook ASUS TUF Gaming A16 FA607NUQ Ryzen 7 RTX 4050 16GB RAM 512GB SSD 144Hz",
+                "test-key", diagnostics=diagnostics,
+            )
+        self.assertEqual(open_url.call_count, 2)
+        self.assertEqual(diagnostics["product_details_queries"], 1)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["product"]["external_id"], "B0ABCDE123")
+
     def test_product_details_failure_is_non_fatal_and_counted(self):
         shopping_payload = {"shopping_results": [{
             "title": "Notebook Lenovo IdeaPad 3 15IAU7",
