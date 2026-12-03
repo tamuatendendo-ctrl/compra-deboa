@@ -10,6 +10,7 @@ from urllib.error import HTTPError, URLError
 
 from discovery_engine import canonical_url, classify_category, marketplace_identity, parse_brl_price, score_lead
 from product_search_query import normalize_product_query
+from marketplace_candidate_match import assess_marketplace_candidate
 
 MARKETPLACE_DOMAINS = {
     "amazon": ("amazon.com.br",),
@@ -116,7 +117,8 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
                 "product_url": url,
                 "identity_basis": "marketplace_id" if external_id else "url_without_confirmed_product_id",
             },
-            "note": "Resultado indexado por busca externa Tavily. Confirmar variante, preço, vendedor, disponibilidade e destino antes de cadastrar.",
+            "match_assessment": assess_marketplace_candidate(title, title_text),
+            "note": "Resultado indexado por busca externa Tavily. A avaliação textual é apenas triagem; confirmar variante, preço, vendedor, disponibilidade e destino antes de cadastrar.",
         })
     return candidates
 
