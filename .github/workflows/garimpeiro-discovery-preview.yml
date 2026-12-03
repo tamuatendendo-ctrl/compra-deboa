@@ -50,6 +50,7 @@ jobs:
           GARIMPEIRO_EXTRA_FEEDS: ${{ secrets.GARIMPEIRO_EXTRA_FEEDS }}
           SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          GARIMPEIRO_ENABLE_TAVILY_FALLBACK: 'true'
         run: python scripts/discover_offers.py --output-dir artifacts/discovery --max-entries 40
       - name: Ingest normalized observations into selected environment
         env:
