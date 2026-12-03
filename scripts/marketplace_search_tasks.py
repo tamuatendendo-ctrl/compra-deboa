@@ -19,6 +19,13 @@ def build_tasks(leads):
         if not title:
             continue
         product = lead.get("product") if isinstance(lead.get("product"), dict) else {}
+        assessment = product.get("match_assessment") if isinstance(product.get("match_assessment"), dict) else lead.get("match_assessment", {})
+        if lead.get("source") == "tavily-search" and (
+            assessment.get("status") == "variant_conflict"
+            or assessment.get("status") == "low_relevance"
+            or (assessment.get("status") == "manual_review" and int(assessment.get("score") or 0) < 20)
+        ):
+            continue
         query = normalize_product_query(product.get("title") or title)
         if not query:
             continue
