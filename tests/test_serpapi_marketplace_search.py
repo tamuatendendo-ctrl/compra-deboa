@@ -413,6 +413,8 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(query["page_token"], ["marketplace-token"])
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0]["marketplace_hint"], "mercado-livre")
+        self.assertEqual(results[0]["product"]["original_price"], 7999.00)
+        self.assertGreater(results[0]["product"]["discount_percentage"], 0)
 
     def test_rotating_discovery_passes_marketplace_hint_to_search(self):
         leads = [{"lead_id": "a", "title": "Notebook ASUS TUF A16 FA607NUQ", "marketplace_hint": "mercado-livre"}]

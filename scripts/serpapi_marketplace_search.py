@@ -297,6 +297,10 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
         seen.add(canonical)
         seller = str(store.get("name") or "").strip()[:160] or None
         price, price_basis = _shopping_price_details(store)
+        original_price = _explicit_brl_price(store.get("original_price"))
+        discount_percentage = None
+        if original_price is not None and price is not None and original_price > price:
+            discount_percentage = round((original_price - price) / original_price * 100, 2)
         try:
             comparable_source_price = float(source_price) if source_price is not None else None
         except (TypeError, ValueError):
@@ -352,6 +356,9 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
                 "match_assessment": assessment,
                 "seller": seller,
                 "price_evidence": price_basis,
+                "original_price": original_price,
+                "discount": str(store.get("discount") or "")[:80] or None,
+                "discount_percentage": discount_percentage,
                 "raw_price": str(store.get("price") or "")[:100] or None,
                 "installments_description": str(store.get("installments_description") or "")[:160] or None,
                 "monthly_payment_duration": store.get("monthly_payment_duration"),
