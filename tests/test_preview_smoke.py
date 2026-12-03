@@ -5,13 +5,15 @@ from scripts.smoke_test_preview import ENDPOINTS, USER_AGENT, check_endpoint, va
 
 
 class PreviewSmokeTests(unittest.TestCase):
-    def test_accepts_branch_preview_host(self):
-        self.assertTrue(validate_preview_url("https://feature-garimpeiro-foundation.compra-deboa.pages.dev"))
+    def test_accepts_branch_preview_and_production_hosts(self):
+        self.assertTrue(validate_api_url("https://feature-garimpeiro-foundation.compra-deboa.pages.dev"))
+        self.assertTrue(validate_api_url("https://compradeboa.com"))
 
     def test_rejects_production_root_and_non_https(self):
-        self.assertFalse(validate_preview_url("https://compra-deboa.pages.dev"))
-        self.assertFalse(validate_preview_url("http://feature.compra-deboa.pages.dev"))
-        self.assertFalse(validate_preview_url("https://feature.compra-deboa.pages.dev.evil.example"))
+        self.assertFalse(validate_api_url("https://compra-deboa.pages.dev"))
+        self.assertFalse(validate_api_url("http://feature.compra-deboa.pages.dev"))
+        self.assertFalse(validate_api_url("https://feature.compra-deboa.pages.dev.evil.example"))
+        self.assertFalse(validate_api_url("https://compradeboa.com.evil.example"))
 
     def test_smoke_test_is_read_only_and_covers_admin_queues(self):
         self.assertEqual(len(ENDPOINTS), 5)
