@@ -49,6 +49,25 @@ class TavilyMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(results[1]["detected_price"], 2899.00)
         self.assertTrue(all(x["status"] == "search_result_candidate" for x in results))
 
+    def test_variant_conflict_in_search_snippet_blocks_page_inspection(self):
+        payload = {"results": [{
+            "title": "Notebook ASUS TUF Gamer A16 FA607NUQ NVIDIA RTX 4050 ...",
+            "url": "https://www.amazon.com.br/dp/B0H4HL7ZBZ",
+            "content": "Notebook ASUS TUF Gaming A16 FA607NUQ 8GB RAM 512GB SSD Ryzen 7 RTX 4050",
+        }]}
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+        with patch("tavily_marketplace_search.urllib.request.urlopen", return_value=response):
+            with patch("tavily_marketplace_search.inspect_product_page") as inspect:
+                results = search_candidates(
+                    "Notebook ASUS TUF Gaming A16 FA607NUQ Ryzen 7 RTX 4050 16 GB 512 GB SSD",
+                    "test-key",
+                )
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["match_assessment"]["status"], "variant_conflict")
+        self.assertEqual(results[0]["page_validation"], "skipped_low_match_confidence")
+        inspect.assert_not_called()
+
     def test_product_page_inspection_respects_robots_txt(self):
         with patch("tavily_marketplace_search.robots_allowed", return_value=False):
             with patch("tavily_marketplace_search.safe_fetch") as fetch:
