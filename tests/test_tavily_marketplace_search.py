@@ -94,14 +94,20 @@ class TavilyMarketplaceSearchTests(unittest.TestCase):
         leads = [
             {"lead_id": "a", "title": "Kit com 4 Pilhas Recarregáveis AA Luatek NiMH 1800mAh 1,2V"},
             {"lead_id": "b", "title": "Notebook ASUS TUF Gaming A16 FA607NUQ Ryzen 7 RTX 4050 16GB 512GB SSD"},
-            {"lead_id": "c", "title": "Produto para casa"},
+            {"lead_id": "c", "title": "Samsung Galaxy S24 Ultra 256GB smartphone"},
+            {"lead_id": "d", "title": "Fone Sony WH1000XM5 Bluetooth"},
+            {"lead_id": "e", "title": "Produto para casa"},
         ]
         with patch("tavily_marketplace_search.search_candidates", return_value=[]) as search:
             _, status = discover_one_rotating(leads, "test-key", rotation_seed=0)
         self.assertEqual(search.call_args.args[0], leads[1]["title"])
-        self.assertEqual(status["eligible_leads"], 3)
-        self.assertGreaterEqual(status["qualified_leads"], 1)
+        self.assertEqual(status["eligible_leads"], 5)
+        self.assertGreaterEqual(status["qualified_leads"], 3)
         self.assertGreater(status["source_lead_priority"], 0)
+        with patch("tavily_marketplace_search.search_candidates", return_value=[]) as search_next:
+            _, next_status = discover_one_rotating(leads, "test-key", rotation_seed=1)
+        self.assertNotEqual(search_next.call_args.args[0], search.call_args.args[0])
+        self.assertEqual(next_status["queries"], 1)
 
 
 if __name__ == "__main__":
