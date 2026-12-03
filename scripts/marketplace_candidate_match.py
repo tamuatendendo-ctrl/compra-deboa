@@ -26,6 +26,32 @@ def _specs(value: str) -> dict[str, list[str]]:
     return found
 
 
+def _labeled_specs(value: str) -> dict[str, list[str]]:
+    """Extrai capacidades cujo papel está explícito no título (RAM ou SSD)."""
+    text = normalize_title(value)
+    found: dict[str, list[str]] = {"ram": [], "storage": []}
+    patterns = {
+        "ram": (
+            r"(?<![a-z0-9])(\\d+(?:[.,]\\d+)?)\\s*gb\\s*(?:de\\s*)?(?:ram|ddr[345]?)\\b",
+            r"\\b(?:ram|ddr[345]?)\\s*(\\d+(?:[.,]\\d+)?)\\s*gb\\b",
+        ),
+        "storage": (
+            r"(?<![a-z0-9])(\\d+(?:[.,]\\d+)?)\\s*(gb|tb)\\s*(?:ssd|hd|hdd)\\b",
+            r"\\b(?:ssd|hd|hdd)\\s*(\\d+(?:[.,]\\d+)?)\\s*(gb|tb)\\b",
+        ),
+    }
+    for kind, expressions in patterns.items():
+        for expression in expressions:
+            for match in re.finditer(expression, text):
+                groups = match.groups()
+                number = groups[0].replace(",", ".")
+                unit = groups[1].lower() if len(groups) > 1 and groups[1] else "gb"
+                normalized = f"{number}{unit}"
+                if normalized not in found[kind]:
+                    found[kind].append(normalized)
+    return found
+
+
 def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dict:
     """Não confirma anúncios; classifica aderência textual e conflitos explícitos."""
     source = normalize_title(normalize_product_query(source_title))
@@ -60,6 +86,14 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
     missing_variant = bool(source_colors and not candidate_colors)
     if source_colors and candidate_colors and source_colors.isdisjoint(candidate_colors):
         conflicts.append({"spec": "color", "source": sorted(source_colors), "candidate": sorted(candidate_colors)})
+    # Comparar RAM e armazenamento pelo rótulo explícito, mesmo quando o
+    # título do anúncio omite uma das capacidades (ex.: 8GB RAM sem informar SSD).
+    source_labeled, candidate_labeled = _labeled_specs(source_title), _labeled_specs(candidate_title)
+    for kind, values in source_labeled.items():
+        other = candidate_labeled.get(kind, [])
+        if values and other and set(values).isdisjoint(other):
+            conflicts.append({"spec": kind, "source": values, "candidate": other})
+
     source_specs, candidate_specs = _specs(source_title), _specs(candidate_title)
     for unit, values in source_specs.items():
         other = candidate_specs.get(unit, [])
