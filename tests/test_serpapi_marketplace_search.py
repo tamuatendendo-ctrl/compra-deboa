@@ -3,59 +3,95 @@ import sys
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
+from urllib.parse import urlsplit, parse_qs
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from serpapi_marketplace_search import build_query, discover_one_rotating, search_candidates
 
 
 class SerpApiMarketplaceSearchTests(unittest.TestCase):
-    def test_builds_bounded_query(self):
-        query = build_query("Notebook Samsung Galaxy Book4")
-        self.assertIn("site:amazon.com.br", query)
-        self.assertIn("site:shopee.com.br", query)
-        self.assertIn("site:mercadolivre.com.br", query)
+    def test_builds_clean_shopping_query_without_promo_or_price(self):
+        query = build_query("Notebook Samsung Galaxy Book4 por R$ 2.999,90 - oferta")
+        self.assertIn("Samsung Galaxy Book4", query)
+        self.assertNotIn("2.999", query)
+        self.assertNotIn("oferta", query)
 
     def test_requires_provider_key(self):
         with self.assertRaisesRegex(ValueError, "SERPAPI_API_KEY"):
             search_candidates("Notebook Samsung", "")
 
-    def test_only_returns_direct_marketplace_product_pages(self):
+    def test_uses_google_shopping_engine_and_only_direct_marketplace_products(self):
         payload = {
-            "organic_results": [
+            "shopping_results": [
                 {
-                    "title": "Notebook Samsung Galaxy Book4",
-                    "link": "https://www.amazon.com.br/dp/B0ABCDE123",
-                    "snippet": "Oferta por R$ 2.999,90",
+                    "title": "Notebook Samsung Galaxy Book4 16GB RAM 512GB SSD",
+                    "product_link": "https://www.amazon.com.br/dp/B0ABCDE123",
+                    "price": "R$ 2.999,90",
+                    "source": "Amazon.com.br",
+                },
+                {
+                    "title": "Notebook Samsung Galaxy Book4 16GB",
+                    "product_link": "https://shopee.com.br/Notebook-i.12345.987654321",
+                    "price": "R$ 2.899,00",
+                    "source": "Shopee",
                 },
                 {
                     "title": "Notebook Samsung Galaxy Book4",
-                    "link": "https://www.google.com/shopping/product/123",
-                    "snippet": "R$ 2.999,90",
-                },
-                {
-                    "title": "Notebook Samsung Galaxy Book4",
-                    "link": "https://shopee.com.br/Notebook-i.12345.987654321",
-                    "snippet": "R$ 2.899,00",
+                    "product_link": "https://www.google.com/shopping/product/123",
+                    "price": "R$ 2.999,90",
+                    "source": "Google Shopping",
                 },
                 {
                     "title": "Página falsa",
-                    "link": "https://amazon.com.br.evil.example/dp/B0ABCDE123",
-                    "snippet": "R$ 1,00",
+                    "product_link": "https://amazon.com.br.evil.example/dp/B0ABCDE123",
+                    "price": "R$ 1,00",
+                    "source": "Fake",
                 },
-            ]
+                {
+                    "title": "Notebook Samsung Galaxy Book4",
+                    "product_link": "https://www.amazon.com.br/dp/B0PRICE123",
+                    "price": "2.999,90",
+                    "extracted_price": 2999.90,
+                    "source": "Amazon",
+                },
+            ],
+            "organic_results": [
+                {
+                    "title": "Não deve ser usado como fallback orgânico",
+                    "link": "https://www.amazon.com.br/dp/B0ORGANIC12",
+                    "snippet": "R$ 1,00",
+                }
+            ],
         }
         response = MagicMock()
         response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
         with patch("serpapi_marketplace_search.urllib.request.urlopen", return_value=response) as open_url:
-            results = search_candidates("Notebook Samsung Galaxy Book4", "test-key")
+            results = search_candidates("Notebook Samsung Galaxy Book4 16GB RAM 512GB SSD", "test-key")
         request = open_url.call_args.args[0]
-        self.assertIn("gl=br", request.full_url)
-        self.assertNotIn("location=", request.full_url)
-        self.assertEqual(len(results), 2)
+        query = parse_qs(urlsplit(request.full_url).query)
+        self.assertEqual(query["engine"], ["google_shopping"])
+        self.assertEqual(query["gl"], ["br"])
+        self.assertEqual(query["hl"], ["pt"])
+        self.assertEqual(len(results), 3)
         self.assertEqual({item["marketplace_hint"] for item in results}, {"amazon", "shopee"})
         self.assertEqual(results[0]["product"]["external_id"], "B0ABCDE123")
         self.assertEqual(results[1]["product"]["external_id"], "987654321")
+        self.assertEqual(results[0]["detected_price"], 2999.90)
+        self.assertEqual(results[1]["detected_price"], 2899.00)
+        self.assertIsNone(results[2]["detected_price"])
+        self.assertEqual(results[0]["source"], "serpapi-google-shopping")
         self.assertTrue(all(item["status"] == "search_result_candidate" for item in results))
+
+    def test_deduplicates_same_direct_product(self):
+        payload = {"shopping_results": [
+            {"title": "Notebook Samsung Galaxy Book4", "product_link": "https://www.amazon.com.br/dp/B0ABCDE123?tag=one", "price": "R$ 2.999,90"},
+            {"title": "Notebook Samsung Galaxy Book4", "product_link": "https://www.amazon.com.br/dp/B0ABCDE123?tag=two", "price": "R$ 2.899,90"},
+        ]}
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", return_value=response):
+            results = search_candidates("Notebook Samsung Galaxy Book4", "test-key")
+        self.assertEqual(len(results), 1)
 
     def test_rotating_discovery_makes_at_most_one_provider_query(self):
         leads = [{"lead_id": "a", "title": "Produto A"}, {"lead_id": "b", "title": "Produto B"}]
@@ -63,8 +99,8 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
             results, status = discover_one_rotating(leads, "test-key", rotation_seed=1)
         self.assertEqual(len(results), 1)
         self.assertEqual(search.call_count, 1)
-        self.assertEqual(search.call_args.args[0], "Produto B")
         self.assertEqual(status["queries"], 1)
+        self.assertEqual(status["provider"], "serpapi_google_shopping")
         self.assertEqual(status["source_lead_id"], "b")
 
 
