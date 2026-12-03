@@ -24,8 +24,9 @@ export async function onRequestPost({request,env}){
  if(!authorized(request,env))return json({error:"unauthorized"},401);
  if(!env.DB)return json({error:"database_unavailable"},503);
  let b;try{b=await request.json()}catch{return json({error:"invalid_json"},400)}
+ const action=String(b?.action||"");
  const leadId=String(b?.lead_id||"");
- if(!/^[a-f0-9]{64}$/.test(leadId))return json({error:"invalid_lead_id"},400);
+ if(action!=="create_batch"&&!/^[a-f0-9]{64}$/.test(leadId))return json({error:"invalid_lead_id"},400);
  try{
   if(b.action==="create_batch"){
    const rawIds=b.lead_ids;
