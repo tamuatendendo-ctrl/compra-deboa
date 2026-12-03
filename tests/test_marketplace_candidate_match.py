@@ -53,6 +53,14 @@ class MarketplaceCandidateMatchTests(unittest.TestCase):
         self.assertEqual(result["status"], "variant_conflict")
         self.assertTrue(any(x["spec"] == "brand" for x in result["variant_conflicts"]))
 
+    def test_different_explicit_product_model_code_is_rejected(self):
+        result = assess_marketplace_candidate(
+            "Notebook ASUS Vivobook 15 BQ451 Intel Core 5 16GB 512GB SSD",
+            "Notebook ASUS Vivobook 15 BQ381W Intel Core 5 16GB 512GB SSD",
+        )
+        self.assertEqual(result["status"], "variant_conflict")
+        self.assertTrue(any(x["spec"] == "model" for x in result["variant_conflicts"]))
+
     def test_unrelated_product_is_low_relevance(self):
         result = assess_marketplace_candidate(
             "Garrafa Squeeze Stitch Disney 670ML",
