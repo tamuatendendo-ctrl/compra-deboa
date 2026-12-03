@@ -134,6 +134,7 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
 
     source_voltage = {x.replace(" ", "") for x in re.findall(r"(?<!\d)(?:110|127|220|bivolt)(?:\s*v)?(?!\d)", source_title, re.I)}
     candidate_voltage = {x.replace(" ", "") for x in re.findall(r"(?<!\d)(?:110|127|220|bivolt)(?:\s*v)?(?!\d)", candidate_title, re.I)}
+    missing_voltage = bool(source_voltage and not candidate_voltage)
     if source_voltage and candidate_voltage and source_voltage.isdisjoint(candidate_voltage):
         conflicts.append({"spec": "voltage", "source": sorted(source_voltage), "candidate": sorted(candidate_voltage)})
 
@@ -145,7 +146,7 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
 
     if conflicts:
         status = "variant_conflict"
-    elif missing_variant or missing_model_code or partial_model_code_match:
+    elif missing_variant or missing_model_code or partial_model_code_match or missing_voltage:
         status = "manual_review"
     elif coverage >= 0.70 and len(matched) >= 2 and has_identity_anchor:
         status = "strong_candidate"
@@ -163,6 +164,7 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
         "source_model_codes": sorted(source_models),
         "candidate_model_codes": sorted(candidate_models),
         "missing_model_code": missing_model_code,
+        "missing_voltage": missing_voltage,
         "partial_model_code_match": partial_model_code_match,
         "is_confirmed_match": False,
     }

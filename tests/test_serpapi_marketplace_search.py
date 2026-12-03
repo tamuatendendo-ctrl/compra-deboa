@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 from urllib.parse import urlsplit, parse_qs
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from serpapi_marketplace_search import build_query, discover_one_rotating, search_candidates
+from serpapi_marketplace_search import _shopping_price_details, build_query, discover_one_rotating, search_candidates
 
 
 class SerpApiMarketplaceSearchTests(unittest.TestCase):
@@ -419,6 +419,84 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         with patch("serpapi_marketplace_search.search_candidates", return_value=[{"lead_id": "candidate"}]) as search:
             discover_one_rotating(leads, "test-key", rotation_seed=0)
         self.assertEqual(search.call_args.kwargs["preferred_marketplace"], "mercado-livre")
+
+    def test_installment_price_is_normalized_to_full_total(self):
+        item = {
+            "price": "R$ 36,64",
+            "extracted_price": 36.64,
+            "installments_description": "3x de R$ 36,64",
+            "monthly_payment_duration": 3,
+            "total": "R$ 109,92",
+            "extracted_total": 109.92,
+        }
+        price, evidence = _shopping_price_details(item)
+        self.assertEqual(price, 109.92)
+        self.assertEqual(evidence, "google_product_installment_total_brl")
+
+    def test_installment_price_without_total_uses_explicit_installment_math(self):
+        item = {
+            "price": "R$ 36,64",
+            "installments_description": "3x de R$ 36,64",
+            "monthly_payment_duration": 3,
+        }
+        price, evidence = _shopping_price_details(item)
+        self.assertEqual(price, 109.92)
+        self.assertEqual(evidence, "google_product_calculated_installment_total_brl")
+
+    def test_full_price_is_not_replaced_by_lower_installment_amount(self):
+        item = {
+            "price": "R$ 109,90",
+            "installments_description": "3x de R$ 36,63",
+            "monthly_payment_duration": 3,
+            "total": "R$ 109,90",
+        }
+        price, evidence = _shopping_price_details(item)
+        self.assertEqual(price, 109.90)
+        self.assertEqual(evidence, "google_product_explicit_brl")
+
+    def test_rejects_marketplace_price_above_source_deal_and_keeps_installment_total(self):
+        source_title = "Philco Secador de Cabelos PSA3250 Íons Tourmaline 2100W 127V"
+        shopping_payload = {"shopping_results": [{
+            "title": source_title,
+            "source": "Amazon.com.br - Retail",
+            "product_id": "google-product-psa3250",
+        }]}
+        product_payload = {"product_results": {
+            "title": "Philco Secador de Cabelos PSA3250 Íons Tourmaline 2100W",
+            "stores": [
+                {
+                    "name": "Amazon.com.br - Retail",
+                    "title": "Philco Secador de Cabelos PSA3250 Íons Tourmaline 2100W 127V",
+                    "link": "https://www.amazon.com.br/dp/B0CWLKZ1XN",
+                    "price": "R$ 36,64",
+                    "extracted_price": 36.64,
+                    "installments_description": "3x de R$ 36,64",
+                    "monthly_payment_duration": 3,
+                    "total": "R$ 109,92",
+                    "details_and_offers": ["Em estoque on-line", "Frete grátis"],
+                },
+                {
+                    "name": "Shopee",
+                    "title": "Philco Secador de Cabelos PSA3250 2100W 127V",
+                    "link": "https://shopee.com.br/product/307785200/23498083623",
+                    "price": "R$ 246,91",
+                    "details_and_offers": ["Em estoque on-line"],
+                },
+            ],
+        }}
+        responses = []
+        for payload in (shopping_payload, product_payload):
+            response = MagicMock()
+            response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+            responses.append(response)
+        diagnostics = {}
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", side_effect=responses):
+            results = search_candidates(source_title, "test-key", diagnostics=diagnostics, source_price=109.90)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["detected_price"], 109.92)
+        self.assertEqual(results[0]["product"]["price_evidence"], "google_product_installment_total_brl")
+        self.assertEqual(results[0]["product"]["price_comparison"], "near_source_price")
+        self.assertEqual(diagnostics["product_details_rejected_stores"]["price_above_source"], 1)
 
     def test_product_details_failure_is_non_fatal_and_counted(self):
         shopping_payload = {"shopping_results": [{

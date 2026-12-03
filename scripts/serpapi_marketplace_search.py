@@ -104,20 +104,43 @@ def _shopping_result_url(item: dict) -> tuple[str | None, str, dict]:
     return None, "non_marketplace_or_indirect_url" if saw_url else "missing_url", observed_hosts
 
 
+def _explicit_brl_price(value) -> float | None:
+    if value is None:
+        return None
+    text = str(value)
+    if not re.search(r"R\$\s*\d", text, re.I):
+        return None
+    return parse_brl_price(text)
+
+
+def _shopping_price_details(item: dict) -> tuple[float | None, str | None]:
+    # Números isolados não provam BRL. O marcador R$ é obrigatório.
+    price = _explicit_brl_price(item.get("price"))
+    if price is None:
+        price = _explicit_brl_price(item.get("extracted_price"))
+
+    installment_description = str(item.get("installments_description") or "")
+    installment_amount = _explicit_brl_price(installment_description)
+    try:
+        duration = int(item.get("monthly_payment_duration") or 0)
+    except (TypeError, ValueError):
+        duration = 0
+
+    # Algumas lojas informam no campo price apenas a parcela mensal. Quando
+    # preço e descrição coincidem, usa o total final explícito; sem total,
+    # calcula parcelas x quantidade, pois ambas as partes estão explícitas.
+    if price is not None and duration > 1 and installment_amount is not None:
+        if abs(price - installment_amount) <= max(0.02, installment_amount * 0.01):
+            total = _explicit_brl_price(item.get("total"))
+            if total is not None:
+                return total, "google_product_installment_total_brl"
+            return round(installment_amount * duration, 2), "google_product_calculated_installment_total_brl"
+
+    return price, "google_product_explicit_brl" if price is not None else None
+
+
 def _shopping_price(item: dict) -> float | None:
-    # Nunca inferir BRL de um número isolado: exige marcador explícito de moeda brasileira.
-    for key in ("price", "extracted_price"):
-        value = item.get(key)
-        if value is None:
-            continue
-        text = str(value)
-        if re.search(r"R\$\s*\d", text, re.I):
-            parsed = parse_brl_price(text)
-            if parsed is not None:
-                return parsed
-    return None
-
-
+    return _shopping_price_details(item)[0]
 
 def _serpapi_json(params: dict, api_key: str, timeout: int) -> dict:
     query = {**params, "api_key": api_key.strip()}
@@ -153,7 +176,7 @@ def _detail_lookup_eligible(assessment: dict) -> bool:
     candidate_codes = set(assessment.get("candidate_model_codes") or [])
     return bool(source_codes & candidate_codes)
 
-def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: str, timeout: int, stats: dict) -> list[dict]:
+def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: str, timeout: int, stats: dict, source_price: float | None = None) -> list[dict]:
     """Resolve lojas para um único resultado Shopping; nunca percorre mais de um produto."""
     page_token = str(shopping_item.get("immersive_product_page_token") or "").strip()
     product_id = str(shopping_item.get("product_id") or "").strip()
@@ -243,8 +266,8 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
                     "host": raw_host, "reason": reason, "assessment": product_assessment,
                 })
             continue
-        if store_assessment.get("status") in {"variant_conflict", "low_relevance"}:
-            reason = str(store_assessment.get("status"))
+        if store_assessment.get("status") in {"variant_conflict", "low_relevance"} or store_assessment.get("missing_variant") or store_assessment.get("missing_voltage"):
+            reason = "missing_required_variant" if store_assessment.get("missing_variant") or store_assessment.get("missing_voltage") else str(store_assessment.get("status"))
             stats["product_details_rejected_stores"][reason] = stats["product_details_rejected_stores"].get(reason, 0) + 1
             if len(stats["product_details_rejected_store_samples"]) < 10:
                 stats["product_details_rejected_store_samples"].append({
@@ -259,7 +282,27 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
             continue
         seen.add(canonical)
         seller = str(store.get("name") or "").strip()[:160] or None
-        price = _shopping_price(store)
+        price, price_basis = _shopping_price_details(store)
+        try:
+            comparable_source_price = float(source_price) if source_price is not None else None
+        except (TypeError, ValueError):
+            comparable_source_price = None
+        if comparable_source_price and price is not None and price > comparable_source_price * 1.01:
+            reason = "price_above_source"
+            stats["product_details_rejected_stores"][reason] = stats["product_details_rejected_stores"].get(reason, 0) + 1
+            if len(stats["product_details_rejected_store_samples"]) < 10:
+                stats["product_details_rejected_store_samples"].append({
+                    "seller": seller if "seller" in locals() else str(store.get("name") or "")[:120],
+                    "title": store_title[:180],
+                    "host": raw_host,
+                    "reason": reason,
+                    "marketplace_price": price,
+                    "source_price": comparable_source_price,
+                })
+            continue
+        price_comparison = None
+        if comparable_source_price is not None and price is not None:
+            price_comparison = "below_source_price" if price <= comparable_source_price else "near_source_price"
         details = store.get("details_and_offers") if isinstance(store.get("details_and_offers"), list) else []
         details_text = " | ".join(str(x) for x in details if x)[:1000]
         availability = None
@@ -294,7 +337,13 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
                 "identity_basis": "marketplace_id",
                 "match_assessment": assessment,
                 "seller": seller,
-                "price_evidence": "google_product_explicit_brl" if price is not None else None,
+                "price_evidence": price_basis,
+                "raw_price": str(store.get("price") or "")[:100] or None,
+                "installments_description": str(store.get("installments_description") or "")[:160] or None,
+                "monthly_payment_duration": store.get("monthly_payment_duration"),
+                "total_price": str(store.get("total") or "")[:100] or None,
+                "source_price": comparable_source_price,
+                "price_comparison": price_comparison,
                 "availability": availability,
                 "availability_evidence": details_text or None,
                 "shipping": str(store.get("shipping") or "").strip()[:250] or None,
@@ -305,7 +354,7 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
     stats["product_details_status"] = "ok" if candidates else "no_eligible_marketplace_stores"
     return candidates
 
-def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: dict | None = None, preferred_marketplace: str | None = None) -> list[dict]:
+def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: dict | None = None, preferred_marketplace: str | None = None, source_price: float | None = None) -> list[dict]:
     """Executa uma consulta Google Shopping; aceita apenas links diretos dos 3 marketplaces."""
     if not api_key or not api_key.strip():
         raise ValueError("SERPAPI_API_KEY não configurada")
@@ -541,7 +590,7 @@ def discover_one_rotating(leads: list[dict], api_key: str, rotation_seed: int = 
     lead = pool[rotation_seed % len(pool)]
     try:
         diagnostics = {}
-        results = search_candidates(lead["title"], api_key, diagnostics=diagnostics, preferred_marketplace=lead.get("marketplace_hint"))
+        results = search_candidates(lead["title"], api_key, diagnostics=diagnostics, preferred_marketplace=lead.get("marketplace_hint"), source_price=lead.get("detected_price"))
         return results, {
             "status": "ok", "queries": int(diagnostics.get("total_serpapi_queries") or 1),
             "provider": "serpapi_google_shopping_plus_product" if diagnostics.get("product_details_queries") else "serpapi_google_shopping",
