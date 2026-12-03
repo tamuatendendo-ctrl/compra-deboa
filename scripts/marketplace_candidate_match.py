@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from product_identity import identify_product, normalize_title
+from product_search_query import normalize_product_query
 
 _GENERIC = {
     "de", "da", "do", "das", "dos", "com", "para", "por", "em", "e",
@@ -27,8 +28,8 @@ def _specs(value: str) -> dict[str, list[str]]:
 
 def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dict:
     """Não confirma anúncios; classifica aderência textual e conflitos explícitos."""
-    source = normalize_title(source_title)
-    candidate = normalize_title(candidate_title)
+    source = normalize_title(normalize_product_query(source_title))
+    candidate = normalize_title(normalize_product_query(candidate_title))
     source_tokens = {t for t in source.split() if len(t) > 2 and t not in _GENERIC}
     candidate_tokens = {t for t in candidate.split() if len(t) > 2 and t not in _GENERIC}
     matched = sorted(source_tokens & candidate_tokens)
