@@ -177,3 +177,6 @@ A CLI de ingestão valida que o destino pertence ao domínio Cloudflare Pages Pr
 ## Qualidade de pesquisa em marketplaces (02/12/2026)
 
 As consultas de localização removem preço e linguagem promocional, preservando marca, modelo e variante (por exemplo, tensão elétrica). A busca Tavily usa a mesma normalização e não exige correspondência literal do título completo. Valores de parcelas e descontos explicitamente associados ao frete são descartados pelo parser; quando não há preço total inequívoco, o preço permanece desconhecido. Resultados indexados continuam sendo candidatos: a página, a variante, o vendedor, o preço atual e a disponibilidade precisam de validação independente antes de qualquer aprovação.
+
+
+A normalização e a validação conservadora de preços estão cobertas por testes automatizados para consultas com preço promocional, parcelas e descontos de frete.
