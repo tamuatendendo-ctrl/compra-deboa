@@ -30,6 +30,21 @@ class MarketplaceCandidateMatchTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "variant_conflict")
 
+    def test_notebook_ram_conflict_is_detected_when_storage_also_matches(self):
+        result = assess_marketplace_candidate(
+            "Notebook ASUS Vivobook 15 Ryzen 7 5825U 16GB 512GB SSD",
+            "Notebook ASUS Vivobook 15 Ryzen 7 5825U 8GB 512GB SSD",
+        )
+        self.assertEqual(result["status"], "variant_conflict")
+        self.assertEqual(result["variant_conflicts"][0]["spec"], "gb")
+
+    def test_truncated_specs_do_not_create_false_conflict(self):
+        result = assess_marketplace_candidate(
+            "Notebook ASUS Vivobook 15 Ryzen 7 5825U 16GB 512GB SSD",
+            "Notebook ASUS Vivobook 15 Ryzen 7 5825U 8GB ...",
+        )
+        self.assertNotEqual(result["status"], "variant_conflict")
+
     def test_unrelated_product_is_low_relevance(self):
         result = assess_marketplace_candidate(
             "Garrafa Squeeze Stitch Disney 670ML",
