@@ -9,6 +9,8 @@ on:
       - "tests/**"
       - "functions/**"
       - "admin/**"
+      - "index.html"
+      - "script.js"
       - "docs/garimpeiro.md"
       - "docs/garimpeiro-discovery.md"
       - "catalogo-shopee-teste-250.json"
