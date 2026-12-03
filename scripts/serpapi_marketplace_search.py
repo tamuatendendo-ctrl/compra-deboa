@@ -11,7 +11,7 @@ from urllib.error import HTTPError, URLError
 from discovery_engine import canonical_url, classify_category, marketplace_identity, parse_brl_price, score_lead
 from product_search_query import normalize_product_query
 from marketplace_candidate_match import assess_marketplace_candidate
-from product_identity import normalize_title
+from product_identity import identify_product, normalize_title
 
 MARKETPLACE_DOMAINS = {
     "amazon": ("amazon.com.br",),
@@ -33,8 +33,34 @@ def build_query(title: str) -> str:
     clean = re.sub(r'["\r\n]+', " ", clean).strip()
     if len(clean) < 5:
         raise ValueError("Título insuficiente para pesquisa")
-    return clean
 
+    # Quando a fonte fornece modelo comercial explícito, a busca longa demais
+    # dilui o código em termos promocionais e especificações. Prioriza categoria,
+    # marca, família e código de modelo para o Shopping retornar o item exato.
+    normalized = normalize_title(clean)
+    tokens = normalized.split()
+    identity = identify_product(clean)
+    brand = identity.get("brand")
+    excluded = re.compile(r"^(?:\d+(?:gb|tb|hz|w|v|mah|ml|mm|cm|l)|\d{3,4}[hup]|(?:ddr|lpddr)\d+|(?:rtx|gtx|rx)\d{3,4}|i[3579]\d*)$")
+    model_codes = [
+        token for token in tokens
+        if len(token) >= 4
+        and re.fullmatch(r"[a-z]{2,8}\d[a-z0-9]*", token)
+        and not excluded.fullmatch(token)
+    ]
+    category_terms = (
+        "notebook", "laptop", "geladeira", "refrigerador", "air", "fryer",
+        "secador", "panela", "smart", "tv", "fone", "headset", "tenis",
+        "smartphone", "celular", "monitor", "camera", "lavadora",
+        "microondas", "ventilador", "aspirador", "lixadeira", "bicicleta",
+    )
+    category = [token for token in tokens if token in category_terms][:2]
+    families = {"galaxy", "thinkpad", "ideapad", "vivobook", "zenbook", "macbook", "nitro", "tuf", "pavilion", "victus", "legion", "surface", "xps"}
+    family = [token for token in tokens if token in families][:2]
+    if brand and model_codes:
+        focused = list(dict.fromkeys(category + [brand] + family + model_codes[:1]))
+        return " ".join(focused)[:120]
+    return clean
 
 def _safe_marketplace_url(value: str) -> str | None:
     parsed = urllib.parse.urlsplit(value)

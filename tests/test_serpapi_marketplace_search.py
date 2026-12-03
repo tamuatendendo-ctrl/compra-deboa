@@ -16,6 +16,20 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertNotIn("2.999", query)
         self.assertNotIn("oferta", query)
 
+    def test_focuses_shopping_query_on_explicit_brand_and_model_code(self):
+        self.assertEqual(
+            build_query("Philco Secador de Cabelos PSA3250 Íons Tourmaline 2100W 127V"),
+            "secador philco psa3250",
+        )
+        self.assertEqual(
+            build_query("Notebook Samsung Galaxy Book4 16GB RAM 512GB SSD"),
+            "notebook samsung galaxy book4",
+        )
+        self.assertEqual(
+            build_query("Air Fryer elétrica WAP Barbecue Heat 8 em 1 digital WC AB1030 (220V)"),
+            "air fryer wap ab1030",
+        )
+
     def test_requires_provider_key(self):
         with self.assertRaisesRegex(ValueError, "SERPAPI_API_KEY"):
             search_candidates("Notebook Samsung", "")
