@@ -1,4 +1,4 @@
-import { adminHostAllowed } from "./_access.js";
+import { adminHostAllowed } from "../../../lib/admin_access.js";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 
 function auth(r,e){return Boolean(e.ADMIN_TOKEN)&&r.headers.get("authorization")===`Bearer ${e.ADMIN_TOKEN}`}
