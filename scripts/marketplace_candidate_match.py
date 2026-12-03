@@ -41,8 +41,16 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
     source_brand, candidate_brand = source_identity.get("brand"), candidate_identity.get("brand")
     if source_brand and candidate_brand and source_brand != candidate_brand:
         conflicts.append({"spec": "brand", "source": source_brand, "candidate": candidate_brand})
-    source_models = set(source_identity.get("model_tokens") or [])
-    candidate_models = set(candidate_identity.get("model_tokens") or [])
+    # Comparar códigos de modelo de produto, não números de RAM/SSD, CPU ou GPU.
+    # Títulos truncados sem código explícito permanecem em revisão, não são rejeitados.
+    source_models = {
+        token for token in source.split()
+        if re.fullmatch(r"[a-z]{1,4}\d{2,}[a-z0-9]*", token)
+    }
+    candidate_models = {
+        token for token in candidate.split()
+        if re.fullmatch(r"[a-z]{1,4}\d{2,}[a-z0-9]*", token)
+    }
     if source_models and candidate_models and source_models.isdisjoint(candidate_models):
         conflicts.append({"spec": "model", "source": sorted(source_models), "candidate": sorted(candidate_models)})
     source_specs, candidate_specs = _specs(source_title), _specs(candidate_title)
