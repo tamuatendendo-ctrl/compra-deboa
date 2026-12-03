@@ -81,7 +81,7 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
             # Processador, GPU e memória são especificações, não SKU do produto.
             if re.fullmatch(r"\d{3,4}[hup]|(?:ddr|lpddr)\d+|(?:rtx|gtx|rx)\d{3,4}|i[3579]\d*", token):
                 continue
-            if re.fullmatch(r"[a-z]{1,8}\d[a-z0-9]*|\d{1,4}[a-z]{1,8}[a-z0-9]*", token):
+            if re.fullmatch(r"[a-z]{1,8}\d[a-z0-9]*|\d{1,4}[a-z]{1,8}[a-z0-9]*|\d{2,4}[a-z]{2,8}", token):
                 codes.add(token)
         return codes
 
