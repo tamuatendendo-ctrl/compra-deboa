@@ -78,7 +78,7 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
         identity = marketplace_identity(url, {})
         if not identity or identity[0] != marketplace or not identity[1]:
             continue
-        if re.search(r"\b(?:seguranca|security|captcha|robot|resultado da busca)\b", normalize_title(title_text), re.I):
+        if re.search(r"\b(?:seguranca|security|captcha|robot|resultado da busca|navegador|browser|verifique|humano|human)\b", normalize_title(title_text), re.I) or "nao e mais aceito" in normalize_title(title_text):
             continue
         normalized_url = canonical_url(url)
         if normalized_url in seen:
