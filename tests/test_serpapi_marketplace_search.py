@@ -263,6 +263,26 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(diagnostics["total_serpapi_queries"], 1)
         self.assertEqual(diagnostics["product_details_queries"], 0)
 
+    def test_does_not_spend_paid_detail_query_on_same_brand_but_different_model(self):
+        shopping_payload = {"shopping_results": [{
+            "title": "Air Fryer Oven Digital Inox WAP Prosdócimo WAOD3",
+            "source": "Amazon.com.br - Retail",
+            "immersive_product_page_token": "wrong-model-token",
+        }]}
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(shopping_payload).encode()
+        diagnostics = {}
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", return_value=response) as open_url:
+            results = search_candidates(
+                "Air Fryer elétrica WAP Barbecue Heat 8 em 1 digital WC AB1030 (220V)",
+                "test-key", diagnostics=diagnostics,
+            )
+        self.assertEqual(open_url.call_count, 1)
+        self.assertEqual(results, [])
+        self.assertEqual(diagnostics["product_details_queries"], 0)
+        self.assertEqual(diagnostics["product_details_status"], "skipped_no_matching_shopping_result")
+        self.assertGreaterEqual(diagnostics["shopping_results_skipped_before_detail"]["variant_conflict"], 1)
+
     def test_product_details_failure_is_non_fatal_and_counted(self):
         shopping_payload = {"shopping_results": [{
             "title": "Notebook Lenovo IdeaPad 3 15IAU7",

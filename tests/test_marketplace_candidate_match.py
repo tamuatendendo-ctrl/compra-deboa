@@ -78,6 +78,24 @@ class MarketplaceCandidateMatchTests(unittest.TestCase):
         self.assertEqual(result["status"], "variant_conflict")
         self.assertTrue(any(x["spec"] == "model" for x in result["variant_conflicts"]))
 
+    def test_wap_product_model_codes_with_one_digit_are_compared(self):
+        result = assess_marketplace_candidate(
+            "Air Fryer elétrica WAP Barbecue Heat 8 em 1 digital WC AB1030 (220V)",
+            "Air Fryer Oven Digital Inox WAP Prosdócimo WAOD3",
+        )
+        self.assertEqual(result["status"], "variant_conflict")
+        self.assertTrue(any(x["spec"] == "model" for x in result["variant_conflicts"]))
+        self.assertIn("ab1030", result["source_model_codes"])
+        self.assertIn("waod3", result["candidate_model_codes"])
+
+    def test_missing_product_model_code_requires_manual_review(self):
+        result = assess_marketplace_candidate(
+            "Air Fryer elétrica WAP Barbecue Heat WC AB1030 220V",
+            "Air Fryer elétrica WAP Barbecue Heat digital 220V",
+        )
+        self.assertEqual(result["status"], "manual_review")
+        self.assertTrue(result["missing_model_code"])
+
     def test_missing_explicit_color_requires_manual_review(self):
         result = assess_marketplace_candidate(
             "Smartband Samsung Galaxy Fit3 Grafite",

@@ -68,17 +68,25 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
     source_brand, candidate_brand = source_identity.get("brand"), candidate_identity.get("brand")
     if source_brand and candidate_brand and source_brand != candidate_brand:
         conflicts.append({"spec": "brand", "source": source_brand, "candidate": candidate_brand})
-    # Comparar códigos de modelo de produto, não números de RAM/SSD, CPU ou GPU.
-    # Títulos truncados sem código explícito permanecem em revisão, não são rejeitados.
-    source_models = {
-        token for token in source.split()
-        if re.fullmatch(r"[a-z]{1,4}\d{2,}[a-z0-9]*", token)
-    }
-    candidate_models = {
-        token for token in candidate.split()
-        if re.fullmatch(r"[a-z]{1,4}\d{2,}[a-z0-9]*", token)
-    }
-    if source_models and candidate_models and source_models.isdisjoint(candidate_models):
+    # Códigos de modelo podem começar por letras ou números (WAOD3, AB1030,
+    # 15IAU7, FA607NUQ). Exclui capacidades/unidades para não confundir 220V,
+    # 16GB, 512GB e 144Hz com o código comercial do produto.
+    def model_codes(value: str) -> set[str]:
+        codes = set()
+        for token in normalize_title(value).split():
+            if len(token) < 3:
+                continue
+            if re.fullmatch(r"\\d+(?:gb|tb|hz|w|v|mah|ml|mm|cm|l)", token):
+                continue
+            if re.fullmatch(r"[a-z]{1,8}\\d[a-z0-9]*|\\d{1,4}[a-z]{1,8}[a-z0-9]*", token):
+                codes.add(token)
+        return codes
+
+    source_models = model_codes(source_title)
+    candidate_models = model_codes(candidate_title)
+    shared_model_codes = source_models & candidate_models
+    missing_model_code = bool(source_models and not candidate_models)
+    if source_models and candidate_models and not shared_model_codes:
         conflicts.append({"spec": "model", "source": sorted(source_models), "candidate": sorted(candidate_models)})
     color_tokens = {"preto", "preta", "branco", "branca", "azul", "vermelho", "vermelha", "verde", "prata", "grafite", "lilas", "creme", "rosa", "dourado", "dourada", "black", "white", "blue", "red", "green", "silver", "graphite", "lavender", "cream", "pink", "gold"}
     source_colors = set(source_identity.get("variant_tokens") or []) & color_tokens
@@ -113,11 +121,11 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
     # Para ser candidato forte, exige âncora compartilhada de marca ou modelo.
     shared_model = bool(source_models & candidate_models)
     shared_brand = bool(source_brand and candidate_brand and source_brand == candidate_brand)
-    has_identity_anchor = shared_model or shared_brand
+    has_identity_anchor = bool(shared_model_codes) or (shared_brand and not source_models)
 
     if conflicts:
         status = "variant_conflict"
-    elif missing_variant:
+    elif missing_variant or missing_model_code:
         status = "manual_review"
     elif coverage >= 0.70 and len(matched) >= 2 and has_identity_anchor:
         status = "strong_candidate"
@@ -132,5 +140,8 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
         "matched_tokens": matched[:20],
         "missing_tokens": missing[:20],
         "variant_conflicts": conflicts,
+        "source_model_codes": sorted(source_models),
+        "candidate_model_codes": sorted(candidate_models),
+        "missing_model_code": missing_model_code,
         "is_confirmed_match": False,
     }

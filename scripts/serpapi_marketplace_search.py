@@ -155,6 +155,7 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
     stats["product_details_raw_stores"] = len(stores)
     candidates = []
     seen = set()
+    stats["product_details_rejected_store_samples"] = []
     for store in stores:
         if not isinstance(store, dict):
             stats["product_details_rejected_stores"]["invalid_record"] = stats["product_details_rejected_stores"].get("invalid_record", 0) + 1
@@ -168,6 +169,8 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
         if not url:
             reason = "non_marketplace_or_unsafe_url"
             stats["product_details_rejected_stores"][reason] = stats["product_details_rejected_stores"].get(reason, 0) + 1
+            if len(stats["product_details_rejected_store_samples"]) < 10:
+                stats["product_details_rejected_store_samples"].append({"seller": str(store.get("name") or "")[:120], "title": str(store.get("title") or "")[:180], "host": raw_host, "reason": reason})
             continue
         parsed = urllib.parse.urlsplit(url)
         marketplace = _marketplace_for_host(parsed.hostname or "")
@@ -175,13 +178,33 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
         if not marketplace or not identity or identity[0] != marketplace or not identity[1]:
             reason = "invalid_marketplace_identity"
             stats["product_details_rejected_stores"][reason] = stats["product_details_rejected_stores"].get(reason, 0) + 1
+            if len(stats["product_details_rejected_store_samples"]) < 10:
+                stats["product_details_rejected_store_samples"].append({"seller": str(store.get("name") or "")[:120], "title": str(store.get("title") or "")[:180], "host": raw_host, "reason": reason})
             continue
         store_title = str(store.get("title") or product_title).strip()
-        assessment = assess_marketplace_candidate(source_title, store_title)
-        if assessment.get("status") in {"variant_conflict", "low_relevance"} or int(assessment.get("score") or 0) < 35:
-            reason = assessment.get("status") or "low_relevance"
+        product_assessment = assess_marketplace_candidate(source_title, product_title)
+        store_assessment = assess_marketplace_candidate(source_title, store_title)
+        # O título resolvido deve corresponder fortemente à fonte. O título da
+        # loja pode ser abreviado, mas nunca contradizer modelo ou variante.
+        if product_assessment.get("status") != "strong_candidate":
+            reason = "product_title_" + str(product_assessment.get("status") or "not_strong")
             stats["product_details_rejected_stores"][reason] = stats["product_details_rejected_stores"].get(reason, 0) + 1
+            if len(stats["product_details_rejected_store_samples"]) < 10:
+                stats["product_details_rejected_store_samples"].append({
+                    "seller": str(store.get("name") or "")[:120], "title": store_title[:180],
+                    "host": raw_host, "reason": reason, "assessment": product_assessment,
+                })
             continue
+        if store_assessment.get("status") in {"variant_conflict", "low_relevance"}:
+            reason = "store_title_" + str(store_assessment.get("status"))
+            stats["product_details_rejected_stores"][reason] = stats["product_details_rejected_stores"].get(reason, 0) + 1
+            if len(stats["product_details_rejected_store_samples"]) < 10:
+                stats["product_details_rejected_store_samples"].append({
+                    "seller": str(store.get("name") or "")[:120], "title": store_title[:180],
+                    "host": raw_host, "reason": reason, "assessment": store_assessment,
+                })
+            continue
+        assessment = product_assessment
         canonical = canonical_url(url)
         if canonical in seen:
             stats["product_details_rejected_stores"]["duplicate"] = stats["product_details_rejected_stores"].get("duplicate", 0) + 1
@@ -367,7 +390,12 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
             assessment = assess_marketplace_candidate(title, item_title)
             # Não gastar a segunda consulta em outro modelo/variante ou em
             # resultado lexicalmente fraco. A validação é feita antes da API de detalhes.
-            if assessment.get("status") in {"variant_conflict", "low_relevance"} or int(assessment.get("score") or 0) < 35:
+            # A segunda consulta é paga: só usamos um produto cuja identidade
+            # já tenha correspondência forte com a oportunidade de origem.
+            if assessment.get("status") != "strong_candidate":
+                bucket = stats.setdefault("shopping_results_skipped_before_detail", {})
+                reason = str(assessment.get("status") or "unknown")
+                bucket[reason] = bucket.get(reason, 0) + 1
                 continue
             identified_items.append((item, assessment))
         def detail_priority(entry: tuple) -> tuple:
