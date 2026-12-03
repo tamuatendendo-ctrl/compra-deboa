@@ -1,3 +1,4 @@
+import { normalizedAdminToken } from "../lib/admin_auth.js";
 async function digest(value) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return [...new Uint8Array(bytes)].map(value => value.toString(16).padStart(2, "0")).join("");
@@ -21,7 +22,8 @@ export async function onRequest({ request, next, env }) {
       url.pathname !== "/api/admin/session/login" &&
       url.pathname !== "/api/admin/session/logout") {
     const session = cookieValue(request, "garimpeiro_session");
-    if (session && env.DB && env.ADMIN_TOKEN) {
+    const adminToken = normalizedAdminToken(env);
+    if (session && env.DB && adminToken) {
       try {
         const sessionHash = await digest(session);
         const valid = await env.DB.prepare(
@@ -29,7 +31,7 @@ export async function onRequest({ request, next, env }) {
         ).bind(sessionHash).first();
         if (valid) {
           const headers = new Headers(request.headers);
-          headers.set("authorization", "Bearer " + env.ADMIN_TOKEN);
+          headers.set("authorization", "Bearer " + adminToken);
           request = new Request(request, { headers });
         }
       } catch {
