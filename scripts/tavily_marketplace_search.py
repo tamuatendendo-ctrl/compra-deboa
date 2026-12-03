@@ -99,6 +99,7 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
         raise RuntimeError(f"Falha ao consultar Tavily: {type(exc).__name__}") from exc
 
     candidates, seen = [], set()
+    seen_product_ids = set()
     for item in payload.get("results", []) if isinstance(payload, dict) else []:
         if not isinstance(item, dict):
             continue
@@ -118,10 +119,17 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
             continue
         if re.search(r"\b(?:seguranca|security|captcha|robot|resultado da busca|navegador|browser|verifique|humano|human)\b", normalize_title(title_text), re.I) or "nao e mais aceito" in normalize_title(title_text):
             continue
-        normalized_url = canonical_url(url)
+        product_key = (marketplace, external_id)
+        if product_key in seen_product_ids:
+            continue
+        seen_product_ids.add(product_key)
+        # Remover parâmetros de tracking da URL do anúncio e da chave do lead.
+        clean_url = urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, parsed.path, "", ""))
+        normalized_url = canonical_url(clean_url)
         if normalized_url in seen:
             continue
         seen.add(normalized_url)
+        url = normalized_url
         snippet = str(item.get("content") or "")[:1500]
         external_marketplace, external_id = identity
         # Snippets sem marcador explícito de Real podem conter dimensões,
