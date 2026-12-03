@@ -196,7 +196,7 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
                 })
             continue
         if store_assessment.get("status") in {"variant_conflict", "low_relevance"}:
-            reason = "store_title_" + str(store_assessment.get("status"))
+            reason = str(store_assessment.get("status"))
             stats["product_details_rejected_stores"][reason] = stats["product_details_rejected_stores"].get(reason, 0) + 1
             if len(stats["product_details_rejected_store_samples"]) < 10:
                 stats["product_details_rejected_store_samples"].append({
@@ -297,6 +297,7 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
         "marketplace_hosts_seen": {},
         "url_hosts_by_field": {},
         "source_labels_seen": {},
+        "shopping_result_samples": [],
         "product_details_queries": 0,
         "total_serpapi_queries": 1,
         "product_details_status": "not_attempted",
@@ -309,6 +310,21 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
         if not title_text:
             stats["rejected_missing_title"] += 1
             continue
+        result_assessment = assess_marketplace_candidate(title, title_text)
+        if len(stats["shopping_result_samples"]) < 10:
+            raw_product_url = str(item.get("product_link") or item.get("link") or "")
+            raw_host = (urllib.parse.urlsplit(raw_product_url).hostname or "<invalid>").lower() if raw_product_url else "<missing>"
+            stats["shopping_result_samples"].append({
+                "title": title_text[:180],
+                "source": str(item.get("source") or "")[:120],
+                "host": raw_host,
+                "assessment_status": result_assessment.get("status"),
+                "assessment_score": result_assessment.get("score"),
+                "source_model_codes": result_assessment.get("source_model_codes", []),
+                "candidate_model_codes": result_assessment.get("candidate_model_codes", []),
+                "has_product_id": bool(item.get("product_id")),
+                "has_page_token": bool(item.get("immersive_product_page_token")),
+            })
         url, url_status, observed_hosts = _shopping_result_url(item)
         for field, host in observed_hosts.items():
             bucket = stats["url_hosts_by_field"].setdefault(field, {})
