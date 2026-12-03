@@ -32,12 +32,12 @@ def _labeled_specs(value: str) -> dict[str, list[str]]:
     found: dict[str, list[str]] = {"ram": [], "storage": []}
     patterns = {
         "ram": (
-            r"(?<![a-z0-9])(\\d+(?:[.,]\\d+)?)\\s*gb\\s*(?:de\\s*)?(?:ram|ddr[345]?)\\b",
-            r"\\b(?:ram|ddr[345]?)\\s*(\\d+(?:[.,]\\d+)?)\\s*gb\\b",
+            r"(?<![a-z0-9])(\d+(?:[.,]\d+)?)\s*gb\s*(?:de\s*)?(?:ram|ddr[345]?)\b",
+            r"\b(?:ram|ddr[345]?)\s*(\d+(?:[.,]\d+)?)\s*gb\b",
         ),
         "storage": (
-            r"(?<![a-z0-9])(\\d+(?:[.,]\\d+)?)\\s*(gb|tb)\\s*(?:ssd|hd|hdd)\\b",
-            r"\\b(?:ssd|hd|hdd)\\s*(\\d+(?:[.,]\\d+)?)\\s*(gb|tb)\\b",
+            r"(?<![a-z0-9])(\d+(?:[.,]\d+)?)\s*(gb|tb)\s*(?:ssd|hd|hdd)\b",
+            r"\b(?:ssd|hd|hdd)\s*(\d+(?:[.,]\d+)?)\s*(gb|tb)\b",
         ),
     }
     for kind, expressions in patterns.items():
