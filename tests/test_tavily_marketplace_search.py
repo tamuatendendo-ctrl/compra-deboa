@@ -40,7 +40,8 @@ class TavilyMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(results[0]["product"]["external_id"], "B0ABCDE123")
         self.assertEqual(results[1]["product"]["external_id"], "987654321")
         self.assertTrue(all(x["product"]["identity_basis"] == "marketplace_id" for x in results))
-        self.assertTrue(all(x["detected_price"] is None for x in results))
+        self.assertEqual(results[0]["detected_price"], 2999.90)
+        self.assertEqual(results[1]["detected_price"], 2899.00)
         self.assertTrue(all(x["status"] == "search_result_candidate" for x in results))
 
     def test_rotation_makes_at_most_one_provider_query(self):
