@@ -55,12 +55,12 @@ jobs:
           SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
         run: python scripts/discover_offers.py --output-dir artifacts/discovery --max-entries 40
-      - name: Ingest normalized observations into selected environment
+      - name: Ingest normalized observations into branch Preview environment
         env:
-          GARIMPEIRO_API_URL: ${{ secrets.GARIMPEIRO_API_URL }}
-          GARIMPEIRO_ADMIN_TOKEN: ${{ secrets.GARIMPEIRO_ADMIN_TOKEN }}
+          GARIMPEIRO_API_URL: https://feature-garimpeiro-foundatio.compra-deboa.pages.dev
+          GARIMPEIRO_ADMIN_TOKEN: ${{ secrets.PREVIEW_ADMIN_TOKEN }}
         run: |
-          if [ -n "$GARIMPEIRO_API_URL" ] && [ -n "$GARIMPEIRO_ADMIN_TOKEN" ]; then
+          if [ -n "$GARIMPEIRO_ADMIN_TOKEN" ]; then
             count=$(python -c "import json; print(len(json.load(open('artifacts/discovery/observations.json', encoding='utf-8'))))")
             if [ "$count" -gt 0 ]; then
               python scripts/ingest_observations.py --input artifacts/discovery/observations.json
@@ -68,20 +68,20 @@ jobs:
               echo "Nenhuma observação estruturada nesta execução."
             fi
           else
-            echo "GARIMPEIRO_API_URL/Admin token ausentes; leads serão apenas arquivados."
+            echo "PREVIEW_ADMIN_TOKEN ausente; observações serão apenas arquivadas."
           fi
-      - name: Persist discovered leads in selected environment
+      - name: Persist discovered leads in branch Preview environment
         env:
-          GARIMPEIRO_API_URL: ${{ secrets.GARIMPEIRO_API_URL }}
-          GARIMPEIRO_ADMIN_TOKEN: ${{ secrets.GARIMPEIRO_ADMIN_TOKEN }}
+          GARIMPEIRO_API_URL: https://feature-garimpeiro-foundatio.compra-deboa.pages.dev
+          GARIMPEIRO_ADMIN_TOKEN: ${{ secrets.PREVIEW_ADMIN_TOKEN }}
         run: |
-          if [ -n "$GARIMPEIRO_API_URL" ] && [ -n "$GARIMPEIRO_ADMIN_TOKEN" ]; then
+          if [ -n "$GARIMPEIRO_ADMIN_TOKEN" ]; then
             count=$(python -c "import json; print(len(json.load(open('artifacts/discovery/leads.json', encoding='utf-8'))))")
             if [ "$count" -gt 0 ]; then
               python scripts/ingest_leads.py --input artifacts/discovery/leads.json
             fi
           else
-            echo "GARIMPEIRO_API_URL/Admin token ausentes; leads serão mantidos somente no artifact desta execução."
+            echo "PREVIEW_ADMIN_TOKEN ausente; leads serão mantidos somente no artifact desta execução."
           fi
       - name: Smoke test administrativo do branch Preview (somente GET)
         if: github.ref == 'refs/heads/feature/garimpeiro-foundation' && github.event_name != 'schedule'
@@ -110,4 +110,4 @@ jobs:
           path: artifacts/discovery/
           if-no-files-found: error
           retention-days: 14
-# Ingestion uses GARIMPEIRO_API_URL + GARIMPEIRO_ADMIN_TOKEN. Branch Preview smoke checks use PREVIEW_ADMIN_TOKEN and GET only.
+# This feature-branch workflow writes and tests only the isolated Preview environment using PREVIEW_ADMIN_TOKEN.
