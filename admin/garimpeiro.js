@@ -228,6 +228,13 @@
     } catch(error) {
       const err=document.createElement("p");err.className="notice error";err.textContent="Não foi possível carregar a fila de correspondências: "+error.message;host.appendChild(err);
     }
+    const affiliatePortals={amazon:"https://associados.amazon.com.br/",shopee:"https://affiliate.shopee.com.br/","mercado-livre":"https://www.mercadolivre.com.br/l/afiliados-portal-do-afiliado"};
+    const portalBar=document.createElement("div");portalBar.className="actions";portalBar.style.marginTop="12px";
+    const portalLabel=document.createElement("strong");portalLabel.textContent="Gerar link de afiliado:";portalBar.appendChild(portalLabel);
+    for(const [marketplace,label] of Object.entries(labels)){
+      const portal=document.createElement("a");portal.href=affiliatePortals[marketplace];portal.target="_blank";portal.rel="noopener noreferrer";portal.textContent=label+" · abrir portal";portal.style.padding="8px 10px";portal.style.borderRadius="7px";portal.style.background="#eee8f4";portal.style.color="#35105b";portalBar.appendChild(portal);
+    }
+    host.appendChild(portalBar);
     const form=document.createElement("form");marketplaceForm=form;form.style.display="grid";form.style.gridTemplateColumns="repeat(auto-fit,minmax(190px,1fr))";form.style.gap="9px";form.style.marginTop="14px";
     const add=(label,name,placeholder,type="text")=>{const w=document.createElement("label");w.textContent=label;w.style.display="grid";w.style.gap="5px";const x=document.createElement("input");x.name=name;x.placeholder=placeholder;x.type=type;x.required=true;w.appendChild(x);form.appendChild(w);};
     const mw=document.createElement("label");mw.textContent="Marketplace";mw.style.display="grid";const sel=document.createElement("select");sel.name="marketplace";for(const [v,l] of [["amazon","Amazon"],["shopee","Shopee"],["mercado-livre","Mercado Livre"]]){const o=document.createElement("option");o.value=v;o.textContent=l;sel.appendChild(o)}mw.appendChild(sel);form.appendChild(mw);
