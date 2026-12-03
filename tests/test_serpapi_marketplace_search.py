@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 from urllib.parse import urlsplit, parse_qs
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from serpapi_marketplace_search import _shopping_price_details, build_query, discover_one_rotating, search_candidates
+from serpapi_marketplace_search import _installment_total, _shopping_price_details, build_query, discover_one_rotating, search_candidates
 
 
 class SerpApiMarketplaceSearchTests(unittest.TestCase):
