@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from tavily_marketplace_search import build_query, discover_one_rotating, search_candidates
+from tavily_marketplace_search import build_query, discover_one_rotating, search_candidates, inspect_product_page
 
 
 class TavilyMarketplaceSearchTests(unittest.TestCase):
@@ -45,6 +45,37 @@ class TavilyMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(results[0]["detected_price"], 2999.90)
         self.assertEqual(results[1]["detected_price"], 2899.00)
         self.assertTrue(all(x["status"] == "search_result_candidate" for x in results))
+
+    def test_product_page_inspection_respects_robots_txt(self):
+        with patch("tavily_marketplace_search.robots_allowed", return_value=False):
+            with patch("tavily_marketplace_search.safe_fetch") as fetch:
+                observation, status = inspect_product_page(
+                    "https://www.amazon.com.br/dp/B08KGVNHLL", "amazon", "B08KGVNHLL"
+                )
+        self.assertIsNone(observation)
+        self.assertEqual(status, "blocked_by_robots")
+        fetch.assert_not_called()
+
+    def test_product_page_requires_structured_brl_in_stock_offer(self):
+        product = {
+            "@type": "Product",
+            "name": "Tênis Puma Smash V2",
+            "url": "https://www.amazon.com.br/dp/B08KGVNHLL",
+            "offers": {
+                "price": "229.99",
+                "priceCurrency": "BRL",
+                "availability": "https://schema.org/InStock",
+            },
+        }
+        with patch("tavily_marketplace_search.robots_allowed", return_value=True):
+            with patch("tavily_marketplace_search.safe_fetch", return_value=(b"<html/>", "https://www.amazon.com.br/dp/B08KGVNHLL")):
+                with patch("tavily_marketplace_search.extract_jsonld_products", return_value=[product]):
+                    observation, status = inspect_product_page(
+                        "https://www.amazon.com.br/dp/B08KGVNHLL", "amazon", "B08KGVNHLL"
+                    )
+        self.assertEqual(status, "structured_offer_verified")
+        self.assertEqual(observation["price"], 229.99)
+        self.assertEqual(observation["availability"], "in_stock")
 
     def test_rotation_makes_at_most_one_provider_query(self):
         leads = [{"lead_id": "a", "title": "Produto A"}, {"lead_id": "b", "title": "Produto B"}]
