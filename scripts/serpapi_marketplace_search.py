@@ -39,6 +39,7 @@ def build_query(title: str) -> str:
     # marca, família e código de modelo para o Shopping retornar o item exato.
     normalized = normalize_title(clean)
     tokens = normalized.split()
+    original_tokens = {normalize_title(token): token for token in clean.split()}
     identity = identify_product(clean)
     brand = identity.get("brand")
     excluded = re.compile(r"^(?:\d+(?:gb|tb|hz|w|v|mah|ml|mm|cm|l)|\d{3,4}[hup]|(?:ddr|lpddr)\d+|(?:rtx|gtx|rx)\d{3,4}|i[3579]\d*)$")
@@ -58,7 +59,12 @@ def build_query(title: str) -> str:
     families = {"galaxy", "thinkpad", "ideapad", "vivobook", "zenbook", "macbook", "nitro", "tuf", "pavilion", "victus", "legion", "surface", "xps"}
     family = [token for token in tokens if token in families][:2]
     if brand and model_codes:
-        focused = list(dict.fromkeys(category + [brand] + family + model_codes[:1]))
+        focused = list(dict.fromkeys(
+            [original_tokens.get(token, token) for token in category]
+            + [original_tokens.get(brand, brand.title())]
+            + [original_tokens.get(token, token) for token in family]
+            + [original_tokens.get(model_codes[0], model_codes[0].upper())]
+        ))
         return " ".join(focused)[:120]
     return clean
 

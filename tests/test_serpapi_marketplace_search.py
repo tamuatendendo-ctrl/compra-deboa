@@ -19,15 +19,15 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
     def test_focuses_shopping_query_on_explicit_brand_and_model_code(self):
         self.assertEqual(
             build_query("Philco Secador de Cabelos PSA3250 Íons Tourmaline 2100W 127V"),
-            "secador philco psa3250",
+            "Secador Philco PSA3250",
         )
         self.assertEqual(
             build_query("Notebook Samsung Galaxy Book4 16GB RAM 512GB SSD"),
-            "notebook samsung galaxy book4",
+            "Notebook Samsung Galaxy Book4",
         )
         self.assertEqual(
             build_query("Air Fryer elétrica WAP Barbecue Heat 8 em 1 digital WC AB1030 (220V)"),
-            "air fryer wap ab1030",
+            "Air Fryer WAP AB1030",
         )
 
     def test_requires_provider_key(self):
