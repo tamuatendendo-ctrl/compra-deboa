@@ -22,6 +22,10 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
             "Secador Philco PSA3250",
         )
         self.assertEqual(
+            build_query("Geladeira HQ duplex 230 litros cinza HQ230RDFS por R$ 1.709"),
+            "Geladeira HQ HQ230RDFS",
+        )
+        self.assertEqual(
             build_query("Notebook Samsung Galaxy Book4 16GB RAM 512GB SSD"),
             "Notebook Samsung Galaxy Book4",
         )
