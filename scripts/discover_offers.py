@@ -71,21 +71,30 @@ def main(argv=None):
     # Persiste a indicação de marketplace da fonte sem tratá-la como anúncio confirmado.
     preserve_marketplace_hints(result.leads)
 
-    # Busca externa opcional: Tavily (free tier) tem prioridade; SerpApi permanece como fallback.
+    # Google Shopping/SerpApi é a fonte primária. Tavily só pode atuar como
+    # fallback quando explicitamente habilitado, para impedir consultas/custos extras
+    # automáticos em execuções nas quais Shopping não retornar candidatos.
     tavily_key = os.getenv("TAVILY_API_KEY", "").strip()
     serpapi_key = os.getenv("SERPAPI_API_KEY", "").strip()
-    if tavily_key:
-        from tavily_marketplace_search import discover_one_rotating
-        web_search_leads, web_search_status = discover_one_rotating(result.leads, tavily_key, rotation_seed)
-        web_search_provider = "tavily"
-    elif serpapi_key:
+    enable_tavily_fallback = os.getenv("GARIMPEIRO_ENABLE_TAVILY_FALLBACK", "").strip().lower() in {"1", "true", "yes"}
+    web_search_leads = []
+    if serpapi_key:
         from serpapi_marketplace_search import discover_one_rotating
         web_search_leads, web_search_status = discover_one_rotating(result.leads, serpapi_key, rotation_seed)
-        web_search_provider = "serpapi"
+        web_search_provider = "serpapi_google_shopping"
     else:
-        web_search_leads = []
         web_search_provider = None
-        web_search_status = {"status": "not_configured", "queries": 0, "results": 0}
+        web_search_status = {"status": "not_configured", "queries": 0, "results": 0, "provider": None}
+    if not web_search_leads and tavily_key and enable_tavily_fallback:
+        from tavily_marketplace_search import discover_one_rotating as discover_tavily
+        tavily_leads, tavily_status = discover_tavily(result.leads, tavily_key, rotation_seed)
+        web_search_leads = tavily_leads
+        web_search_status["fallback"] = {"provider": "tavily", **tavily_status}
+        web_search_provider = "serpapi_google_shopping_then_tavily"
+    elif not web_search_leads and tavily_key:
+        web_search_status["fallback"] = {
+            "provider": "tavily", "status": "disabled_to_prevent_unapproved_extra_queries", "queries": 0
+        }
     integrate_marketplace_observations(result, web_search_leads)
     known.update(x.get("lead_id") for x in result.leads)
     result.leads.extend(x for x in web_search_leads if x.get("lead_id") not in known)
