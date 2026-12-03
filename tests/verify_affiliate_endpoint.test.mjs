@@ -79,6 +79,52 @@ test("affiliate verifier marks exact destination product as verified", async () 
   }
 });
 
+test("Mercado Livre affiliate social page verifies the exact catalog or listing ID shown in its product card", async () => {
+  const { db, updates } = makeDb({
+    id: 7, product_key: "mercado-livre:MLB73480457", marketplace: "mercado-livre",
+    external_id: "MLB6982689078", catalog_external_id: "MLB73480457",
+    affiliate_url: "https://meli.la/1W8ZvLd", verification_status: "pending", affiliate_owner_confirmed: 1,
+  });
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return calls === 1
+      ? new Response(null, { status: 302, headers: { location: "https://www.mercadolivre.com.br/social/thiagotfc86?ref=test" } })
+      : new Response('<a href="https://www.mercadolivre.com.br/p/MLB73480457?pdp_filters=item_id%3AMLB6982689078">Ir para produto</a>', { status: 200, headers: { "content-type": "text/html" } });
+  };
+  try {
+    const response = await onRequestPost({ request: makeRequest(), env: { ADMIN_TOKEN: "secret", DB: db } });
+    const payload = await response.json();
+    assert.equal(payload.status, "verified");
+    assert.equal(payload.product_id, "MLB73480457");
+    assert.equal(updates.length, 2);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("Mercado Livre affiliate social page remains pending when the registered product is absent", async () => {
+  const { db, updates } = makeDb({
+    id: 7, product_key: "mercado-livre:MLB73480457", marketplace: "mercado-livre",
+    external_id: "MLB6982689078", catalog_external_id: "MLB73480457",
+    affiliate_url: "https://meli.la/1W8ZvLd", verification_status: "pending", affiliate_owner_confirmed: 1,
+  });
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return calls === 1
+      ? new Response(null, { status: 302, headers: { location: "https://www.mercadolivre.com.br/social/thiagotfc86?ref=test" } })
+      : new Response('<a href="https://www.mercadolivre.com.br/p/MLB11111111">Outro produto</a>', { status: 200 });
+  };
+  try {
+    const response = await onRequestPost({ request: makeRequest(), env: { ADMIN_TOKEN: "secret", DB: db } });
+    const payload = await response.json();
+    assert.equal(payload.status, "pending");
+    assert.equal(payload.reason, "affiliate_social_product_not_found");
+    assert.equal(updates.length, 0);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test("affiliate verifier invalidates a destination that belongs to another product", async () => {
   const { db, updates } = makeDb({
     id: 7, marketplace: "shopee", external_id: "987654321",
