@@ -47,6 +47,14 @@ class MarketplaceCandidateMatchTests(unittest.TestCase):
         self.assertEqual(result["status"], "variant_conflict")
         self.assertEqual(result["variant_conflicts"][0]["spec"], "gb")
 
+    def test_explicit_ram_conflict_is_detected_even_when_storage_is_omitted(self):
+        result = assess_marketplace_candidate(
+            "Notebook ASUS Vivobook 15 Ryzen 7 5825U 16GB RAM 512GB SSD",
+            "Notebook ASUS Vivobook 15 Ryzen 7 5825U 8GB RAM",
+        )
+        self.assertEqual(result["status"], "variant_conflict")
+        self.assertTrue(any(x["spec"] == "ram" for x in result["variant_conflicts"]))
+
     def test_truncated_specs_do_not_create_false_conflict(self):
         result = assess_marketplace_candidate(
             "Notebook ASUS Vivobook 15 Ryzen 7 5825U 16GB 512GB SSD",
