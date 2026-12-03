@@ -360,5 +360,53 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(diagnostics["product_details_identifier"], "product_id")
 
 
+    def test_skips_variant_conflict_and_selects_best_matching_marketplace_result(self):
+        shopping_payload = {"shopping_results": [
+            {
+                "title": "Bicicleta Elétrica Honeywhale B20 440W 35KM/H",
+                "source": "Shopee",
+                "product_id": "wrong-variant",
+                "immersive_product_page_token": "wrong-token",
+            },
+            {
+                "title": "Bicicleta Elétrica Honeywhale BW02 790W 45KM autonomia aro 20",
+                "source": "Mercado Livre",
+                "product_id": "right-product",
+                "immersive_product_page_token": "right-token",
+            },
+        ]}
+        product_payload = {"product_results": {"title": "Bicicleta Elétrica Honeywhale BW02 790W 45KM autonomia aro 20", "stores": []}}
+        responses = []
+        for payload in (shopping_payload, product_payload):
+            response = MagicMock()
+            response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+            responses.append(response)
+        diagnostics = {}
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", side_effect=responses) as open_url:
+            search_candidates("Bicicleta Elétrica Honeywhale BW02 790W 45KM autonomia aro 20", "test-key", diagnostics=diagnostics)
+        query = parse_qs(urlsplit(open_url.call_args_list[1].args[0].full_url).query)
+        self.assertEqual(open_url.call_count, 2)
+        self.assertEqual(query["page_token"], ["right-token"])
+        self.assertEqual(diagnostics["product_details_source_label"], "Mercado Livre")
+        self.assertEqual(diagnostics["product_details_shopping_match_assessment"]["status"], "strong_candidate")
+
+    def test_does_not_spend_details_query_when_all_shopping_products_conflict(self):
+        shopping_payload = {"shopping_results": [{
+            "title": "Bicicleta Elétrica Honeywhale B20 440W 35KM/H",
+            "source": "Shopee",
+            "product_id": "wrong-product",
+            "immersive_product_page_token": "wrong-token",
+        }]}
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(shopping_payload).encode()
+        diagnostics = {}
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", return_value=response) as open_url:
+            results = search_candidates("Bicicleta Elétrica Honeywhale BW02 790W 45KM autonomia aro 20", "test-key", diagnostics=diagnostics)
+        self.assertEqual(open_url.call_count, 1)
+        self.assertEqual(results, [])
+        self.assertEqual(diagnostics["product_details_status"], "skipped_no_matching_shopping_result")
+        self.assertEqual(diagnostics["total_serpapi_queries"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()

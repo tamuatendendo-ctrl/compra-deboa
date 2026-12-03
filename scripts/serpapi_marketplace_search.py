@@ -356,33 +356,41 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
     # Google Shopping product_link costuma apontar para o Google. Se nenhum
     # marketplace direto foi aceito, resolve no máximo um produto via Google Product.
     if stats["accepted_marketplace_results"] == 0:
-        identified_items = [
-            item for item in shopping_results
-            if isinstance(item, dict) and (
+        identified_items = []
+        for item in shopping_results:
+            if not isinstance(item, dict) or not (
                 str(item.get("immersive_product_page_token") or "").strip()
                 or str(item.get("product_id") or "").strip()
-            )
-        ]
-        def detail_priority(item: dict) -> tuple:
+            ):
+                continue
+            item_title = str(item.get("title") or "").strip()
+            assessment = assess_marketplace_candidate(title, item_title)
+            # Não gastar a segunda consulta em outro modelo/variante ou em
+            # resultado lexicalmente fraco. A validação é feita antes da API de detalhes.
+            if assessment.get("status") in {"variant_conflict", "low_relevance"} or int(assessment.get("score") or 0) < 35:
+                continue
+            identified_items.append((item, assessment))
+        def detail_priority(entry: tuple) -> tuple:
+            item, assessment = entry
             source = normalize_title(str(item.get("source") or ""))
-            if "amazon" in source:
-                marketplace_rank = 0
-            elif "shopee" in source:
-                marketplace_rank = 1
-            elif "mercado livre" in source or "mercadolivre" in source:
-                marketplace_rank = 2
-            else:
-                marketplace_rank = 3
-            # Prefere oferta exata (page_token) e título com maior especificidade.
+            marketplace_rank = 0 if any(term in source for term in ("amazon", "shopee", "mercado livre", "mercadolivre")) else 1
             has_page_token = 0 if str(item.get("immersive_product_page_token") or "").strip() else 1
-            title_quality = -len(normalize_title(str(item.get("title") or "")).split())
-            return (marketplace_rank, has_page_token, title_quality)
+            return (-int(assessment.get("score") or 0), marketplace_rank, has_page_token)
         identified_items.sort(key=detail_priority)
-        detail_item = identified_items[0] if identified_items else None
-        if detail_item is not None:
+        if identified_items:
+            detail_item, shopping_assessment = identified_items[0]
             stats["product_details_source_label"] = str(detail_item.get("source") or "")[:160]
+            stats["product_details_shopping_match_assessment"] = shopping_assessment
             detail_candidates = _product_detail_candidates(title, detail_item, api_key, timeout, stats)
             candidates.extend(detail_candidates)
+        else:
+            stats["product_details_status"] = "skipped_no_matching_shopping_result"
+            stats["product_details_queries"] = 0
+            stats["product_details_raw_stores"] = 0
+            stats["product_details_accepted_stores"] = 0
+            stats["product_details_rejected_stores"] = {}
+            stats["product_details_store_hosts_seen"] = {}
+
     stats["total_serpapi_queries"] = 1 + int(stats.get("product_details_queries") or 0)
     return candidates
 
