@@ -374,6 +374,52 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(results[0]["product"]["external_id"], "B0ABCDE123")
         self.assertEqual(results[0]["match_assessment"]["status"], "strong_candidate")
 
+    def test_prefers_preferred_marketplace_token_over_higher_score_external_store(self):
+        source_title = "Notebook ASUS TUF Gaming A16 FA607NUQ Ryzen 7 RTX 4050 16GB RAM 512GB SSD"
+        shopping_payload = {"shopping_results": [
+            {
+                "title": "Notebook Gamer ASUS TUF A16 FA607NUQ Ryzen 7 RTX 4050 16GB RAM 512GB SSD",
+                "source": "Horizon Play",
+                "immersive_product_page_token": "external-token",
+            },
+            {
+                "title": "Laptop Gamer Asus Tuf Gaming A16 FA607NUQ",
+                "source": "Mercado Livre",
+                "immersive_product_page_token": "marketplace-token",
+            },
+        ]}
+        product_payload = {"product_results": {
+            "title": source_title,
+            "stores": [{
+                "name": "Mercado Livre",
+                "title": source_title,
+                "link": "https://produto.mercadolivre.com.br/MLB-1234567890-notebook-asus-tuf",
+                "price": "R$ 6.999,00",
+            }],
+        }}
+        responses = []
+        for payload in (shopping_payload, product_payload):
+            response = MagicMock()
+            response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+            responses.append(response)
+        diagnostics = {}
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", side_effect=responses) as open_url:
+            results = search_candidates(
+                source_title, "test-key", diagnostics=diagnostics,
+                preferred_marketplace="mercado-livre",
+            )
+        query = parse_qs(urlsplit(open_url.call_args_list[1].args[0].full_url).query)
+        self.assertEqual(query["engine"], ["google_immersive_product"])
+        self.assertEqual(query["page_token"], ["marketplace-token"])
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["marketplace_hint"], "mercado-livre")
+
+    def test_rotating_discovery_passes_marketplace_hint_to_search(self):
+        leads = [{"lead_id": "a", "title": "Notebook ASUS TUF A16 FA607NUQ", "marketplace_hint": "mercado-livre"}]
+        with patch("serpapi_marketplace_search.search_candidates", return_value=[{"lead_id": "candidate"}]) as search:
+            discover_one_rotating(leads, "test-key", rotation_seed=0)
+        self.assertEqual(search.call_args.kwargs["preferred_marketplace"], "mercado-livre")
+
     def test_product_details_failure_is_non_fatal_and_counted(self):
         shopping_payload = {"shopping_results": [{
             "title": "Notebook Lenovo IdeaPad 3 15IAU7",

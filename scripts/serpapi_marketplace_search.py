@@ -147,7 +147,7 @@ def _detail_lookup_eligible(assessment: dict) -> bool:
         return True
     if assessment.get("status") != "manual_review" or assessment.get("variant_conflicts"):
         return False
-    if int(assessment.get("score") or 0) < 55:
+    if int(assessment.get("score") or 0) < 35:
         return False
     source_codes = set(assessment.get("source_model_codes") or [])
     candidate_codes = set(assessment.get("candidate_model_codes") or [])
@@ -305,7 +305,7 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
     stats["product_details_status"] = "ok" if candidates else "no_eligible_marketplace_stores"
     return candidates
 
-def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: dict | None = None) -> list[dict]:
+def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: dict | None = None, preferred_marketplace: str | None = None) -> list[dict]:
     """Executa uma consulta Google Shopping; aceita apenas links diretos dos 3 marketplaces."""
     if not api_key or not api_key.strip():
         raise ValueError("SERPAPI_API_KEY não configurada")
@@ -335,6 +335,7 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
     stats = diagnostics if diagnostics is not None else {}
     stats.update({
         "raw_shopping_results": len(shopping_results),
+        "preferred_marketplace": preferred_marketplace,
         "accepted_marketplace_results": 0,
         "rejected_missing_title": 0,
         "rejected_missing_url": 0,
@@ -465,9 +466,21 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
         def detail_priority(entry: tuple) -> tuple:
             item, assessment = entry
             source = normalize_title(str(item.get("source") or ""))
-            marketplace_rank = 0 if any(term in source for term in ("amazon", "shopee", "mercado livre", "mercadolivre")) else 1
+            hint = normalize_title(str(preferred_marketplace or ""))
+            aliases = {
+                "mercado-livre": ("mercado livre", "mercadolivre"),
+                "amazon": ("amazon",),
+                "shopee": ("shopee",),
+            }
+            preferred_terms = aliases.get(hint, (hint,) if hint else ())
+            if preferred_terms and any(term in source for term in preferred_terms):
+                marketplace_rank = 0
+            elif any(term in source for term in ("amazon", "shopee", "mercado livre", "mercadolivre")):
+                marketplace_rank = 1
+            else:
+                marketplace_rank = 2
             has_page_token = 0 if str(item.get("immersive_product_page_token") or "").strip() else 1
-            return (-int(assessment.get("score") or 0), marketplace_rank, has_page_token)
+            return (marketplace_rank, -int(assessment.get("score") or 0), has_page_token)
         identified_items.sort(key=detail_priority)
         if identified_items:
             detail_item, shopping_assessment = identified_items[0]
@@ -528,7 +541,7 @@ def discover_one_rotating(leads: list[dict], api_key: str, rotation_seed: int = 
     lead = pool[rotation_seed % len(pool)]
     try:
         diagnostics = {}
-        results = search_candidates(lead["title"], api_key, diagnostics=diagnostics)
+        results = search_candidates(lead["title"], api_key, diagnostics=diagnostics, preferred_marketplace=lead.get("marketplace_hint"))
         return results, {
             "status": "ok", "queries": int(diagnostics.get("total_serpapi_queries") or 1),
             "provider": "serpapi_google_shopping_plus_product" if diagnostics.get("product_details_queries") else "serpapi_google_shopping",
