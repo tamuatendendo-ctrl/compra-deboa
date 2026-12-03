@@ -211,7 +211,7 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
                     },
                     {
                         "name": "Loja falsa",
-                        "title": "Notebook Lenovo IdeaPad 3",
+                        "title": "Notebook Lenovo IdeaPad 3 8GB RAM",
                         "link": "https://evil.example/product/1",
                         "price": "R$ 1,00",
                     },
