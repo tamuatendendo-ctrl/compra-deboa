@@ -215,8 +215,10 @@ def discover_one_rotating(leads: list[dict], api_key: str, rotation_seed: int = 
         key=lambda item: (-_lead_search_priority(item), str(item.get("lead_id") or ""), str(item.get("title") or "")),
     )
     best_score = _lead_search_priority(ranked[0])
-    qualified = [item for item in ranked if _lead_search_priority(item) >= max(4, best_score - 3)]
-    pool = qualified or ranked
+    # Mantém diversidade entre execuções: um limiar estreito podia deixar
+    # apenas um lead qualificado e repetir eternamente a mesma consulta.
+    qualified = [item for item in ranked if _lead_search_priority(item) >= max(5, best_score - 8)]
+    pool = (qualified or ranked)[:10]
     lead = pool[rotation_seed % len(pool)]
     try:
         results = search_candidates(lead["title"], api_key)
