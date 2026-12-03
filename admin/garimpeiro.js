@@ -231,7 +231,9 @@
     const form=document.createElement("form");marketplaceForm=form;form.style.display="grid";form.style.gridTemplateColumns="repeat(auto-fit,minmax(190px,1fr))";form.style.gap="9px";form.style.marginTop="14px";
     const add=(label,name,placeholder,type="text")=>{const w=document.createElement("label");w.textContent=label;w.style.display="grid";w.style.gap="5px";const x=document.createElement("input");x.name=name;x.placeholder=placeholder;x.type=type;x.required=true;w.appendChild(x);form.appendChild(w);};
     const mw=document.createElement("label");mw.textContent="Marketplace";mw.style.display="grid";const sel=document.createElement("select");sel.name="marketplace";for(const [v,l] of [["amazon","Amazon"],["shopee","Shopee"],["mercado-livre","Mercado Livre"]]){const o=document.createElement("option");o.value=v;o.textContent=l;sel.appendChild(o)}mw.appendChild(sel);form.appendChild(mw);
-    add("Título exato","title","Modelo e variante");add("ID do produto","external_id","ASIN / MLB / ID Shopee");add("URL do anúncio","product_url","https://...");add("Preço atual (R$)","current_price","2999.90","number");add("Preço anterior/de referência (R$)","original_price","3499.90","number");add("Frete (R$)","shipping_price","0","number");add("Vendedor","seller","Nome do vendedor");add("Seu link de afiliado","affiliate_url","Cole o link gerado no portal");const ownerLabel=document.createElement("label");ownerLabel.style.gridColumn="1 / -1";const owner=document.createElement("input");owner.type="checkbox";owner.required=true;owner.name="affiliate_owner_confirmed";ownerLabel.append(owner,document.createTextNode(" Confirmo que gerei este link no meu próprio painel de afiliado e que ele pertence à minha conta."));form.appendChild(ownerLabel);
+    add("Título exato","title","Modelo e variante");add("ID do produto","external_id","ASIN / MLB / ID Shopee");add("URL do anúncio","product_url","https://...");add("Preço atual (R$)","current_price","2999.90","number");add("Preço anterior/de referência (R$)","original_price","3499.90","number");add("Frete (R$)","shipping_price","0","number");add("Vendedor","seller","Nome do vendedor");
+    const imageLabel=document.createElement("label");imageLabel.textContent="Imagem do produto (opcional)";imageLabel.style.display="grid";imageLabel.style.gap="5px";const imageInput=document.createElement("input");imageInput.name="image_url";imageInput.type="url";imageInput.placeholder="https://...";imageLabel.appendChild(imageInput);form.appendChild(imageLabel);
+    add("Seu link de afiliado","affiliate_url","Cole o link gerado no portal");const ownerLabel=document.createElement("label");ownerLabel.style.gridColumn="1 / -1";const owner=document.createElement("input");owner.type="checkbox";owner.required=true;owner.name="affiliate_owner_confirmed";ownerLabel.append(owner,document.createTextNode(" Confirmo que gerei este link no meu próprio painel de afiliado e que ele pertence à minha conta."));form.appendChild(ownerLabel);
     const btn=document.createElement("button");btn.type="submit";btn.textContent="Registrar produto e link pendente";form.appendChild(btn);
     const note=document.createElement("p");note.className="small muted";note.textContent="O registro vincula o anúncio ao marketplace selecionado. A tarefa só será marcada como verificada depois da verificação do destino do link. A confirmação de titularidade é declaratória e não comprova atribuição de comissão.";form.appendChild(note);
     form.addEventListener("submit",async e=>{e.preventDefault();btn.disabled=true;try{const values=Object.fromEntries(new FormData(form).entries());values.affiliate_owner_confirmed=owner.checked;values.lead_id=lead.lead_id;await api("/api/admin/register-marketplace-match",{method:"POST",body:JSON.stringify(values)});setMessage("Produto cadastrado; tarefa vinculada e link pendente de verificação.","success");await loadData();await showMarketplaceTask(lead);}catch(err){setMessage("Falha no cadastro: "+err.message,"error");btn.disabled=false;}});
@@ -271,26 +273,40 @@
     $("count-approved").textContent = (offers.offers || []).filter(x => x.status === "approved").length;
     $("count-candidate").textContent = (offers.offers || []).filter(x => x.status === "candidate").length;
     $("count-pending").textContent = links.count ?? 0;
-    $("count-leads").textContent = leadsError ? "—" : (leads.count ?? 0);
+    $("count-leads").textContent = leadsError ? "—" : (leads.count ?? 0);\n    $("count-published").textContent = (offers.offers || []).filter(x => x.status === "published").length;
     const offerBody = $("offers-body"); offerBody.replaceChildren();
     if (!(offers.offers || []).length) {
       const tr=document.createElement("tr"); cell(tr,"Nenhuma oferta na página consultada."); offerBody.appendChild(tr);
     } else for (const item of offers.offers) {
       const tr=document.createElement("tr");
       cell(tr,item.title);
+      linkCell(tr,item.product_url,"Abrir página do produto");
       cell(tr,item.status);
       cell(tr,money(item.current_price));
-      cell(tr,item.discount_percent == null ? "—" : Number(item.discount_percent).toFixed(1)+"%");
-      cell(tr,item.score);
+      const savings=item.reference_price==null?null:Number(item.reference_price)-Number(item.current_price);
+      cell(tr,savings==null?"—":money(savings));
+      cell(tr,item.discount_percent==null?"—":Number(item.discount_percent).toFixed(1)+"%");
       linkCell(tr,item.affiliate_url,"Abrir afiliado");
-      cell(tr,item.validation && item.validation.reference_price_suspicious ? "Referência suspeita" : "—");
-      const historyCell = cell(tr,"");
-      const historyButton = document.createElement("button");
-      historyButton.className = "secondary";
-      historyButton.textContent = "Ver histórico";
-      historyButton.disabled = !item.product_key;
-      historyButton.addEventListener("click", () => showPriceHistory(item.product_key,item.title));
-      historyCell.appendChild(historyButton);
+      const actions=cell(tr,"");actions.className="actions";
+      if(["candidate","pending_affiliate"].includes(item.status)&&item.affiliate_status==="verified"){
+        const approve=document.createElement("button");approve.textContent="Aprovar oferta";
+        approve.addEventListener("click",async()=>{approve.disabled=true;try{
+          await api("/api/admin/review-offer",{method:"POST",body:JSON.stringify({offer_id:item.offer_id,action:"approve"})});
+          setMessage("Oferta aprovada. Agora ela pode ser publicada no Compra de Boa.","success");await loadData();
+        }catch(error){setMessage("Não foi possível aprovar: "+error.message,"error");approve.disabled=false;}});
+        actions.appendChild(approve);
+      }
+      if(item.status==="approved"){
+        const publish=document.createElement("button");publish.textContent="Publicar no site";
+        publish.addEventListener("click",async()=>{publish.disabled=true;try{
+          const result=await api("/api/admin/publish-offer",{method:"POST",body:JSON.stringify({offer_id:item.offer_id,expiration_hours:48})});
+          setMessage("Oferta publicada no Compra de Boa. Distribuição Telegram adicionada à fila. Expira em "+result.expires_at+".","success");await loadData();
+        }catch(error){setMessage("Não foi possível publicar: "+error.message,"error");publish.disabled=false;}});
+        actions.appendChild(publish);
+      }
+      if(item.status==="published"){const pill=document.createElement("span");pill.className="pill";pill.textContent="No site";actions.appendChild(pill);}
+      const history=document.createElement("button");history.className="secondary";history.textContent="Histórico";history.disabled=!item.product_key;
+      history.addEventListener("click",()=>showPriceHistory(item.product_key,item.title));actions.appendChild(history);
       offerBody.appendChild(tr);
     }
     const leadsBody = $("leads-body"); leadsBody.replaceChildren();
