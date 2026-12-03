@@ -11,7 +11,7 @@ from urllib.error import HTTPError, URLError
 from discovery_engine import canonical_url, classify_category, marketplace_identity, parse_brl_price, score_lead, robots_allowed, safe_fetch, extract_jsonld_products, product_observation
 from product_search_query import normalize_product_query
 from marketplace_candidate_match import assess_marketplace_candidate
-from product_identity import normalize_title
+from product_identity import normalize_title, identify_product
 
 MARKETPLACE_DOMAINS = {
     "amazon": ("amazon.com.br",),
@@ -176,8 +176,28 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
     return candidates
 
 
+def _lead_search_priority(lead: dict) -> int:
+    """Prioriza títulos pesquisáveis: marca/modelo explícitos e especificações úteis."""
+    title = str(lead.get("title") or "")
+    identity = identify_product(title)
+    normalized = normalize_title(title)
+    score = 0
+    if identity.get("brand"):
+        score += 5
+    model_tokens = {
+        token for token in normalized.split()
+        if re.fullmatch(r"[a-z]{1,5}[-]?[a-z0-9]{2,}", token)
+        and any(ch.isdigit() for ch in token)
+    }
+    score += min(len(model_tokens), 2) * 4
+    score += min(len(re.findall(r"\b\d+(?:[.,]\d+)?\s*(?:gb|tb|w|v|mah|hz|ml|l)\b", normalized)), 3)
+    if len(normalized.split()) >= 4:
+        score += 1
+    return score
+
+
 def discover_one_rotating(leads: list[dict], api_key: str, rotation_seed: int = 0) -> tuple[list[dict], dict]:
-    """Executa no máximo uma consulta Tavily por execução."""
+    """Executa no máximo uma consulta Tavily por execução, priorizando produtos identificáveis."""
     if not leads:
         return [], {"status": "no_leads", "queries": 0}
     if isinstance(rotation_seed, bool) or not isinstance(rotation_seed, int) or rotation_seed < 0:
@@ -185,10 +205,26 @@ def discover_one_rotating(leads: list[dict], api_key: str, rotation_seed: int = 
     eligible = [lead for lead in leads if str(lead.get("title") or "").strip()]
     if not eligible:
         return [], {"status": "no_eligible_leads", "queries": 0}
-    lead = eligible[rotation_seed % len(eligible)]
+
+    # A rotação anterior percorria a lista bruta: uma execução podia gastar a
+    # única consulta em um título genérico ou pouco indexável. Agora prioriza
+    # produtos com marca, código de modelo e especificações; a rotação ocorre
+    # dentro desse conjunto qualificado para não repetir sempre o mesmo item.
+    ranked = sorted(
+        eligible,
+        key=lambda item: (-_lead_search_priority(item), str(item.get("lead_id") or ""), str(item.get("title") or "")),
+    )
+    best_score = _lead_search_priority(ranked[0])
+    qualified = [item for item in ranked if _lead_search_priority(item) >= max(4, best_score - 3)]
+    pool = qualified or ranked
+    lead = pool[rotation_seed % len(pool)]
     try:
         results = search_candidates(lead["title"], api_key)
         return results, {"status": "ok", "queries": 1, "source_lead_id": lead.get("lead_id"),
+                         "source_lead_title": lead.get("title"), "source_lead_priority": _lead_search_priority(lead),
+                         "eligible_leads": len(eligible), "qualified_leads": len(pool),
                          "results": len(results), "provider": "tavily"}
     except Exception as exc:
-        return [], {"status": "error", "queries": 1, "provider": "tavily", "error": str(exc)[:180]}
+        return [], {"status": "error", "queries": 1, "provider": "tavily",
+                    "source_lead_id": lead.get("lead_id"), "source_lead_title": lead.get("title"),
+                    "source_lead_priority": _lead_search_priority(lead), "error": str(exc)[:180]}
