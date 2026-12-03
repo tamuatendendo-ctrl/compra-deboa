@@ -244,7 +244,7 @@
     add("Seu link de afiliado","affiliate_url","Cole o link gerado no portal");const ownerLabel=document.createElement("label");ownerLabel.style.gridColumn="1 / -1";const owner=document.createElement("input");owner.type="checkbox";owner.required=true;owner.name="affiliate_owner_confirmed";ownerLabel.append(owner,document.createTextNode(" Confirmo que gerei este link no meu próprio painel de afiliado e que ele pertence à minha conta."));form.appendChild(ownerLabel);
     const btn=document.createElement("button");btn.type="button";btn.textContent="Registrar produto e link pendente";form.appendChild(btn);
     const note=document.createElement("p");note.className="small muted";note.textContent="O registro vincula o anúncio ao marketplace selecionado. A tarefa só será marcada como verificada depois da verificação do destino do link. A confirmação de titularidade é declaratória e não comprova atribuição de comissão.";form.appendChild(note);
-    form.addEventListener("submit",e=>e.preventDefault());btn.addEventListener("click",async()=>{if(!form.reportValidity())return;btn.disabled=true;btn.textContent="Registrando…";try{const values=Object.fromEntries(new FormData(form).entries());values.affiliate_owner_confirmed=owner.checked;values.lead_id=lead.lead_id;const result=await api("/api/admin/register-marketplace-match",{method:"POST",body:JSON.stringify(values)});await loadData();await showMarketplaceTask(lead);setMessage("Produto cadastrado; imagem e preço registrados, tarefa vinculada e link pendente de verificação. Produto: "+result.product_key,"success");}catch(err){setMessage("Falha no cadastro: "+err.message,"error");btn.disabled=false;btn.textContent="Tentar novamente";}});
+    form.addEventListener("submit",e=>{e.preventDefault();btn.click();});btn.addEventListener("click",async()=>{if(!form.reportValidity())return;btn.disabled=true;btn.textContent="Registrando…";try{const values=Object.fromEntries(new FormData(form).entries());values.affiliate_owner_confirmed=owner.checked;values.lead_id=lead.lead_id;const result=await api("/api/admin/register-marketplace-match",{method:"POST",body:JSON.stringify(values)});await loadData();await showMarketplaceTask(lead);setMessage("Produto cadastrado; imagem e preço registrados, tarefa vinculada e link pendente de verificação. Produto: "+result.product_key,"success");}catch(err){setMessage("Falha no cadastro: "+err.message,"error");btn.disabled=false;btn.textContent="Tentar novamente";}});
     host.appendChild(form);host.scrollIntoView({behavior:"smooth",block:"start"});
   }
   async function loadData(cursor = null, page = 1) {
@@ -421,8 +421,9 @@
       const tr=document.createElement("tr"); cell(tr,"Nenhum link pendente."); linkBody.appendChild(tr);
     } else for (const item of links.pending) {
       const tr=document.createElement("tr");
-      cell(tr,item.title);
-      cell(tr,item.marketplace + " / " + (item.external_id || "ID ausente"));
+      const productCell=cell(tr,item.title);
+      if(item.image_url){const image=document.createElement("img");image.src=item.image_url;image.alt="Imagem de "+item.title;image.loading="lazy";image.referrerPolicy="no-referrer";image.style.cssText="display:block;width:64px;height:64px;object-fit:contain;margin-top:6px;border:1px solid #eee;border-radius:6px";productCell.appendChild(image);}
+      const ids=cell(tr,item.marketplace + " / anúncio: " + (item.external_id || "ID ausente") + (item.catalog_external_id && item.catalog_external_id!==item.external_id ? " · catálogo: "+item.catalog_external_id : ""));
       linkCell(tr,item.affiliate_url,"Abrir");
       const action=cell(tr,"");
       const button=document.createElement("button"); button.className="secondary"; button.textContent="Verificar";
