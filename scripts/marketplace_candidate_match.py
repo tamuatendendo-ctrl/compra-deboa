@@ -74,9 +74,12 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
     def model_codes(value: str) -> set[str]:
         codes = set()
         for token in normalize_title(value).split():
-            if len(token) < 3:
+            if len(token) < 4:
                 continue
             if re.fullmatch(r"\d+(?:gb|tb|hz|w|v|mah|ml|mm|cm|l)", token):
+                continue
+            # Processador, GPU e memória são especificações, não SKU do produto.
+            if re.fullmatch(r"\d{3,4}[hup]|(?:ddr|lpddr)\d+|(?:rtx|gtx|rx)\d{3,4}|i[3579]\d*", token):
                 continue
             if re.fullmatch(r"[a-z]{1,8}\d[a-z0-9]*|\d{1,4}[a-z]{1,8}[a-z0-9]*", token):
                 codes.add(token)
@@ -86,8 +89,25 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
     candidate_models = model_codes(candidate_title)
     shared_model_codes = source_models & candidate_models
     missing_model_code = bool(source_models and not candidate_models)
+    partial_model_code_match = bool(source_models and candidate_models and shared_model_codes and source_models != candidate_models)
     if source_models and candidate_models and not shared_model_codes:
         conflicts.append({"spec": "model", "source": sorted(source_models), "candidate": sorted(candidate_models)})
+
+    # CPU/GPU são variantes relevantes e não podem ser confundidas com SKU.
+    def hardware_codes(value: str) -> dict[str, set[str]]:
+        normalized_value = normalize_title(value)
+        return {
+            "cpu_tier": set(re.findall(r"\b(?:intel )?core ?([3579])\b|\bryzen ?([3579])\b", normalized_value)),
+            "cpu_model": set(re.findall(r"\b(\d{3,4}[hup])\b", normalized_value)),
+            "gpu_model": set(re.findall(r"\b((?:rtx|gtx|rx) ?\d{3,4})\b", normalized_value)),
+        }
+
+    source_hardware = hardware_codes(source_title)
+    candidate_hardware = hardware_codes(candidate_title)
+    for spec, values in source_hardware.items():
+        other = candidate_hardware.get(spec, set())
+        if values and other and values.isdisjoint(other):
+            conflicts.append({"spec": spec, "source": sorted(map(str, values)), "candidate": sorted(map(str, other))})
     color_tokens = {"preto", "preta", "branco", "branca", "azul", "vermelho", "vermelha", "verde", "prata", "grafite", "lilas", "creme", "rosa", "dourado", "dourada", "black", "white", "blue", "red", "green", "silver", "graphite", "lavender", "cream", "pink", "gold"}
     source_colors = set(source_identity.get("variant_tokens") or []) & color_tokens
     candidate_colors = set(candidate_identity.get("variant_tokens") or []) & color_tokens
@@ -125,7 +145,7 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
 
     if conflicts:
         status = "variant_conflict"
-    elif missing_variant or missing_model_code:
+    elif missing_variant or missing_model_code or partial_model_code_match:
         status = "manual_review"
     elif coverage >= 0.70 and len(matched) >= 2 and has_identity_anchor:
         status = "strong_candidate"
@@ -143,5 +163,6 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
         "source_model_codes": sorted(source_models),
         "candidate_model_codes": sorted(candidate_models),
         "missing_model_code": missing_model_code,
+        "partial_model_code_match": partial_model_code_match,
         "is_confirmed_match": False,
     }

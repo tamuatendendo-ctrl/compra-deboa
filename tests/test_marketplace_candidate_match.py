@@ -88,6 +88,22 @@ class MarketplaceCandidateMatchTests(unittest.TestCase):
         self.assertIn("ab1030", result["source_model_codes"])
         self.assertIn("waod3", result["candidate_model_codes"])
 
+    def test_acer_same_family_but_different_cpu_is_variant_conflict(self):
+        result = assess_marketplace_candidate(
+            "Notebook Gamer Acer Nitro V 16 RTX 5060 8GB Intel Core 7 240H 16GB RAM DDR5 512GB SSD ANV16-I31-70Z0",
+            "Notebook Gamer Acer Nitro V16 Intel Core 5 210H 16GB RAM SSD 512GB",
+        )
+        self.assertEqual(result["status"], "variant_conflict")
+        self.assertTrue(any(x["spec"] in {"cpu_tier", "cpu_model"} for x in result["variant_conflicts"]))
+
+    def test_same_acer_family_with_different_sku_suffix_requires_review(self):
+        result = assess_marketplace_candidate(
+            "Notebook Gamer Acer Nitro V 16 RTX 5060 8GB Intel Core 7 240H 16GB RAM DDR5 512GB SSD ANV16-I31-70Z0",
+            "Notebook Gamer Acer Nitro V 16 RTX 5060 Intel Core 7 240H 16GB RAM 512GB SSD ANV16-I31-70WA",
+        )
+        self.assertEqual(result["status"], "manual_review")
+        self.assertTrue(result["partial_model_code_match"])
+
     def test_missing_product_model_code_requires_manual_review(self):
         result = assess_marketplace_candidate(
             "Air Fryer elétrica WAP Barbecue Heat WC AB1030 220V",
