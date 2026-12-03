@@ -62,7 +62,10 @@
   }
   function marketplaceSearchQueries(title) {
     const original = String(title || "").replace(/\s+/g, " ").trim()
-      .replace(/\s*[-|–—]\s*(marketplace|oferta|promoção|promocao|gatry|hardmob).*$/i, "").trim();
+      .replace(/\s*[-|–—]\s*(marketplace|oferta|promoção|promocao|gatry|hardmob).*$/i, "")
+      .replace(/\s+(?:por|a partir de|de)\s*R\$\s*[\d.,]+.*$/i, "")
+      .replace(/\s+(?:no pix|à vista|a vista|com cupom|cupom|promoção|promocao|oferta|imperdível|imperdivel|frete grátis|frete gratis).*$/i, "")
+      .trim();
     const categoryPrefixes = [
       /^s[ée]rum facial\s+/i, /^creme facial\s+/i, /^hidratante facial\s+/i,
       /^perfume (?:feminino|masculino|unissex)\s+/i, /^papel (?:a4|reciclado)\s+/i,
@@ -194,7 +197,7 @@
         const searches=document.createElement("div");searches.style.display="grid";searches.style.gap="4px";searches.style.marginTop="8px";
         searchQueries.forEach((query,index)=>{
           const search=document.createElement("a");search.href=searchUrl(task.marketplace,query);search.target="_blank";search.rel="noopener noreferrer";
-          search.textContent=index===0?"Busca pelo título completo":"Busca alternativa (título limpo)";
+          search.textContent=index===0?"Busca por produto sem preço":"Busca alternativa (termos reduzidos)";
           searches.appendChild(search);
         });
         card.appendChild(searches);
@@ -303,6 +306,27 @@
         description.className = "small muted";
         description.textContent = lead.description;
         opportunityCell.appendChild(description);
+      }
+      const matchAssessment = lead.product && lead.product.match_assessment || lead.match_assessment;
+      if (matchAssessment && typeof matchAssessment === "object") {
+        const assessment = document.createElement("div");
+        assessment.className = "small";
+        assessment.style.marginTop = "6px";
+        assessment.style.padding = "6px 8px";
+        assessment.style.border = "1px solid #cfc5d7";
+        assessment.style.borderRadius = "6px";
+        const labels = {
+          strong_candidate: "Candidato textual forte",
+          manual_review: "Revisão manual necessária",
+          variant_conflict: "Conflito de marca/modelo/variante",
+          low_relevance: "Baixa relevância",
+        };
+        assessment.textContent = "Triagem automática: " + (labels[matchAssessment.status] || matchAssessment.status || "não classificado") +
+          " · " + Number(matchAssessment.score || 0) + "/100. Não é correspondência confirmada.";
+        if (Array.isArray(matchAssessment.variant_conflicts) && matchAssessment.variant_conflicts.length) {
+          assessment.textContent += " Conflitos: " + matchAssessment.variant_conflicts.map(item => item.spec).join(", ") + ".";
+        }
+        opportunityCell.appendChild(assessment);
       }
       if (lead.product && lead.product.duplicate_review_required) {
         const warning = document.createElement("div");
