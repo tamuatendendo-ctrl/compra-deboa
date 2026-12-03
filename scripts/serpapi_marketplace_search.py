@@ -243,7 +243,7 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
                     "host": raw_host, "reason": reason, "assessment": product_assessment,
                 })
             continue
-        if not _detail_lookup_eligible(store_assessment):
+        if store_assessment.get("status") in {"variant_conflict", "low_relevance"}:
             reason = str(store_assessment.get("status"))
             stats["product_details_rejected_stores"][reason] = stats["product_details_rejected_stores"].get(reason, 0) + 1
             if len(stats["product_details_rejected_store_samples"]) < 10:
