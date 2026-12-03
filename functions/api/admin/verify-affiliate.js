@@ -42,6 +42,26 @@ export function destinationId(marketplace, value) {
   }
 }
 
+function socialPageProductId(html, expectedIds) {
+  const expected = new Set(expectedIds.map(value => String(value || "").toUpperCase()));
+  const hrefs = [...String(html || "").matchAll(/href\s*=\s*["']([^"']+)["']/gi)]
+    .map(match => match[1].replace(/&amp;/g, "&").replace(/\\\//g, "/"));
+  for (const href of hrefs) {
+    try {
+      const url = new URL(href, "https://www.mercadolivre.com.br");
+      if (!DESTINATION_HOSTS["mercado-livre"].has(url.hostname.toLowerCase())) continue;
+      const pathId = destinationId("mercado-livre", url.toString());
+      if (pathId && expected.has(pathId)) return pathId;
+      const wid = (url.searchParams.get("wid") || "").toUpperCase();
+      if (wid && expected.has(wid)) return wid;
+      const filters = url.searchParams.get("pdp_filters") || "";
+      const itemId = filters.match(/item_id:?\s*(MLB-?\d{6,})/i)?.[1]?.toUpperCase().replace("-", "");
+      if (itemId && expected.has(itemId)) return itemId;
+    } catch {}
+  }
+  return null;
+}
+
 function previewOnly(request, env) {
   try { const hostname=new URL(request.url).hostname.toLowerCase();
     const isPreview=hostname.endsWith(".compra-deboa.pages.dev")&&hostname!=="compra-deboa.pages.dev";
@@ -66,8 +86,8 @@ export async function onRequestPost({ request, env }) {
   if (!Number.isSafeInteger(linkId) || linkId <= 0) return json({ error: "invalid_link_id" }, 400);
 
   const row = await env.DB.prepare(`
-    SELECT al.id, al.product_key, al.marketplace, al.external_id, al.affiliate_url, al.verification_status, al.affiliate_owner_confirmed
-    FROM affiliate_links al WHERE al.id = ?
+    SELECT al.id, al.product_key, al.marketplace, al.external_id, al.affiliate_url, al.verification_status, al.affiliate_owner_confirmed, p.external_id AS catalog_external_id
+    FROM affiliate_links al JOIN products p ON p.product_key=al.product_key WHERE al.id = ?
   `).bind(linkId).first();
   if (!row) return json({ error: "link_not_found" }, 404);
   if (row.verification_status === "revoked" || row.verification_status === "invalid") {
@@ -97,7 +117,7 @@ export async function onRequestPost({ request, env }) {
       response = await fetch(currentUrl.toString(), {
         method: "GET",
         redirect: "manual",
-        headers: { "user-agent": "CompraDeBoaAffiliateVerifier/1.0", "range": "bytes=0-0" },
+        headers: { "user-agent": "Mozilla/5.0 (compatible; CompraDeBoaAffiliateVerifier/1.0)", "accept": "text/html,application/xhtml+xml" },
         signal: AbortSignal.timeout(10000),
       });
       if (![301, 302, 303, 307, 308].includes(response.status)) break;
@@ -112,11 +132,19 @@ export async function onRequestPost({ request, env }) {
     if (response.status >= 400) {
       return json({ status: "pending", reason: "destination_http_error", http_status: response.status }, 200);
     }
-    const actualId = destinationId(row.marketplace, currentUrl.toString());
+    let actualId = destinationId(row.marketplace, currentUrl.toString());
+    const expectedIds = [...new Set([row.external_id, row.catalog_external_id].filter(Boolean).map(value => String(value).toUpperCase()))];
+    if (!actualId && row.marketplace === "mercado-livre" &&
+        DESTINATION_HOSTS["mercado-livre"].has(currentUrl.hostname.toLowerCase()) &&
+        /^\/social\//i.test(currentUrl.pathname)) {
+      const html = (await response.text()).slice(0, 2_000_000);
+      actualId = socialPageProductId(html, expectedIds);
+      if (!actualId) return json({ status: "pending", reason: "affiliate_social_product_not_found", http_status: response.status }, 200);
+    }
     if (!actualId) {
       return json({ status: "pending", reason: "destination_unrecognized", http_status: response.status }, 200);
     }
-    if (actualId.toLowerCase() !== String(row.external_id).toLowerCase()) {
+    if (!expectedIds.includes(actualId.toUpperCase())) {
       const changed = await env.DB.prepare(`
         UPDATE affiliate_links SET verification_status='invalid', updated_at=datetime('now')
         WHERE id=? AND marketplace=? AND external_id=? AND verification_status IN ('pending', 'verified')
