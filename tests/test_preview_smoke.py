@@ -1,7 +1,7 @@
 import json
 import unittest
 from unittest.mock import MagicMock, patch
-from scripts.smoke_test_preview import ENDPOINTS, USER_AGENT, check_endpoint, validate_preview_url
+from scripts.smoke_test_preview import ENDPOINTS, USER_AGENT, check_endpoint, validate_api_url
 
 
 class PreviewSmokeTests(unittest.TestCase):
