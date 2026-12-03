@@ -71,7 +71,7 @@ def main():
             + discount_line
             + f"\n🏪 {marketplace}\n\n"
             + f'👉 <a href="{html.escape(affiliate_url, quote=True)}">Ver oferta</a>'
-            + f'  |  <a href="{html.escape(product_url, quote=True)}">Compra de Boa</a>'
+            + f'  |  <a href="https://compradeboa.com/#catalogo">Ver no Compra de Boa</a>'
         )
         try:
             message_id = telegram_send(bot_token, chat_id, message, item.get("image_url"))
