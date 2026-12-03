@@ -17,6 +17,8 @@ class DiscoveryTests(unittest.TestCase):
         self.assertIsNone(parse_brl_price("Samsung Galaxy Z Fold6 512GB 12GB RAM Tela 7.60 Azul"))
         self.assertIsNone(parse_brl_price("sem preço"))
         self.assertEqual(parse_brl_price("R$ 269,90 em 6x R$ 44,98"), 269.90)
+        self.assertEqual(parse_brl_price("R$ 229,99 ou em até 12x de R$ 28,55"), 229.99)
+        self.assertIsNone(parse_brl_price("Em até 12x de R$ 28,55 com juros"))
         self.assertIsNone(parse_brl_price("Compre R$ 200,00 na loja e ganhe até R$ 40,00 de desconto no frete"))
         self.assertIsNone(parse_brl_price("Compre R$ 200,00 na loja e ganhe até R$ 40,00 de desconto no frete"))
         self.assertIsNone(parse_brl_price("6x R$ 44,98"))
