@@ -11,6 +11,7 @@ from urllib.error import HTTPError, URLError
 from discovery_engine import canonical_url, classify_category, marketplace_identity, parse_brl_price, score_lead
 from product_search_query import normalize_product_query
 from marketplace_candidate_match import assess_marketplace_candidate
+from product_identity import normalize_title
 
 MARKETPLACE_DOMAINS = {
     "amazon": ("amazon.com.br",),
@@ -89,7 +90,7 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
         identity = marketplace_identity(url, {})
         if not identity or identity[0] != marketplace or not identity[1]:
             continue
-        if re.search(r"\b(?:seguranca|security|captcha|robot|resultado da busca)\b", title_text, re.I):
+        if re.search(r"\b(?:seguranca|security|captcha|robot|resultado da busca)\b", normalize_title(title_text), re.I):
             continue
         normalized_url = canonical_url(url)
         if normalized_url in seen:
