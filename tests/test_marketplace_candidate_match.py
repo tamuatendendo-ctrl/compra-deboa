@@ -160,6 +160,23 @@ class MarketplaceCandidateMatchTests(unittest.TestCase):
         self.assertEqual(result["score"], 70)
         self.assertEqual(result["status"], "manual_review")
 
+    def test_same_category_different_brand_and_model_is_related_opportunity(self):
+        result = assess_marketplace_candidate(
+            "Geladeira HQ duplex 230 litros HQ230RDFS",
+            "Geladeira LG Frost Free 509L Inverter GC-B187PQAM",
+        )
+        self.assertEqual(result["status"], "variant_conflict")
+        self.assertTrue(result["related_candidate"])
+        self.assertEqual(result["match_level"], "related")
+        self.assertFalse(result["is_confirmed_match"])
+
+    def test_voltage_conflict_is_not_a_related_alternative(self):
+        result = assess_marketplace_candidate(
+            "Panela de Arroz Philco PPAE01 220V",
+            "Panela de Arroz Mondial 110V",
+        )
+        self.assertFalse(result["related_candidate"])
+
     def test_unrelated_product_is_low_relevance(self):
         result = assess_marketplace_candidate(
             "Garrafa Squeeze Stitch Disney 670ML",
