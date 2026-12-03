@@ -10,6 +10,8 @@ import urllib.request
 from urllib.error import HTTPError, URLError
 
 from discovery_engine import canonical_url, classify_category, marketplace_identity, normalize_text, parse_brl_price, score_lead
+from product_search_query import normalize_product_query
+from marketplace_candidate_match import assess_marketplace_candidate
 
 MARKETPLACE_DOMAINS = {
     "amazon": ("amazon.com.br",),
@@ -72,15 +74,19 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
         marketplace = _marketplace_for_host(parsed.hostname)
         if not marketplace or not title_text:
             continue
+        identity = marketplace_identity(url, {})
+        if not identity or identity[0] != marketplace or not identity[1]:
+            continue
+        if re.search(r"\b(?:seguranca|security|captcha|robot|resultado da busca)\b", title_text, re.I):
+            continue
         normalized_url = canonical_url(url)
         if normalized_url in seen:
             continue
         seen.add(normalized_url)
         snippet = str(item.get("snippet") or "")[:1500]
-        external_marketplace, external_id = marketplace_identity(url, {})
-        if external_marketplace != marketplace:
-            external_id = None
-        price = parse_brl_price(" ".join((title_text, snippet)))
+        external_marketplace, external_id = identity
+        price_text = " ".join((title_text, snippet))
+        price = parse_brl_price(price_text) if re.search(r"R\$\s*\d", price_text, re.I) else None
         ranking = score_lead(title_text + " " + snippet, "serpapi-google", price)
         lead_id = hashlib.sha256(normalized_url.encode("utf-8")).hexdigest()
         candidates.append({
