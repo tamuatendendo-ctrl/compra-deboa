@@ -83,16 +83,24 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
         marketplace = _marketplace_for_host(parsed.hostname)
         if not marketplace or not title_text:
             continue
+        # Aceitar somente URLs de anúncio/produto com identificador reconhecível.
+        # Páginas de busca, categorias, resultados genéricos e desafios de segurança
+        # não são páginas de produto e poluem a correspondência.
+        identity = marketplace_identity(url, {})
+        if not identity or identity[0] != marketplace or not identity[1]:
+            continue
+        if re.search(r"\\b(?:seguranca|security|captcha|robot|resultado da busca)\\b", title_text, re.I):
+            continue
         normalized_url = canonical_url(url)
         if normalized_url in seen:
             continue
         seen.add(normalized_url)
         snippet = str(item.get("content") or "")[:1500]
-        identity = marketplace_identity(url, {})
-        external_marketplace, external_id = identity if identity else (marketplace, None)
-        if external_marketplace != marketplace:
-            external_id = None
-        price = parse_brl_price(" ".join((title_text, snippet)))
+        external_marketplace, external_id = identity
+        # Snippets sem marcador explícito de Real podem conter dimensões,
+        # parcelas ou valores de outra moeda. Não inferir preço nesses casos.
+        price_text = " ".join((title_text, snippet))
+        price = parse_brl_price(price_text) if re.search(r"R\\$\\s*\\d", price_text, re.I) else None
         ranking = score_lead(title_text + " " + snippet, "tavily-search", price)
         lead_id = hashlib.sha256(normalized_url.encode("utf-8")).hexdigest()
         candidates.append({
