@@ -13,13 +13,15 @@ _GENERIC = {
 _SPEC = re.compile(r"(?<![a-z0-9])(\d+(?:[.,]\d+)?)\s*(ml|l|gb|tb|w|v|hz|mah|pol|polegadas)(?![a-z])", re.I)
 
 
-def _specs(value: str) -> dict[str, set[str]]:
-    found: dict[str, set[str]] = {}
+def _specs(value: str) -> dict[str, list[str]]:
+    found: dict[str, list[str]] = {}
     for number, unit in _SPEC.findall(str(value or "").lower()):
         key = unit.lower()
         if key == "v":
             continue  # Tensão é tratada separadamente para não duplicar o conflito.
-        found.setdefault(key, set()).add(number.replace(",", "."))
+        normalized = number.replace(",", ".")
+        if normalized not in found.setdefault(key, []):
+            found[key].append(normalized)
     return found
 
 
@@ -36,9 +38,13 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
     source_specs, candidate_specs = _specs(source_title), _specs(candidate_title)
     conflicts = []
     for unit, values in source_specs.items():
-        other = candidate_specs.get(unit)
-        if other and values.isdisjoint(other):
-            conflicts.append({"spec": unit, "source": sorted(values), "candidate": sorted(other)})
+        other = candidate_specs.get(unit, [])
+        # Comparar a ordem apenas quando ambos os títulos informam a mesma
+        # quantidade de especificações daquela unidade. Assim 16GB RAM + 512GB
+        # SSD não conflita com um título truncado que só menciona 8GB, mas
+        # conflita quando ambos informam RAM e SSD e os valores divergem.
+        if other and len(values) == len(other) and values != other:
+            conflicts.append({"spec": unit, "source": values, "candidate": other})
 
     source_voltage = {x.replace(" ", "") for x in re.findall(r"(?<!\d)(?:110|127|220|bivolt)(?:\s*v)?(?!\d)", source_title, re.I)}
     candidate_voltage = {x.replace(" ", "") for x in re.findall(r"(?<!\d)(?:110|127|220|bivolt)(?:\s*v)?(?!\d)", candidate_title, re.I)}
