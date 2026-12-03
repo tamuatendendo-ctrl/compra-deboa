@@ -29,11 +29,11 @@ def _marketplace_for_host(host: str) -> str | None:
 
 
 def build_query(title: str) -> str:
-    clean = re.sub(r"[\"\r\n]+", " ", str(title or "")).strip()
-    clean = re.sub(r"\s+", " ", clean)[:180]
+    clean = normalize_product_query(title)
+    clean = re.sub(r'["\\r\\n]+', " ", clean).strip()
     if len(clean) < 5:
         raise ValueError("Título insuficiente para pesquisa")
-    return f'"{clean}" (site:amazon.com.br OR site:shopee.com.br OR site:mercadolivre.com.br)'
+    return f'{clean} (site:amazon.com.br OR site:shopee.com.br OR site:mercadolivre.com.br)'
 
 
 def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]:
@@ -104,6 +104,7 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
             "age_hours": None,
             "status": "search_result_candidate",
             "marketplace_hint": marketplace,
+            "match_assessment": assess_marketplace_candidate(title, title_text),
             "product": {
                 "marketplace": marketplace,
                 "external_id": external_id,
