@@ -12,7 +12,7 @@ BRANDS = (
     "apple", "samsung", "motorola", "xiaomi", "redmi", "poco", "lenovo", "dell",
     "hp", "acer", "asus", "lg", "sony", "philips", "electrolux", "consul",
     "brastemp", "mondial", "britania", "arno", "oster", "philco", "midea",
-    "panasonic", "tcl", "hisense", "gree", "elgin", "jbl", "bose", "beats",
+    "panasonic", "tcl", "hisense", "gree", "elgin", "hq", "jbl", "bose", "beats",
     "edifier", "anker", "baseus", "ugreen", "sandisk", "crucial", "logitech",
     "razer", "hyperx", "corsair", "kingston", "gigabyte", "msi", "zotac",
     "sapphire", "xpg", "seagate", "garmin", "dji", "nike", "adidas", "puma",
