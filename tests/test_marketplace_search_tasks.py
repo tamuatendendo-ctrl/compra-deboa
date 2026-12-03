@@ -1,4 +1,5 @@
 import unittest
+from urllib.parse import unquote, urlsplit, parse_qs
 from scripts.marketplace_search_tasks import build_tasks
 
 class MarketplaceSearchTaskTests(unittest.TestCase):
@@ -18,6 +19,22 @@ class MarketplaceSearchTaskTests(unittest.TestCase):
         self.assertEqual(tasks[0]["marketplace_hint"],"amazon")
         self.assertEqual(tasks[0]["preferred_marketplace"],"amazon")
         self.assertFalse(tasks[0]["marketplace_matches"]["amazon"]["matched"])
+
+    def test_search_query_removes_promotion_price_but_preserves_model_and_variant(self):
+        tasks=build_tasks([{
+            "title":"Panela de Arroz Elétrica Philco 5 Xícaras 1,6L PPAE01 220V por R$ 85,40 no Pix"
+        }])
+        for marketplace in ("amazon", "shopee", "mercado-livre"):
+            url=tasks[0]["marketplace_matches"][marketplace]["search_url"]
+            if marketplace == "amazon":
+                query=parse_qs(urlsplit(url).query)["k"][0]
+            elif marketplace == "shopee":
+                query=parse_qs(urlsplit(url).query)["keyword"][0]
+            else:
+                query=unquote(urlsplit(url).path.rsplit("/",1)[-1])
+            self.assertEqual(query, "Panela de Arroz Elétrica Philco 5 Xícaras 1,6L PPAE01 220V")
+            self.assertNotIn("85,40", query)
+            self.assertNotIn("Pix", query)
 
     def test_empty_titles_are_ignored(self):
         self.assertEqual(build_tasks([{"title":" "},{}]),[])
