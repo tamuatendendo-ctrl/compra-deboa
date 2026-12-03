@@ -310,10 +310,22 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
             "source": "Amazon.com.br - Retail",
             "immersive_product_page_token": "wrong-model-token",
         }]}
-        response = MagicMock()
-        response.__enter__.return_value.read.return_value = json.dumps(shopping_payload).encode()
+        product_payload = {"product_results": {
+            "title": "Air Fryer Oven Digital Inox WAP Prosdócimo WAOD3",
+            "stores": [{
+                "name": "Amazon.com.br",
+                "title": "Air Fryer Oven Digital Inox WAP Prosdócimo WAOD3",
+                "link": "https://www.amazon.com.br/dp/B0RELATED123",
+                "price": "R$ 599,90",
+            }],
+        }}
+        responses = []
+        for payload in (shopping_payload, product_payload):
+            response = MagicMock()
+            response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+            responses.append(response)
         diagnostics = {}
-        with patch("serpapi_marketplace_search.urllib.request.urlopen", return_value=response) as open_url:
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", side_effect=responses) as open_url:
             results = search_candidates(
                 "Air Fryer elétrica WAP Barbecue Heat 8 em 1 digital WC AB1030 (220V)",
                 "test-key", diagnostics=diagnostics,
@@ -322,6 +334,7 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(diagnostics["product_details_queries"], 1)
         self.assertEqual(diagnostics["product_details_status"], "ok")
         self.assertEqual(diagnostics["product_details_shopping_match_assessment"]["match_level"], "related")
+        self.assertEqual(len(results), 1)
 
     def test_allows_paid_lookup_for_manual_review_with_shared_exact_model_anchor(self):
         shopping_payload = {"shopping_results": [{
@@ -654,7 +667,7 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(diagnostics["product_details_source_label"], "Mercado Livre")
         self.assertEqual(diagnostics["product_details_shopping_match_assessment"]["status"], "strong_candidate")
 
-    def test_does_not_spend_details_query_when_all_shopping_products_conflict(self):
+    def test_allows_related_category_lookup_even_when_model_conflicts(self):
         shopping_payload = {"shopping_results": [{
             "title": "Bicicleta Elétrica Honeywhale B20 440W 35KM/H",
             "source": "Shopee",
@@ -666,10 +679,11 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         diagnostics = {}
         with patch("serpapi_marketplace_search.urllib.request.urlopen", return_value=response) as open_url:
             results = search_candidates("Bicicleta Elétrica Honeywhale BW02 790W 45KM autonomia aro 20", "test-key", diagnostics=diagnostics)
-        self.assertEqual(open_url.call_count, 1)
+        self.assertEqual(open_url.call_count, 2)
         self.assertEqual(results, [])
-        self.assertEqual(diagnostics["product_details_status"], "skipped_no_matching_shopping_result")
-        self.assertEqual(diagnostics["total_serpapi_queries"], 1)
+        self.assertEqual(diagnostics["product_details_queries"], 1)
+        self.assertEqual(diagnostics["product_details_shopping_match_assessment"]["match_level"], "related")
+        self.assertEqual(diagnostics["total_serpapi_queries"], 2)
 
 
 if __name__ == "__main__":
