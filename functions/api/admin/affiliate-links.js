@@ -40,7 +40,7 @@ export async function onRequestGet({ request, env }) {
     const { results = [] } = await env.DB.prepare(`
       SELECT al.id, al.product_key, al.marketplace, al.external_id,
              al.affiliate_url, al.source, al.verification_status,
-             al.created_at, p.title, p.image_url
+             al.created_at, p.title, p.image_url, p.external_id AS catalog_external_id
       FROM affiliate_links al
       JOIN products p ON p.product_key = al.product_key
       WHERE al.verification_status = 'pending'
