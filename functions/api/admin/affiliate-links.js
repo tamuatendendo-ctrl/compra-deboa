@@ -14,11 +14,7 @@ function previewOnly(request, env) {
   } catch { return false; }
 }
 
-function authorized(request, env) {
-  const expected = env.ADMIN_TOKEN;
-  const supplied = request.headers.get("authorization") || "";
-  return Boolean(expected) && supplied === `Bearer ${expected}`;
-}
+function authorized(request, env) { return adminTokenAuthorized(request, env); }
 
 export async function onRequestGet({ request, env }) {
   if (!adminHostAllowed(request, env)) return json({ error: "preview_only" }, 403);
