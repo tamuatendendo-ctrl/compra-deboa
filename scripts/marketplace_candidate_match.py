@@ -138,6 +138,36 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
     if source_voltage and candidate_voltage and source_voltage.isdisjoint(candidate_voltage):
         conflicts.append({"spec": "voltage", "source": sorted(source_voltage), "candidate": sorted(candidate_voltage)})
 
+    # Nível alternativo: produtos da mesma categoria podem ser oportunidades
+    # relacionadas mesmo quando modelo/marca divergem. Tensão elétrica continua
+    # sendo conflito impeditivo para não sugerir substituição incompatível.
+    category_groups = {
+        "notebook": {"notebook", "laptop", "computador"},
+        "geladeira": {"geladeira", "refrigerador"},
+        "smartphone": {"smartphone", "celular", "telefone"},
+        "tv": {"tv", "televisao", "smarttv"},
+        "air_fryer": {"air", "fryer", "fritadeira"},
+        "fone": {"fone", "headset", "headphone", "earbuds"},
+        "secador": {"secador"},
+        "panela": {"panela", "paneleira"},
+        "lavadora": {"lavadora", "lava"},
+        "monitor": {"monitor"},
+        "aspirador": {"aspirador"},
+        "bicicleta": {"bicicleta", "bike"},
+        "lixadeira": {"lixadeira"},
+        "cafeteira": {"cafeteira", "coffee"},
+    }
+    def category_family(value: str) -> str | None:
+        words = set(normalize_title(value).split())
+        for family, aliases in category_groups.items():
+            if words & aliases:
+                return family
+        return None
+    source_category = category_family(source_title)
+    candidate_category = category_family(candidate_title)
+    same_category = bool(source_category and source_category == candidate_category)
+    related_candidate = bool(same_category and not any(x.get("spec") == "voltage" for x in conflicts))
+
     # Similaridade de palavras de categoria/função não prova identidade.
     # Para ser candidato forte, exige âncora compartilhada de marca ou modelo.
     shared_model = bool(source_models & candidate_models)
@@ -167,4 +197,8 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
         "missing_voltage": missing_voltage,
         "partial_model_code_match": partial_model_code_match,
         "is_confirmed_match": False,
+        "source_category": source_category,
+        "candidate_category": candidate_category,
+        "related_candidate": related_candidate,
+        "match_level": "exact_or_strong" if status == "strong_candidate" else ("related" if related_candidate else ("review" if status == "manual_review" else "low")),
     }
