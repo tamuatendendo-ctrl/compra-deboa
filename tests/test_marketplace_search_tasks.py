@@ -58,6 +58,21 @@ class MarketplaceSearchTaskTests(unittest.TestCase):
         }]
         self.assertEqual(len(build_tasks(leads)),1)
 
+    def test_removes_marketplace_suffix_from_cross_marketplace_search_query(self):
+        lead={
+            "lead_id":"e"*64,
+            "title":"Panela de Arroz Elétrica Philco PPAE01 127V | Amazon.com.br",
+            "source":"tavily-search",
+            "product":{"title":"Panela de Arroz Elétrica Philco PPAE01 127V | Amazon.com.br",
+                      "match_assessment":{"status":"strong_candidate","score":100}},
+            "match_assessment":{"status":"strong_candidate","score":100},
+        }
+        task=build_tasks([lead])[0]
+        for item in task["marketplace_matches"].values():
+            query=item["search_url"]
+            self.assertNotIn("Amazon.com.br", query)
+            self.assertNotIn("amazon.com.br", query.lower().replace("www.amazon.com.br/s?k=", ""))
+
     def test_empty_titles_are_ignored(self):
         self.assertEqual(build_tasks([{"title":" "},{}]),[])
 
