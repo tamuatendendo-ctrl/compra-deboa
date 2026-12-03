@@ -105,4 +105,4 @@ jobs:
           path: artifacts/discovery/
           if-no-files-found: error
           retention-days: 14
-# Manual Preview execution trigger documentation - ingestion client identifies itself
+# workflow_dispatch is manual-only on the default branch; development preview is triggered by push to this feature branch.
