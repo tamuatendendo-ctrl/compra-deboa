@@ -78,7 +78,7 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
                 continue
             if re.fullmatch(r"\d+(?:gb|tb|hz|w|v|mah|ml|mm|cm|l)", token):
                 continue
-            if re.fullmatch(r"[a-z]{1,8}\\d[a-z0-9]*|\\d{1,4}[a-z]{1,8}[a-z0-9]*", token):
+            if re.fullmatch(r"[a-z]{1,8}\d[a-z0-9]*|\d{1,4}[a-z]{1,8}[a-z0-9]*", token):
                 codes.add(token)
         return codes
 
