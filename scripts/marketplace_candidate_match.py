@@ -15,7 +15,7 @@ _SPEC = re.compile(r"(?<![a-z0-9])(\d+(?:[.,]\d+)?)\s*(ml|l|gb|tb|w|v|hz|mah|pol
 
 def _specs(value: str) -> dict[str, set[str]]:
     found: dict[str, set[str]] = {}
-    for number, unit in _SPEC.findall(normalize_title(value)):
+    for number, unit in _SPEC.findall(str(value or "").lower()):
         key = unit.lower()
         found.setdefault(key, set()).add(number.replace(",", "."))
     return found
@@ -38,8 +38,8 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
         if other and values.isdisjoint(other):
             conflicts.append({"spec": unit, "source": sorted(values), "candidate": sorted(other)})
 
-    source_voltage = {x.replace(" ", "") for x in re.findall(r"(?<!\d)(?:110|127|220|bivolt)(?:\s*v)?(?!\d)", source, re.I)}
-    candidate_voltage = {x.replace(" ", "") for x in re.findall(r"(?<!\d)(?:110|127|220|bivolt)(?:\s*v)?(?!\d)", candidate, re.I)}
+    source_voltage = {x.replace(" ", "") for x in re.findall(r"(?<!\d)(?:110|127|220|bivolt)(?:\s*v)?(?!\d)", source_title, re.I)}
+    candidate_voltage = {x.replace(" ", "") for x in re.findall(r"(?<!\d)(?:110|127|220|bivolt)(?:\s*v)?(?!\d)", candidate_title, re.I)}
     if source_voltage and candidate_voltage and source_voltage.isdisjoint(candidate_voltage):
         conflicts.append({"spec": "voltage", "source": sorted(source_voltage), "candidate": sorted(candidate_voltage)})
 
