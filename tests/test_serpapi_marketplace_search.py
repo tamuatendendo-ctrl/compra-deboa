@@ -262,7 +262,7 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(diagnostics["total_serpapi_queries"], 2)
         self.assertEqual(diagnostics["product_details_accepted_stores"], 2)
         self.assertEqual(diagnostics["product_details_rejected_stores"]["non_marketplace_or_unsafe_url"], 1)
-        self.assertEqual(diagnostics["product_details_rejected_stores"]["variant_conflict"], 1)
+        self.assertEqual(diagnostics["product_details_rejected_stores"]["store_product_mismatch"], 1)
 
     def test_prefers_exact_offer_token_for_immersive_stores_and_only_resolves_one_product(self):
         shopping_payload = {"shopping_results": [
@@ -306,15 +306,15 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
 
     def test_allows_paid_detail_query_for_related_same_category_different_model(self):
         shopping_payload = {"shopping_results": [{
-            "title": "Air Fryer Oven Digital Inox WAP Prosdócimo WAOD3",
+            "title": "Air Fryer Oven Digital Inox WAP Prosdócimo WAOD3 220V",
             "source": "Amazon.com.br - Retail",
             "immersive_product_page_token": "wrong-model-token",
         }]}
         product_payload = {"product_results": {
-            "title": "Air Fryer Oven Digital Inox WAP Prosdócimo WAOD3",
+            "title": "Air Fryer Oven Digital Inox WAP Prosdócimo WAOD3 220V",
             "stores": [{
                 "name": "Amazon.com.br",
-                "title": "Air Fryer Oven Digital Inox WAP Prosdócimo WAOD3",
+                "title": "Air Fryer Oven Digital Inox WAP Prosdócimo WAOD3 220V",
                 "link": "https://www.amazon.com.br/dp/B0RELATED123",
                 "price": "R$ 599,90",
             }],
