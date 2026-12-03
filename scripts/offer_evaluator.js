@@ -1,23 +1,17 @@
 export const DEFAULT_POLICY = Object.freeze({
-  minScore: 70,
-  minDiscountPercent: 15,
-  minHistoryObservations: 5,
-  minHistoryDiscountPercent: 10,
+  minimumSavingsBrl: 20,
   maxPriceAgeHours: 24,
-  referencePriceMaxHistoryRatio: 1.25,
 });
 
 function finiteNonNegative(value) {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
-function median(values) {
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-}
-
-/** Avalia observações já normalizadas. Não publica e não grava no banco. */
+/**
+ * Triagem comercial simples: identifica desconto nominal de pelo menos R$20.
+ * Não exige histórico de preços, menor preço do mercado, reputação nem checkout.
+ * A aprovação final continua manual no painel.
+ */
 export function evaluateObservedOffer({
   currentPrice,
   referencePrice = null,
@@ -35,62 +29,38 @@ export function evaluateObservedOffer({
   if (referencePrice !== null && (!finiteNonNegative(referencePrice) || referencePrice <= 0)) throw new TypeError("Preço de referência inválido");
   if (!finiteNonNegative(shippingPrice) || !finiteNonNegative(couponDiscount)) throw new TypeError("Frete ou cupom inválido");
   if (couponDiscount > currentPrice + shippingPrice) throw new TypeError("Cupom supera subtotal");
-  if (!Array.isArray(priceHistory) || priceHistory.some(v => !finiteNonNegative(v) || v <= 0)) throw new TypeError("Histórico inválido");
-  if (productRating !== null && (!finiteNonNegative(productRating) || productRating > 5)) throw new TypeError("Avaliação inválida");
-
   const timestamp = Date.parse(observedAt);
   const ageHours = Number.isFinite(timestamp) ? (now - timestamp) / 3600000 : null;
   const fresh = ageHours !== null && ageHours >= 0 && ageHours <= policy.maxPriceAgeHours;
   const finalPrice = Number((currentPrice + shippingPrice - couponDiscount).toFixed(2));
-  const historyMedian = priceHistory.length >= policy.minHistoryObservations ? median(priceHistory) : null;
-  const referencePriceSuspicious = historyMedian !== null && referencePrice !== null &&
-    referencePrice > historyMedian * policy.referencePriceMaxHistoryRatio;
-  const discount = referencePrice ? Math.max(0, (referencePrice - finalPrice) / referencePrice * 100) : null;
-  const historyDiscount = historyMedian ? Math.max(0, (historyMedian - finalPrice) / historyMedian * 100) : null;
+  const savings = referencePrice === null ? null : Number((referencePrice - finalPrice).toFixed(2));
+  const discount = referencePrice && savings !== null ? Number((savings / referencePrice * 100).toFixed(2)) : null;
+  const qualifies = savings !== null && savings >= policy.minimumSavingsBrl;
   const reasons = [];
-  let score = 0;
-
+  if (savings === null) reasons.push("preco_referencia_ausente");
+  else if (!qualifies) reasons.push("desconto_inferior_a_20_reais");
   if (!fresh) reasons.push("preco_desatualizado_ou_sem_timestamp");
-  if (discount === null) reasons.push("preco_referencia_ausente");
-  else if (referencePriceSuspicious) reasons.push("preco_referencia_suspeito");
-  else if (discount >= 30) score += 35;
-  else if (discount >= policy.minDiscountPercent) score += 25;
-  else if (discount > 0) score += 10;
-  else reasons.push("sem_desconto_real_vs_referencia");
-
-  if (historyMedian === null) reasons.push("historico_insuficiente");
-  else if (historyDiscount >= 20) score += 30;
-  else if (historyDiscount >= policy.minHistoryDiscountPercent) score += 20;
-  else if (historyDiscount > 0) score += 10;
-  else reasons.push("preco_nao_supera_historico");
-
-  if (availability === "in_stock") score += 15;
-  else reasons.push("disponibilidade_nao_confirmada");
-
-  if (productRating !== null) {
-    if (productRating >= 4.7) score += 10;
-    else if (productRating >= 4.4) score += 7;
-    else if (productRating >= 4.0) score += 3;
-    else reasons.push("avaliacao_do_produto_baixa");
-  } else reasons.push("avaliacao_do_produto_ausente");
-
+  if (!affiliateVerified) reasons.push("link_afiliado_nao_verificado");
+  if (availability === "out_of_stock") reasons.push("produto_indisponivel_na_pagina");
+  let score = qualifies ? 70 : 20;
+  if (discount !== null && discount >= 30) score += 10;
   if (affiliateVerified) score += 10;
-  else reasons.push("link_afiliado_nao_verificado");
-
-  const status = !affiliateVerified ? "pending_affiliate" :
-    !fresh || availability !== "in_stock" ||
-    discount === null || discount < policy.minDiscountPercent ||
-    historyMedian === null || historyDiscount < policy.minHistoryDiscountPercent ||
-    referencePriceSuspicious || score < policy.minScore ? "candidate" : "approved";
-
+  if (fresh) score += 10;
+  if (availability === "in_stock") score += 10;
   return {
-    status, score: Math.min(100, score), currentPrice: finalPrice,
-    referencePrice, discountPercent: discount === null ? null : Number(discount.toFixed(2)),
-    historyMedian: historyMedian === null ? null : Number(historyMedian.toFixed(2)),
-    referencePriceSuspicious,
-    historyDiscountPercent: historyDiscount === null ? null : Number(historyDiscount.toFixed(2)),
+    status: affiliateVerified ? "candidate" : "pending_affiliate",
+    score: Math.min(100, score),
+    currentPrice: finalPrice,
+    referencePrice,
+    savingsBrl: savings,
+    discountPercent: discount,
+    historyMedian: null,
+    referencePriceSuspicious: false,
+    historyDiscountPercent: null,
     priceAgeHours: ageHours === null ? null : Number(ageHours.toFixed(2)),
-    reasons, policy,
+    reasons,
+    policy,
+    qualifies,
     publishable: false,
   };
 }
