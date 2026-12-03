@@ -189,3 +189,6 @@ Os resultados de marketplace também recebem uma triagem textual conservadora de
 
 
 A busca auxiliar em marketplaces aceita apenas páginas de produto com identificador reconhecível (por exemplo, ASIN, ID de anúncio/listing ou ID de produto), descartando páginas genéricas de busca e páginas de desafio de segurança. Preço só é extraído quando o texto contém marcador explícito `R$`; números sem moeda ficam desconhecidos. A triagem também bloqueia conflito explícito de marca, modelo, especificações ou tensão, mesmo quando há especificações genéricas em comum.
+
+
+Quando uma página de produto identificada está acessível e seu `robots.txt` permite a leitura, o coletor tenta extrair JSON-LD público. Só gera observação estruturada se encontrar `Offer` explícita em BRL, disponibilidade `InStock` e identidade do marketplace coincidente com o ID da URL. Bloqueios de robots, desafios, redirecionamentos para outro produto e ausência de dados estruturados mantêm o registro como candidato; nenhuma barreira é contornada.
