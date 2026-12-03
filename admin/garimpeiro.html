@@ -29,7 +29,7 @@
 <body>
 <main>
   <h1>Garimpeiro</h1>
-  <p class="sub">Painel de descoberta, avaliação e verificação de links afiliados. Ações limitadas ao ambiente Preview.</p>
+  <p class="sub">Painel operacional: descoberta, validação, publicação no site e distribuição Telegram. Operação administrativa protegida no Preview.</p>
 
   <section class="panel">
     <h2>Conexão administrativa</h2>
@@ -52,7 +52,7 @@
       <div class="stat"><strong id="count-approved">—</strong><span>Aprovadas pelo avaliador</span></div>
       <div class="stat"><strong id="count-candidate">—</strong><span>Candidatas</span></div>
       <div class="stat"><strong id="count-pending">—</strong><span>Links afiliados pendentes</span></div>
-      <div class="stat"><strong id="count-leads">—</strong><span>Leads novos para revisão</span></div>
+      <div class="stat"><strong id="count-leads">—</strong><span>Leads novos para revisão</span></div><div class="stat"><strong id="count-published">—</strong><span>Ofertas publicadas no site</span></div>
     </div>
     <div class="actions" style="margin-top:14px">
       <button id="evaluate" disabled>Avaliar produtos (todos os lotes)</button>
@@ -130,8 +130,8 @@
   </section>
 
   <section class="panel">
-    <div class="row"><h2 class="grow">Ofertas avaliadas</h2><span class="pill">Somente leitura</span></div>
-    <div class="table-wrap"><table><thead><tr><th>Produto</th><th>Status</th><th>Preço</th><th>Desconto</th><th>Score</th><th>Link afiliado</th><th>Alerta</th><th>Histórico</th></tr></thead><tbody id="offers-body"><tr><td colspan="8" class="muted">Sem dados carregados.</td></tr></tbody></table></div>
+    <div class="row"><h2 class="grow">Validação e publicação de ofertas</h2><span class="pill">Aprovação manual</span></div><p class="small muted">Uma economia de R$ 20 ou mais já pode ser aprovada. Confira a página do produto, gere o link de afiliado no seu processo habitual e registre-o nesta ferramenta. Após verificar o link, aprove e publique a oferta no site; a publicação também cria a entrega pendente do Telegram.</p>
+    <div class="table-wrap"><table><thead><tr><th>Produto</th><th>Página do produto</th><th>Status</th><th>Preço</th><th>Economia</th><th>Desconto</th><th>Afiliado</th><th>Ações</th></tr></thead><tbody id="offers-body"><tr><td colspan="8" class="muted">Sem dados carregados.</td></tr></tbody></table></div>
   </section>
 </main>
 <script src="/admin/garimpeiro.js" defer></script>
