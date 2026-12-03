@@ -1,0 +1,63 @@
+"""Avaliação conservadora da relevância de resultados de marketplace."""
+from __future__ import annotations
+
+import re
+from product_identity import normalize_title
+
+_GENERIC = {
+    "de", "da", "do", "das", "dos", "com", "para", "por", "em", "e",
+    "produto", "original", "oficial", "novo", "nova", "oferta", "promocao",
+    "garrafa", "squeeze", "panela", "eletrica", "eletrico", "notebook",
+    "celular", "smartphone", "controle", "sem", "fio", "unidade",
+}
+_SPEC = re.compile(r"(?<![a-z0-9])(\\d+(?:[.,]\\d+)?)\\s*(ml|l|gb|tb|w|v|hz|mah|pol|polegadas)(?![a-z])", re.I)
+_VOLTAGE = re.compile(r"(?<!\\d)(110|127|220| bivolt)(?:\\s*v)?(?!\\d)", re.I)
+
+
+def _specs(value: str) -> dict[str, set[str]]:
+    found: dict[str, set[str]] = {}
+    for number, unit in _SPEC.findall(normalize_title(value)):
+        key = unit.lower()
+        found.setdefault(key, set()).add(number.replace(",", "."))
+    return found
+
+
+def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dict:
+    """Não confirma anúncios; classifica aderência textual e conflitos explícitos."""
+    source = normalize_title(source_title)
+    candidate = normalize_title(candidate_title)
+    source_tokens = {t for t in source.split() if len(t) > 2 and t not in _GENERIC}
+    candidate_tokens = {t for t in candidate.split() if len(t) > 2 and t not in _GENERIC}
+    matched = sorted(source_tokens & candidate_tokens)
+    missing = sorted(source_tokens - candidate_tokens)
+    coverage = len(matched) / len(source_tokens) if source_tokens else 0.0
+
+    source_specs, candidate_specs = _specs(source_title), _specs(candidate_title)
+    conflicts = []
+    for unit, values in source_specs.items():
+        other = candidate_specs.get(unit)
+        if other and values.isdisjoint(other):
+            conflicts.append({"spec": unit, "source": sorted(values), "candidate": sorted(other)})
+
+    source_voltage = {x.replace(" ", "") for x in re.findall(r"(?<!\\d)(?:110|127|220|bivolt)(?:\\s*v)?(?!\\d)", source, re.I)}
+    candidate_voltage = {x.replace(" ", "") for x in re.findall(r"(?<!\\d)(?:110|127|220|bivolt)(?:\\s*v)?(?!\\d)", candidate, re.I)}
+    if source_voltage and candidate_voltage and source_voltage.isdisjoint(candidate_voltage):
+        conflicts.append({"spec": "voltage", "source": sorted(source_voltage), "candidate": sorted(candidate_voltage)})
+
+    if conflicts:
+        status = "variant_conflict"
+    elif coverage >= 0.70 and len(matched) >= 2:
+        status = "strong_candidate"
+    elif coverage >= 0.35 and len(matched) >= 1:
+        status = "manual_review"
+    else:
+        status = "low_relevance"
+
+    return {
+        "status": status,
+        "score": round(coverage * 100),
+        "matched_tokens": matched[:20],
+        "missing_tokens": missing[:20],
+        "variant_conflicts": conflicts,
+        "is_confirmed_match": False,
+    }
