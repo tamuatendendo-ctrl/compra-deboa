@@ -188,7 +188,7 @@ def _detail_lookup_eligible(assessment: dict) -> bool:
         # Exigimos ao menos duas âncoras lexicais e score mínimo para pagar
         # a consulta de detalhes e apresentar uma alternativa ao usuário.
         matched = assessment.get("matched_tokens") or []
-        return int(assessment.get("score") or 0) >= 25 and len(matched) >= 2
+        return int(assessment.get("score") or 0) >= 20 and len(matched) >= 2
     if assessment.get("status") != "manual_review" or assessment.get("variant_conflicts"):
         return False
     if int(assessment.get("score") or 0) < 35:
@@ -596,7 +596,7 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
             # Correspondência forte tem prioridade sobre alternativa relacionada.
             # Dentro do mesmo nível, prioriza relevância textual antes do vendedor.
             match_rank = 0 if assessment.get("status") == "strong_candidate" else 1
-            return (match_rank, -int(assessment.get("score") or 0), marketplace_rank, has_page_token)
+            return (marketplace_rank, match_rank, -int(assessment.get("score") or 0), has_page_token)
         identified_items.sort(key=detail_priority)
         if identified_items:
             detail_item, shopping_assessment = identified_items[0]
