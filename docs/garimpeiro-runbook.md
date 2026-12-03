@@ -23,6 +23,8 @@ npx wrangler d1 execute compra-deboa-preview --remote --file=migrations/0005_mar
 npx wrangler d1 execute compra-deboa-preview --remote --file=migrations/0006_publication_telegram.sql
 ```
 
+Se as migrations 0001–0005 já foram aplicadas no Preview, a nova migration 0006 pode ser aplicada pelo workflow manual **Garimpeiro - aplicar migration 0006 no Preview**. Para isso, configure os GitHub Actions Secrets `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`, abra Actions, selecione o workflow e clique em Run workflow. A migration 0006 é de execução única; não a execute novamente depois de aplicada.
+ 
 Se o banco tiver outro nome, substitua `compra-deboa-preview`. A ordem é obrigatória: as migrations 0003, 0004 e 0005 adicionam, respectivamente, a confirmação declaratória de titularidade do link, as sessões administrativas e a fila de correspondência por marketplace. Não pule nenhuma migration.
 
 ## 3. Configurar autenticação do Pages Preview
@@ -40,7 +42,7 @@ No GitHub, abra **Settings → Secrets and variables → Actions** e crie:
 | Secret | Valor |
 |---|---|
 | `GARIMPEIRO_API_URL` | URL base HTTPS do deployment Preview, sem caminho, query ou barra final |
-| `GARIMPEIRO_ADMIN_TOKEN` | O mesmo valor de `ADMIN_TOKEN` do Pages Preview |
+| `GARIMPEIRO_ADMIN_TOKEN` | O mesmo valor de `ADMIN_TOKEN` do Pages Preview |\n| `CLOUDFLARE_API_TOKEN` | Token Cloudflare com permissão de editar D1 (necessário apenas para o workflow de migration) |\n| `CLOUDFLARE_ACCOUNT_ID` | ID da conta Cloudflare (necessário apenas para o workflow de migration) |
 | `GARIMPEIRO_ALLOWED_DOMAINS` | Domínios autorizados para coleta automatizada, separados por vírgula |
 | `TELEGRAM_BOT_TOKEN` | Token do bot criado no BotFather (somente GitHub Actions) |
 | `TELEGRAM_CHAT_ID` | ID do canal/grupo privado que receberá as ofertas |
