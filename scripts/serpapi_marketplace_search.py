@@ -179,8 +179,10 @@ def _serpapi_json(params: dict, api_key: str, timeout: int) -> dict:
 
 
 def _detail_lookup_eligible(assessment: dict) -> bool:
-    """Permite lookup de revisão manual apenas com modelo comercial compartilhado."""
+    """Permite produtos fortes e alternativas da mesma categoria, sinalizadas."""
     if assessment.get("status") == "strong_candidate":
+        return True
+    if assessment.get("related_candidate") is True:
         return True
     if assessment.get("status") != "manual_review" or assessment.get("variant_conflicts"):
         return False
@@ -280,7 +282,8 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
                     "host": raw_host, "reason": reason, "assessment": product_assessment,
                 })
             continue
-        if store_assessment.get("status") in {"variant_conflict", "low_relevance"} or store_assessment.get("missing_variant") or store_assessment.get("missing_voltage"):
+        if (store_assessment.get("status") in {"variant_conflict", "low_relevance"}
+                and not store_assessment.get("related_candidate")) or store_assessment.get("missing_voltage"):
             reason = "missing_required_variant" if store_assessment.get("missing_variant") or store_assessment.get("missing_voltage") else str(store_assessment.get("status"))
             stats["product_details_rejected_stores"][reason] = stats["product_details_rejected_stores"].get(reason, 0) + 1
             if len(stats["product_details_rejected_store_samples"]) < 10:
@@ -304,6 +307,10 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
         try:
             comparable_source_price = float(source_price) if source_price is not None else None
         except (TypeError, ValueError):
+            comparable_source_price = None
+        # Preço da fonte só é comparável quando é o mesmo produto. Para
+        # alternativa de categoria, o valor da fonte não é teto de preço.
+        if product_assessment.get("related_candidate"):
             comparable_source_price = None
         if comparable_source_price and price is not None and price > comparable_source_price * 1.01:
             reason = "price_above_source"
