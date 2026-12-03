@@ -12,6 +12,7 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(parse_brl_price("89.90"), 89.90)
         self.assertEqual(parse_brl_price("1.299"), 1299.0)
         self.assertEqual(parse_brl_price("de R$ 1.299,90 por R$ 899,90"), 899.90)
+        self.assertIsNone(parse_brl_price("R$ 274,55 R$ 799,90 no Pix > Ou R$ 289,00"))
         self.assertEqual(parse_brl_price("Notebook ASUS TUF A16 Ryzen 7 RTX 4050 16 GB 512 GB SSD 144 Hz por R$ 7.506,28"), 7506.28)
         self.assertEqual(parse_brl_price("Notebook RTX 3050 16GB 512GB SSD 144 Hz"), None)
         self.assertIsNone(parse_brl_price("Samsung Galaxy Z Fold6 512GB 12GB RAM Tela 7.60 Azul"))
