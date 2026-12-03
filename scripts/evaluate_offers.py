@@ -2,7 +2,7 @@
 """Executa a avaliação de todos os produtos observados no D1 em lotes de 100.
 
 Variáveis obrigatórias:
-  GARIMPEIRO_API_URL=https://<preview>.compra-deboa.pages.dev
+  GARIMPEIRO_API_URL=https://<preview>.compra-deboa.pages.dev ou https://compradeboa.com
   GARIMPEIRO_ADMIN_TOKEN=<secret ADMIN_TOKEN do Cloudflare>
 
 A avaliação cria/atualiza somente candidate, pending_affiliate ou approved.
