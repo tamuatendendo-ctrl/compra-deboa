@@ -31,7 +31,8 @@ class TavilyMarketplaceSearchTests(unittest.TestCase):
         response = MagicMock()
         response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
         with patch("tavily_marketplace_search.urllib.request.urlopen", return_value=response) as open_url:
-            results = search_candidates("Notebook Samsung Galaxy Book4", "test-key")
+            with patch("tavily_marketplace_search.inspect_product_page", return_value=(None, "not_checked")):
+                results = search_candidates("Notebook Samsung Galaxy Book4", "test-key")
         request = open_url.call_args.args[0]
         sent = json.loads(request.data)
         self.assertEqual(request.full_url, "https://api.tavily.com/search")
