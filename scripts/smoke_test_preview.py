@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Smoke test read-only da configuração do Garimpeiro no Cloudflare Pages Preview."""
+"""Smoke test somente leitura do ambiente selecionado para o Garimpeiro."""
 import argparse
 import json
 import os
@@ -19,14 +19,16 @@ ENDPOINTS = (
 )
 
 
-def validate_preview_url(value):
+def validate_api_url(value):
     try:
         parsed = urllib.parse.urlsplit(value)
         host = (parsed.hostname or "").lower()
         return (
             parsed.scheme == "https"
-            and host.endswith(".compra-deboa.pages.dev")
-            and host != "compra-deboa.pages.dev"
+            and (
+                (host.endswith(".compra-deboa.pages.dev") and host != "compra-deboa.pages.dev")
+                or host == "compradeboa.com"
+            )
             and not parsed.username and not parsed.password
             and parsed.port in (None, 443)
             and not parsed.query and not parsed.fragment
@@ -90,21 +92,21 @@ def main(argv=None):
     token = os.environ.get("GARIMPEIRO_ADMIN_TOKEN", "").strip()
     if not args.url or not token:
         raise SystemExit("Defina GARIMPEIRO_API_URL e GARIMPEIRO_ADMIN_TOKEN.")
-    if not validate_preview_url(args.url):
-        raise SystemExit("URL inválida: use HTTPS em um subdomínio Cloudflare Pages Preview.")
+    if not validate_api_url(args.url):
+        raise SystemExit("URL inválida: use HTTPS no domínio oficial ou em um subdomínio Cloudflare Pages Preview.")
     if not 3 <= args.timeout <= 60:
         raise SystemExit("--timeout deve estar entre 3 e 60 segundos.")
 
     results = [check_endpoint(args.url, token, path, args.timeout) for path in ENDPOINTS]
     print(json.dumps({
-        "preview_url": args.url.rstrip("/"),
+        "api_url": args.url.rstrip("/"),
         "checks_passed": sum(1 for result in results if result["ok"]),
         "checks_total": len(results),
         "results": results,
     }, ensure_ascii=False, indent=2))
     if any(not result["ok"] for result in results):
         raise SystemExit(1)
-    print("Preview administrativo operacional. Nenhuma alteração foi realizada.")
+    print("Ambiente administrativo operacional. Nenhuma alteração foi realizada.")
 
 
 if __name__ == "__main__":
