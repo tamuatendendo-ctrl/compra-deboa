@@ -30,7 +30,7 @@ def _marketplace_for_host(host: str) -> str | None:
 
 def build_query(title: str) -> str:
     clean = normalize_product_query(title)
-    clean = re.sub(r'["\\r\\n]+', " ", clean).strip()
+    clean = re.sub(r'["\r\n]+', " ", clean).strip()
     if len(clean) < 5:
         raise ValueError("Título insuficiente para pesquisa")
     return clean
@@ -54,7 +54,7 @@ def _shopping_price(item: dict) -> float | None:
         if value is None:
             continue
         text = str(value)
-        if re.search(r"R\\$\\s*\\d", text, re.I):
+        if re.search(r"R\$\s*\d", text, re.I):
             parsed = parse_brl_price(text)
             if parsed is not None:
                 return parsed
@@ -101,7 +101,7 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
         if not marketplace or not identity or identity[0] != marketplace or not identity[1]:
             continue
         normalized_title = normalize_title(title_text)
-        if re.search(r"\\b(?:seguranca|security|captcha|robot|resultado da busca|navegador|browser|verifique|humano|human)\\b", normalized_title, re.I):
+        if re.search(r"\b(?:seguranca|security|captcha|robot|resultado da busca|navegador|browser|verifique|humano|human)\b", normalized_title, re.I):
             continue
         normalized_url = canonical_url(url)
         if normalized_url in seen:
@@ -161,11 +161,11 @@ def discover_one_rotating(leads: list[dict], api_key: str, rotation_seed: int = 
     def priority(lead: dict) -> tuple:
         normalized = normalize_title(str(lead.get("title") or ""))
         score = 0
-        if re.search(r"\\b[a-z]{2,}\\b", normalized):
+        if re.search(r"\b[a-z]{2,}\b", normalized):
             score += 2
-        if re.search(r"\\b[a-z]{1,5}[- ]?\\w*\\d\\w*\\b", normalized):
+        if re.search(r"\b[a-z]{1,5}[- ]?\w*\d\w*\b", normalized):
             score += 4
-        score += min(3, len(re.findall(r"\\b\\d+(?:[.,]\\d+)?\\s*(?:gb|tb|w|v|mah|hz|ml|l)\\b", normalized)))
+        score += min(3, len(re.findall(r"\b\d+(?:[.,]\d+)?\s*(?:gb|tb|w|v|mah|hz|ml|l)\b", normalized)))
         return (-score, str(lead.get("lead_id") or ""), str(lead.get("title") or ""))
     pool = sorted(eligible, key=priority)[:10]
     lead = pool[rotation_seed % len(pool)]
