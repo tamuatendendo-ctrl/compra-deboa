@@ -339,6 +339,33 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0]["product"]["external_id"], "B0ABCDE123")
 
+    def test_allows_abbreviated_store_title_when_parent_product_is_exact(self):
+        source_title = "Notebook Lenovo IdeaPad 3 15IAU7 8GB RAM 256GB SSD"
+        shopping_payload = {"shopping_results": [{
+            "title": source_title,
+            "source": "Google Shopping",
+            "product_id": "123456789",
+        }]}
+        product_payload = {"product_results": {
+            "title": source_title,
+            "stores": [{
+                "name": "Amazon.com.br",
+                "title": "Notebook Lenovo IdeaPad 3",
+                "link": "https://www.amazon.com.br/dp/B0ABCDE123",
+                "price": "R$ 2.499,90",
+            }],
+        }}
+        responses = []
+        for payload in (shopping_payload, product_payload):
+            response = MagicMock()
+            response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+            responses.append(response)
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", side_effect=responses):
+            results = search_candidates(source_title, "test-key")
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["product"]["external_id"], "B0ABCDE123")
+        self.assertEqual(results[0]["match_assessment"]["status"], "strong_candidate")
+
     def test_product_details_failure_is_non_fatal_and_counted(self):
         shopping_payload = {"shopping_results": [{
             "title": "Notebook Lenovo IdeaPad 3 15IAU7",
