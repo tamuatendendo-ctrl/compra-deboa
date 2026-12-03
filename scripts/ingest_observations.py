@@ -36,8 +36,9 @@ def api_post(base_url, token, observations):
 
 def validate_api_url(base_url):
     parsed = urllib.parse.urlsplit(base_url)
-    allowed_host = bool(parsed.hostname and parsed.hostname.endswith(".compra-deboa.pages.dev"))
-    return parsed.scheme == "https" and allowed_host and not parsed.username and not parsed.password
+    host = (parsed.hostname or "").lower()
+    allowed_host = (host.endswith(".compra-deboa.pages.dev") and host != "compra-deboa.pages.dev") or host == "compradeboa.com"
+    return parsed.scheme == "https" and allowed_host and not parsed.username and not parsed.password and parsed.port in (None, 443)
 
 
 def main(argv=None):
@@ -50,7 +51,7 @@ def main(argv=None):
     if not base_url or not token:
         raise SystemExit("Defina GARIMPEIRO_API_URL e GARIMPEIRO_ADMIN_TOKEN no ambiente.")
     if not validate_api_url(base_url):
-        raise SystemExit("GARIMPEIRO_API_URL precisa ser HTTPS e pertencer ao domínio Compra de Boa/Cloudflare Pages.")
+        raise SystemExit("GARIMPEIRO_API_URL precisa ser HTTPS em um Preview Pages ou em https://compradeboa.com.")
 
     try:
         with open(args.input, "r", encoding="utf-8") as file:
