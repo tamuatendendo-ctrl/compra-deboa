@@ -112,12 +112,14 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
     """Resolve lojas para um único resultado Shopping; nunca percorre mais de um produto."""
     page_token = str(shopping_item.get("immersive_product_page_token") or "").strip()
     product_id = str(shopping_item.get("product_id") or "").strip()
-    if page_token:
-        params = {"engine": "google_product", "page_token": page_token, "gl": "br", "hl": "pt"}
-        stats["product_details_identifier"] = "page_token"
-    elif product_id:
+    if product_id:
+        # product_id agrega as lojas que vendem o mesmo produto; page_token é
+        # mais específico para uma oferta/variante individual.
         params = {"engine": "google_product", "product_id": product_id, "offer_view": "true", "gl": "br", "hl": "pt"}
         stats["product_details_identifier"] = "product_id"
+    elif page_token:
+        params = {"engine": "google_product", "page_token": page_token, "gl": "br", "hl": "pt"}
+        stats["product_details_identifier"] = "page_token"
     else:
         stats.update({
             "product_details_status": "skipped_missing_product_identifier",
@@ -366,9 +368,9 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
             else:
                 marketplace_rank = 3
             # Prefere oferta exata (page_token) e título com maior especificidade.
-            has_page_token = 0 if str(item.get("immersive_product_page_token") or "").strip() else 1
+            has_product_id = 0 if str(item.get("product_id") or "").strip() else 1
             title_quality = -len(normalize_title(str(item.get("title") or "")).split())
-            return (marketplace_rank, has_page_token, title_quality)
+            return (marketplace_rank, has_product_id, title_quality)
         identified_items.sort(key=detail_priority)
         detail_item = identified_items[0] if identified_items else None
         if detail_item is not None:

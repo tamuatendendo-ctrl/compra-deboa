@@ -224,7 +224,7 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(diagnostics["product_details_rejected_stores"]["non_marketplace_or_unsafe_url"], 1)
         self.assertEqual(diagnostics["product_details_rejected_stores"]["variant_conflict"], 1)
 
-    def test_prefers_exact_page_token_and_only_resolves_one_shopping_product(self):
+    def test_prefers_product_id_to_exact_offer_token_and_only_resolves_one_product(self):
         shopping_payload = {"shopping_results": [
             {"title": "Notebook Lenovo IdeaPad 3 15IAU7", "immersive_product_page_token": "exact-token", "product_id": "111"},
             {"title": "Notebook Lenovo IdeaPad 5 15IAL7", "product_id": "222"},
@@ -240,9 +240,10 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
             search_candidates("Notebook Lenovo IdeaPad 3 15IAU7", "test-key", diagnostics=diagnostics)
         self.assertEqual(open_url.call_count, 2)
         query = parse_qs(urlsplit(open_url.call_args_list[1].args[0].full_url).query)
-        self.assertEqual(query["page_token"], ["exact-token"])
-        self.assertNotIn("product_id", query)
-        self.assertEqual(diagnostics["product_details_identifier"], "page_token")
+        self.assertEqual(query["product_id"], ["111"])
+        self.assertEqual(query["offer_view"], ["true"])
+        self.assertNotIn("page_token", query)
+        self.assertEqual(diagnostics["product_details_identifier"], "product_id")
         self.assertEqual(diagnostics["total_serpapi_queries"], 2)
 
     def test_skips_product_details_when_shopping_already_returns_marketplace_candidates(self):
@@ -308,8 +309,29 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
             search_candidates("Notebook Lenovo IdeaPad 3 15IAU7 8GB RAM 256GB SSD", "test-key", diagnostics=diagnostics)
         query = parse_qs(urlsplit(open_url.call_args_list[1].args[0].full_url).query)
         self.assertEqual(open_url.call_count, 2)
-        self.assertEqual(query["page_token"], ["amazon-exact-offer"])
+        self.assertEqual(query["product_id"], ["amazon-product"])
+        self.assertEqual(query["offer_view"], ["true"])
         self.assertEqual(diagnostics["product_details_source_label"], "Amazon.com.br - Retail")
+
+
+    def test_uses_page_token_only_when_shopping_result_has_no_product_id(self):
+        shopping_payload = {"shopping_results": [{
+            "title": "Notebook Lenovo IdeaPad 3 15IAU7",
+            "source": "Amazon.com.br",
+            "immersive_product_page_token": "token-only",
+        }]}
+        product_payload = {"product_results": {"title": "Notebook Lenovo IdeaPad 3 15IAU7", "stores": []}}
+        responses = []
+        for payload in (shopping_payload, product_payload):
+            response = MagicMock()
+            response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+            responses.append(response)
+        diagnostics = {}
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", side_effect=responses) as open_url:
+            search_candidates("Notebook Lenovo IdeaPad 3 15IAU7", "test-key", diagnostics=diagnostics)
+        query = parse_qs(urlsplit(open_url.call_args_list[1].args[0].full_url).query)
+        self.assertEqual(query["page_token"], ["token-only"])
+        self.assertEqual(diagnostics["product_details_identifier"], "page_token")
 
 
 if __name__ == "__main__":
