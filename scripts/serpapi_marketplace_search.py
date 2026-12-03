@@ -36,8 +36,27 @@ def build_query(title: str) -> str:
     return clean
 
 
-def _shopping_result_url(item: dict) -> tuple[str | None, str]:
+def _safe_marketplace_url(value: str) -> str | None:
+    parsed = urllib.parse.urlsplit(value)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        return None
+    if _marketplace_for_host(parsed.hostname):
+        return value
+    # Só desembrulha redirecionadores Google quando o destino explícito já é
+    # HTTPS e pertence a um dos marketplaces permitidos. Nunca confia no host externo.
+    if parsed.hostname.lower() in {"google.com", "www.google.com"}:
+        query = urllib.parse.parse_qs(parsed.query)
+        for key in ("url", "q", "adurl"):
+            for destination in query.get(key, []):
+                candidate = _safe_marketplace_url(destination)
+                if candidate:
+                    return candidate
+    return None
+
+
+def _shopping_result_url(item: dict) -> tuple[str | None, str, dict]:
     # product_link é o destino comercial; link pode ser um redirect interno do Google.
+    observed_hosts = {}
     saw_url = False
     for key in ("product_link", "link"):
         value = item.get(key)
@@ -45,11 +64,12 @@ def _shopping_result_url(item: dict) -> tuple[str | None, str]:
             continue
         saw_url = True
         parsed = urllib.parse.urlsplit(str(value))
-        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
-            continue
-        if _marketplace_for_host(parsed.hostname):
-            return str(value), "accepted"
-    return None, "non_marketplace_or_indirect_url" if saw_url else "missing_url"
+        host = (parsed.hostname or "<invalid>").lower()
+        observed_hosts[key] = host
+        direct = _safe_marketplace_url(str(value))
+        if direct:
+            return direct, "accepted", observed_hosts
+    return None, "non_marketplace_or_indirect_url" if saw_url else "missing_url", observed_hosts
 
 
 def _shopping_price(item: dict) -> float | None:
@@ -104,6 +124,8 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
         "rejected_security_or_captcha": 0,
         "rejected_duplicate": 0,
         "marketplace_hosts_seen": {},
+        "url_hosts_by_field": {},
+        "source_labels_seen": {},
     })
     for item in shopping_results:
         if not isinstance(item, dict):
@@ -113,7 +135,13 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
         if not title_text:
             stats["rejected_missing_title"] += 1
             continue
-        url, url_status = _shopping_result_url(item)
+        url, url_status, observed_hosts = _shopping_result_url(item)
+        for field, host in observed_hosts.items():
+            bucket = stats["url_hosts_by_field"].setdefault(field, {})
+            bucket[host] = bucket.get(host, 0) + 1
+        source = str(item.get("source") or "").strip()[:160]
+        if source:
+            stats["source_labels_seen"][source] = stats["source_labels_seen"].get(source, 0) + 1
         if not url:
             stats["rejected_" + url_status] += 1
             continue

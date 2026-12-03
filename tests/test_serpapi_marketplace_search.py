@@ -105,6 +105,37 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(diagnostics["marketplace_hosts_seen"], {"www.amazon.com.br": 2})
         self.assertNotIn("url", diagnostics)
 
+    def test_unwraps_google_redirect_only_to_allowlisted_marketplace(self):
+        from urllib.parse import quote
+        wrapped = "https://www.google.com/url?url=" + quote("https://www.amazon.com.br/dp/B0ABCDE123", safe="")
+        payload = {"shopping_results": [{
+            "title": "Notebook Amazon",
+            "product_link": wrapped,
+            "source": "Amazon",
+            "price": "R$ 2.999,90",
+        }]}
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+        diagnostics = {}
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", return_value=response):
+            results = search_candidates("Notebook Amazon", "test-key", diagnostics=diagnostics)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["url"], "https://www.amazon.com.br/dp/B0ABCDE123")
+        self.assertEqual(diagnostics["url_hosts_by_field"]["product_link"], {"www.google.com": 1})
+        self.assertEqual(diagnostics["source_labels_seen"], {"Amazon": 1})
+
+    def test_google_redirect_to_unapproved_host_is_rejected(self):
+        from urllib.parse import quote
+        wrapped = "https://www.google.com/url?url=" + quote("https://evil.example/product/1", safe="")
+        payload = {"shopping_results": [{"title": "Produto", "product_link": wrapped}]}
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+        diagnostics = {}
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", return_value=response):
+            results = search_candidates("Produto", "test-key", diagnostics=diagnostics)
+        self.assertEqual(results, [])
+        self.assertEqual(diagnostics["rejected_non_marketplace_or_indirect_url"], 1)
+
     def test_deduplicates_same_direct_product(self):
         payload = {"shopping_results": [
             {"title": "Notebook Samsung Galaxy Book4", "product_link": "https://www.amazon.com.br/dp/B0ABCDE123?tag=one", "price": "R$ 2.999,90"},
