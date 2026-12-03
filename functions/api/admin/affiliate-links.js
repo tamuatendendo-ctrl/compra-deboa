@@ -1,3 +1,4 @@
+import { adminTokenAuthorized } from "../../../lib/admin_auth.js";
 import { adminHostAllowed } from "../../../lib/admin_access.js";
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
