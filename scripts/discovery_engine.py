@@ -298,6 +298,14 @@ def parse_brl_price(value):
         # Fallback conservador: valores decimais ou com separador de milhar.
         # Inteiros soltos (RTX 3050, 16 GB, 144 Hz) não são tratados como preço.
         fallback_matches = list(FALLBACK_PRICE_RE.finditer(text))
+        fallback_matches = [
+            match for match in fallback_matches
+            if not re.search(
+                r"\\b(?:tela|display|polegadas?|hz|gb|tb|ml|litros?|watts?)\\s*$",
+                text[max(0, match.start() - 24):match.start()], re.I,
+            )
+            and not re.match(r"\\s*(?:hz|gb|tb|ml|l|w|v)\\b", text[match.end():match.end() + 12], re.I)
+        ]
         if fallback_matches:
             raw = fallback_matches[-1].group(1)
         else:
