@@ -61,6 +61,21 @@ class MarketplaceCandidateMatchTests(unittest.TestCase):
         self.assertEqual(result["status"], "variant_conflict")
         self.assertTrue(any(x["spec"] == "model" for x in result["variant_conflicts"]))
 
+    def test_missing_explicit_color_requires_manual_review(self):
+        result = assess_marketplace_candidate(
+            "Smartband Samsung Galaxy Fit3 Grafite",
+            "Smartband Samsung Galaxy Fit3",
+        )
+        self.assertEqual(result["status"], "manual_review")
+
+    def test_explicit_color_conflict_is_rejected(self):
+        result = assess_marketplace_candidate(
+            "Smartband Samsung Galaxy Fit3 Grafite",
+            "Smartband Samsung Galaxy Fit3 Rosa",
+        )
+        self.assertEqual(result["status"], "variant_conflict")
+        self.assertTrue(any(x["spec"] == "color" for x in result["variant_conflicts"]))
+
     def test_unrelated_product_is_low_relevance(self):
         result = assess_marketplace_candidate(
             "Garrafa Squeeze Stitch Disney 670ML",
