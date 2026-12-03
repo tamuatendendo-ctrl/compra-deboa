@@ -17,6 +17,8 @@ def _specs(value: str) -> dict[str, set[str]]:
     found: dict[str, set[str]] = {}
     for number, unit in _SPEC.findall(str(value or "").lower()):
         key = unit.lower()
+        if key == "v":
+            continue  # Tensão é tratada separadamente para não duplicar o conflito.
         found.setdefault(key, set()).add(number.replace(",", "."))
     return found
 
