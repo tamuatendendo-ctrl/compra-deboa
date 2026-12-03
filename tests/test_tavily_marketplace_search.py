@@ -78,6 +78,28 @@ class TavilyMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(status, "blocked_by_robots")
         fetch.assert_not_called()
 
+    def test_product_page_accepts_explicit_brl_in_stock_meta_when_jsonld_missing(self):
+        html = """
+        <html><head>
+        <meta property="og:title" content="Tênis Puma Smash V2">
+        <meta property="og:price:amount" content="229.99">
+        <meta property="og:price:currency" content="BRL">
+        <meta property="og:availability" content="instock">
+        </head><body></body></html>
+        """
+        with patch("tavily_marketplace_search.robots_allowed", return_value=True):
+            with patch("tavily_marketplace_search.safe_fetch", return_value=(
+                html.encode(), "https://www.amazon.com.br/dp/B08KGVNHLL"
+            )):
+                with patch("tavily_marketplace_search.extract_jsonld_products", return_value=[]):
+                    observation, status = inspect_product_page(
+                        "https://www.amazon.com.br/dp/B08KGVNHLL", "amazon", "B08KGVNHLL"
+                    )
+        self.assertEqual(status, "meta_offer_verified")
+        self.assertEqual(observation["price"], 229.99)
+        self.assertEqual(observation["availability"], "in_stock")
+        self.assertEqual(observation["source"], "marketplace-public-meta")
+
     def test_product_page_requires_structured_brl_in_stock_offer(self):
         product = {
             "@type": "Product",
