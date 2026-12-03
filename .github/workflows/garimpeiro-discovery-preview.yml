@@ -83,7 +83,7 @@ jobs:
           else
             echo "GARIMPEIRO_API_URL/Admin token ausentes; leads serão mantidos somente no artifact desta execução."
           fi
-      - name: Smoke test administrativo do branch Preview (somente GET)
+      - name: Smoke test administrativo do ambiente configurado (somente GET)
         if: github.ref == 'refs/heads/feature/garimpeiro-foundation' && github.event_name != 'schedule'
         env:
           GARIMPEIRO_API_URL: ${{ secrets.GARIMPEIRO_API_URL }}
@@ -110,4 +110,4 @@ jobs:
           path: artifacts/discovery/
           if-no-files-found: error
           retention-days: 14
-# Scheduled runs use GARIMPEIRO_API_URL (Preview or production); feature-branch pushes also run a read-only Preview smoke test.
+# Scheduled runs and branch pushes use GARIMPEIRO_API_URL; the smoke test performs GET-only checks on that same target.
