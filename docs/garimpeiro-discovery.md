@@ -180,3 +180,6 @@ As consultas de localização removem preço e linguagem promocional, preservand
 
 
 A normalização e a validação conservadora de preços estão cobertas por testes automatizados para consultas com preço promocional, parcelas e descontos de frete.
+
+
+A última correção do teste de timestamps usa uma referência relativa ao relógio do runner, evitando falsos resultados por datas fixas.
