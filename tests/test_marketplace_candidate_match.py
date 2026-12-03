@@ -93,6 +93,14 @@ class MarketplaceCandidateMatchTests(unittest.TestCase):
         self.assertEqual(result["status"], "variant_conflict")
         self.assertTrue(any(x["spec"] == "color" for x in result["variant_conflicts"]))
 
+    def test_category_similarity_without_brand_or_model_is_only_manual_review(self):
+        result = assess_marketplace_candidate(
+            "Lixadeira Roto Orbital 110V 125mm Velocidade Variável Coletor de Pó Madeira Parede",
+            "Lixadeira Roto Orbital Elétrica 5 polegadas 500W Velocidade Variável Coletor de Pó para Madeira",
+        )
+        self.assertEqual(result["score"], 70)
+        self.assertEqual(result["status"], "manual_review")
+
     def test_unrelated_product_is_low_relevance(self):
         result = assess_marketplace_candidate(
             "Garrafa Squeeze Stitch Disney 670ML",
