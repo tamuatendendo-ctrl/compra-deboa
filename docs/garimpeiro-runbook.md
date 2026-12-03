@@ -108,3 +108,19 @@ O sistema não consulta checkout nem exige menor preço do mercado. A avaliaçã
 - É necessário criar o bot no BotFather, adicioná-lo como administrador do canal/grupo e configurar `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` nos GitHub Actions Secrets.
 - Enquanto o PR estiver em branch de desenvolvimento, execute o workflow por `workflow_dispatch`; o agendamento do GitHub Actions só passa a rodar quando o workflow estiver no branch padrão.
 - A fila e os endpoints administrativos permanecem restritos ao Preview nesta etapa. Para ativar em produção, é necessário aplicar a migration 0006 no D1 de produção, configurar o binding `DB`, o token administrativo e promover as rotas administrativas com a implantação controlada do PR.
+
+
+## 10. Ativação controlada em produção
+
+As rotas administrativas foram preparadas para aceitar o domínio `compradeboa.com` somente quando a variável `GARIMPEIRO_PRODUCTION_ENABLED=true` estiver configurada no ambiente Production do Cloudflare Pages. O padrão continua bloqueado.
+
+Antes de ativar:
+1. Faça merge do PR após revisar e testar o Preview.
+2. Crie/seleciona um D1 exclusivo de produção e associe o binding `DB` ao ambiente Production.
+3. Aplique as migrations `0001` a `0006` no D1 de produção, na ordem documentada acima.
+4. Configure no ambiente Production `ADMIN_TOKEN` (segredo forte e exclusivo) e `GARIMPEIRO_PRODUCTION_ENABLED=true`.
+5. Configure nos GitHub Actions Secrets `GARIMPEIRO_API_URL=https://compradeboa.com`, `GARIMPEIRO_ADMIN_TOKEN` (o token de produção), `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID`.
+6. Abra `https://compradeboa.com/admin/garimpeiro.html`, entre com o token e faça uma publicação de teste controlada.
+7. Execute manualmente o workflow Telegram e confirme a mensagem no canal/grupo antes de depender do agendamento de 15 minutos.
+
+Não ative `GARIMPEIRO_PRODUCTION_ENABLED` antes de configurar o D1 e os secrets. Sem essa variável, todas as rotas administrativas no domínio de produção respondem `403`; o site público continua independente e só lista ofertas publicadas no D1 de produção.
