@@ -9,8 +9,9 @@ from tavily_marketplace_search import build_query, discover_one_rotating, search
 
 
 class TavilyMarketplaceSearchTests(unittest.TestCase):
-    def test_builds_exact_product_query(self):
-        self.assertEqual(build_query('Notebook "ASUS"'), '"Notebook ASUS"')
+    def test_builds_clean_product_query_without_exact_phrase_or_promotion(self):
+        self.assertEqual(build_query('Notebook "ASUS" por R$ 2.999,90 no Pix'), "Notebook ASUS")
+        self.assertEqual(build_query("Panela Philco PPAE01 220V por R$ 85,40"), "Panela Philco PPAE01 220V")
 
     def test_requires_provider_key(self):
         with self.assertRaisesRegex(ValueError, "TAVILY_API_KEY"):
