@@ -312,7 +312,7 @@
         }catch(error){setMessage("Não foi possível publicar: "+error.message,"error");publish.disabled=false;}});
         actions.appendChild(publish);
       }
-      if(item.status==="published"){const pill=document.createElement("span");pill.className="pill";pill.textContent="No site";actions.appendChild(pill);}
+      if(item.status==="published"){const pill=document.createElement("span");pill.className="pill";pill.textContent="No site · Telegram: "+(item.telegram_status==="sent"?"enviado":"na fila");actions.appendChild(pill);}
       const history=document.createElement("button");history.className="secondary";history.textContent="Histórico";history.disabled=!item.product_key;
       history.addEventListener("click",()=>showPriceHistory(item.product_key,item.title));actions.appendChild(history);
       offerBody.appendChild(tr);
