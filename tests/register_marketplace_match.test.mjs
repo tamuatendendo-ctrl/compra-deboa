@@ -122,6 +122,12 @@ test("Mercado Livre registration keeps catalog ID separate from the selected lis
   assert.ok(productInsert);
   assert.equal(productInsert.values[1], "mercado-livre");
   assert.equal(productInsert.values[2], "MLB73480457");
+  const priceInsert = calls.find(call => call.kind === "run" && call.sql.includes("INSERT INTO price_observations"));
+  assert.ok(priceInsert);
+  assert.equal(priceInsert.values[1], 7506.28);
+  assert.equal(priceInsert.values[2], 8799);
+  assert.equal(priceInsert.values[3], 0);
+  assert.equal(priceInsert.values[4], 7506.28);
 });
 
 test("marketplace match is preview-only", async () => {
