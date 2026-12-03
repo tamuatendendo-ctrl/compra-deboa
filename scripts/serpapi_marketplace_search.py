@@ -286,11 +286,29 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
         # Product. A flexibilidade vale entre a fonte e a alternativa, não entre
         # a alternativa e os anúncios de lojas agregados na mesma página.
         store_vs_product = assess_marketplace_candidate(product_title, store_title)
+        parent_identity = identify_product(product_title)
+        store_identity = identify_product(store_title)
+        same_brand = bool(
+            parent_identity.get("brand")
+            and parent_identity.get("brand") == store_identity.get("brand")
+        )
+        same_category = bool(
+            store_vs_product.get("source_category")
+            and store_vs_product.get("source_category") == store_vs_product.get("candidate_category")
+        )
+        shared_model = bool(
+            set(store_vs_product.get("source_model_codes") or [])
+            & set(store_vs_product.get("candidate_model_codes") or [])
+        )
         store_product_ok = (
-            store_vs_product.get("status") in {"strong_candidate", "manual_review"}
-            and not store_vs_product.get("variant_conflicts")
-            and not store_vs_product.get("missing_voltage")
-            and int(store_vs_product.get("score") or 0) >= 35
+            store_vs_product.get("status") == "strong_candidate"
+            or (
+                store_vs_product.get("status") == "manual_review"
+                and not store_vs_product.get("variant_conflicts")
+                and int(store_vs_product.get("score") or 0) >= 20
+                and same_category
+                and (same_brand or shared_model)
+            )
         )
         if not store_product_ok or (
             store_assessment.get("status") == "variant_conflict"
