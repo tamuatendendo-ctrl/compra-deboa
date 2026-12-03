@@ -2,7 +2,7 @@
 """Verifica os links afiliados pendentes do D1 usando a API administrativa.
 
 Variáveis obrigatórias:
-  GARIMPEIRO_API_URL=https://seu-preview.pages.dev
+  GARIMPEIRO_API_URL=https://<preview>.compra-deboa.pages.dev ou https://compradeboa.com
   GARIMPEIRO_ADMIN_TOKEN=<secret ADMIN_TOKEN do Cloudflare>
 
 O script não publica ofertas. Links sem ID externo ou destinos não reconhecidos
