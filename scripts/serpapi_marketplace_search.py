@@ -112,7 +112,9 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
                 "title": title_text[:500],
                 "product_url": url,
                 "identity_basis": "marketplace_id" if external_id else "url_without_confirmed_product_id",
+                "match_assessment": assess_marketplace_candidate(title, title_text),
             },
+            "match_assessment": assess_marketplace_candidate(title, title_text),
             "note": "Resultado indexado pelo Google via provedor externo. Confirmar variante, preço, vendedor, disponibilidade e destino antes de cadastrar.",
         })
     return candidates
