@@ -204,6 +204,12 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
         seen.add(normalized_url)
         url = normalized_url
         snippet = str(item.get("content") or "")[:1500]
+        normalized_result_title = normalize_title(title_text)
+        normalized_snippet = normalize_title(snippet)
+        if normalized_result_title in {"mercado livre", "amazon", "shopee", "pagina inicial", "home"}:
+            continue
+        if "requires javascript" in normalized_snippet or "enable javascript to continue" in normalized_snippet:
+            continue
         # Snippets sem marcador explícito de Real podem conter dimensões,
         # parcelas ou valores de outra moeda. Não inferir preço nesses casos.
         price_text = " ".join((title_text, snippet))
