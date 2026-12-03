@@ -328,6 +328,11 @@ class DiscoveryTests(unittest.TestCase):
         self.assertFalse(is_product_promotion_candidate("Promoção de ações da empresa"))
         self.assertFalse(is_product_promotion_candidate("Oferta carro elétrico com desconto"))
         self.assertFalse(is_product_promotion_candidate("Promoção de motocicleta"))
+        self.assertFalse(is_product_promotion_candidate(
+            "Cupom Mercado Livre CUPOM5000TVSSG: R$ 5000 OFF em itens selecionados",
+            "Código de desconto para itens selecionados", source_is_deal_feed=True
+        ))
+        self.assertEqual(classify_category("Cupom Mercado Livre CUPOM5000TVSSG"), "outros")
         self.assertFalse(is_product_promotion_candidate("Oferta notebook", "Notícia sobre mercado financeiro e bitcoin"))
 
     def test_non_marketplace_is_not_ingested(self):
