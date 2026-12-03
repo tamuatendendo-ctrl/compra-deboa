@@ -3,7 +3,7 @@
 
 Entrada: arquivo JSON contendo uma lista de observações normalizadas.
 Variáveis obrigatórias:
-  GARIMPEIRO_API_URL=https://<preview>.compra-deboa.pages.dev
+  GARIMPEIRO_API_URL=https://<preview>.compra-deboa.pages.dev ou https://compradeboa.com
   GARIMPEIRO_ADMIN_TOKEN=<secret ADMIN_TOKEN do Cloudflare>
 
 Cada requisição envia no máximo 100 observações. O endpoint valida e grava
@@ -26,7 +26,7 @@ def api_post(base_url, token, observations):
             "Authorization": f"Bearer {token}",
             "Content-Type": "application/json",
             "Accept": "application/json",
-            "User-Agent": "Garimpeiro-Preview-Ingest/1.0",
+            "User-Agent": "Garimpeiro-Ingest/1.0",
         },
         method="POST",
     )
