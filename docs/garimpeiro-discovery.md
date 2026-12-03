@@ -192,3 +192,6 @@ A busca auxiliar em marketplaces aceita apenas páginas de produto com identific
 
 
 Quando uma página de produto identificada está acessível e seu `robots.txt` permite a leitura, o coletor tenta extrair JSON-LD público. Só gera observação estruturada se encontrar `Offer` explícita em BRL, disponibilidade `InStock` e identidade do marketplace coincidente com o ID da URL. Bloqueios de robots, desafios, redirecionamentos para outro produto e ausência de dados estruturados mantêm o registro como candidato; nenhuma barreira é contornada.
+
+
+A triagem de variantes exige confirmação de cor quando a origem informa uma cor específica; ausência dessa informação rebaixa o resultado para revisão manual e cor divergente gera conflito. Páginas de interstício (navegador incompatível, verificação humana ou segurança) são descartadas. Trechos com múltiplos valores monetários sem relação explícita `por R$` ficam sem preço para evitar confundir preço Pix, preço cheio, parcelas ou frete.
