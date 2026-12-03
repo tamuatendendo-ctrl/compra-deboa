@@ -44,7 +44,7 @@ export async function onRequestGet({ request, env }) {
       SELECT o.offer_id, o.product_key, o.status, o.score, o.current_price,
              o.reference_price, o.discount_percent, o.validation_json,
              o.detected_at, o.validated_at, o.expires_at, o.updated_at,
-             p.marketplace, p.external_id, p.title, p.image_url, p.rating,
+             p.marketplace, p.external_id, p.title, p.image_url, p.product_url, p.category, p.category_label, p.rating,
              al.affiliate_url, al.verification_status AS affiliate_status,
              al.verified_at
       FROM offers o
