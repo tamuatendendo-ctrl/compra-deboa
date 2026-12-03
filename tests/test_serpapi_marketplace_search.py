@@ -278,5 +278,39 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(diagnostics["total_serpapi_queries"], 2)
 
 
+    def test_prefers_marketplace_origin_product_for_single_details_query(self):
+        shopping_payload = {"shopping_results": [
+            {
+                "title": "Notebook Acer Nitro V 16 RTX 5060 16GB RAM 512GB SSD",
+                "source": "Magalu",
+                "product_id": "magalu-product",
+            },
+            {
+                "title": "Notebook Lenovo IdeaPad 3 15IAU7 8GB RAM 256GB SSD",
+                "source": "Amazon.com.br - Retail",
+                "immersive_product_page_token": "amazon-exact-offer",
+                "product_id": "amazon-product",
+            },
+            {
+                "title": "Notebook Samsung Galaxy Book4 16GB RAM",
+                "source": "Shopee",
+                "product_id": "shopee-product",
+            },
+        ]}
+        product_payload = {"product_results": {"title": "Notebook Lenovo IdeaPad 3 15IAU7 8GB RAM 256GB SSD", "stores": []}}
+        responses = []
+        for payload in (shopping_payload, product_payload):
+            response = MagicMock()
+            response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+            responses.append(response)
+        diagnostics = {}
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", side_effect=responses) as open_url:
+            search_candidates("Notebook Lenovo IdeaPad 3 15IAU7 8GB RAM 256GB SSD", "test-key", diagnostics=diagnostics)
+        query = parse_qs(urlsplit(open_url.call_args_list[1].args[0].full_url).query)
+        self.assertEqual(open_url.call_count, 2)
+        self.assertEqual(query["page_token"], ["amazon-exact-offer"])
+        self.assertEqual(diagnostics["product_details_source_label"], "Amazon.com.br - Retail")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -348,14 +348,31 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
     # Google Shopping product_link costuma apontar para o Google. Se nenhum
     # marketplace direto foi aceito, resolve no máximo um produto via Google Product.
     if stats["accepted_marketplace_results"] == 0:
-        detail_item = next((
+        identified_items = [
             item for item in shopping_results
             if isinstance(item, dict) and (
                 str(item.get("immersive_product_page_token") or "").strip()
                 or str(item.get("product_id") or "").strip()
             )
-        ), None)
+        ]
+        def detail_priority(item: dict) -> tuple:
+            source = normalize_title(str(item.get("source") or ""))
+            if "amazon" in source:
+                marketplace_rank = 0
+            elif "shopee" in source:
+                marketplace_rank = 1
+            elif "mercado livre" in source or "mercadolivre" in source:
+                marketplace_rank = 2
+            else:
+                marketplace_rank = 3
+            # Prefere oferta exata (page_token) e título com maior especificidade.
+            has_page_token = 0 if str(item.get("immersive_product_page_token") or "").strip() else 1
+            title_quality = -len(normalize_title(str(item.get("title") or "")).split())
+            return (marketplace_rank, has_page_token, title_quality)
+        identified_items.sort(key=detail_priority)
+        detail_item = identified_items[0] if identified_items else None
         if detail_item is not None:
+            stats["product_details_source_label"] = str(detail_item.get("source") or "")[:160]
             detail_candidates = _product_detail_candidates(title, detail_item, api_key, timeout, stats)
             candidates.extend(detail_candidates)
     stats["total_serpapi_queries"] = 1 + int(stats.get("product_details_queries") or 0)
