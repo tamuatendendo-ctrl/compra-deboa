@@ -12,7 +12,7 @@ function mockDb() {
   const db={
     prepare(sql){return {bind(...args){return {
       first:async()=>({lead_id:leadId,title:"Produto teste",product_json:null}),
-      all:async()=>({results:[]}),
+      all:async()=>({results:sql.includes("SELECT lead_id,title,product_json")?[{lead_id:leadId,title:"Produto teste",product_json:null}]:[]}),
       run:async()=>({meta:{changes:1}}),
       sql,args
     }}}},
@@ -35,6 +35,15 @@ test("creating tasks creates one independent task per marketplace and is idempot
  assert.equal(body.created,true);
  assert.equal(calls.length,3);
  assert.ok(calls.every(x=>x.sql.includes("INSERT INTO marketplace_match_tasks")));
+});
+test("batch task creation accepts lead_ids without a single lead_id and creates all marketplace tasks",async()=>{
+ const {db,calls}=mockDb();
+ const response=await onRequestPost({request:req("POST",{action:"create_batch",lead_ids:[leadId]}),env:{ADMIN_TOKEN:"secret",DB:db}});
+ const body=await response.json();
+ assert.equal(response.status,201);
+ assert.equal(body.lead_count,1);
+ assert.equal(body.task_count,3);
+ assert.equal(calls.length,3);
 });
 test("operator cannot set system-controlled candidate or verified states",async()=>{
  const {db}=mockDb();
