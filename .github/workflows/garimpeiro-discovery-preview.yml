@@ -83,18 +83,18 @@ jobs:
           else
             echo "GARIMPEIRO_API_URL/Admin token ausentes; leads serão mantidos somente no artifact desta execução."
           fi
-      - name: Smoke test administrativo do ambiente configurado (somente GET)
+      - name: Smoke test administrativo do branch Preview (somente GET)
         if: github.ref == 'refs/heads/feature/garimpeiro-foundation' && github.event_name != 'schedule'
         env:
-          GARIMPEIRO_API_URL: ${{ secrets.GARIMPEIRO_API_URL }}
           GARIMPEIRO_ADMIN_TOKEN: ${{ secrets.GARIMPEIRO_ADMIN_TOKEN }}
         run: |
-          if [ -z "$GARIMPEIRO_API_URL" ] || [ -z "$GARIMPEIRO_ADMIN_TOKEN" ]; then
-            echo "GARIMPEIRO_API_URL/Admin token ausentes; smoke test ignorado."
+          if [ -z "$GARIMPEIRO_ADMIN_TOKEN" ]; then
+            echo "GARIMPEIRO_ADMIN_TOKEN ausente; smoke test ignorado."
             exit 0
           fi
+          preview_url="https://feature-garimpeiro-foundatio.compra-deboa.pages.dev"
           for attempt in $(seq 1 18); do
-            if python scripts/smoke_test_preview.py --url "$GARIMPEIRO_API_URL"; then
+            if python scripts/smoke_test_preview.py --url "$preview_url"; then
               exit 0
             fi
             echo "Preview ainda propagando ou endpoint indisponível; tentativa $attempt/18."
