@@ -352,10 +352,16 @@
           variant_conflict: "Conflito de marca/modelo/variante",
           low_relevance: "Baixa relevância",
         };
-        assessment.textContent = "Triagem automática: " + (labels[matchAssessment.status] || matchAssessment.status || "não classificado") +
+        const matchLabel = matchAssessment.related_candidate
+          ? "Alternativa relacionada — mesma categoria, produto/modelo diferente"
+          : (labels[matchAssessment.status] || matchAssessment.status || "não classificado");
+        assessment.textContent = "Triagem automática: " + matchLabel +
           " · " + Number(matchAssessment.score || 0) + "/100. Não é correspondência confirmada.";
         if (Array.isArray(matchAssessment.variant_conflicts) && matchAssessment.variant_conflicts.length) {
-          assessment.textContent += " Conflitos: " + matchAssessment.variant_conflicts.map(item => item.spec).join(", ") + ".";
+          const differences = matchAssessment.variant_conflicts.map(item => item.spec).join(", ");
+          assessment.textContent += matchAssessment.related_candidate
+            ? " Diferenças identificadas: " + differences + "."
+            : " Conflitos: " + differences + ".";
         }
         opportunityCell.appendChild(assessment);
       }
