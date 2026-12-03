@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from discovery_engine import DEFAULT_FEEDS, DEFAULT_QUERIES, EXCLUDED_SOURCE_DOMAINS, EXCLUDED_SOURCE_TERMS, _ROBOTS_CACHE, canonical_url, discover, extract_jsonld_products, fetch_feed_data, feed_entries, marketplace_identity, parse_brl_price, parse_google_batch_response, product_observation, resolve_google_news_url, robots_allowed, resolve_public_ip, score_lead, search_feed_url, is_product_promotion_candidate, feed_marketplace_hint
+from discovery_engine import DEFAULT_FEEDS, DEFAULT_QUERIES, EXCLUDED_SOURCE_DOMAINS, EXCLUDED_SOURCE_TERMS, _ROBOTS_CACHE, canonical_url, classify_category, discover, extract_jsonld_products, fetch_feed_data, feed_entries, marketplace_identity, parse_brl_price, parse_google_batch_response, product_observation, resolve_google_news_url, robots_allowed, resolve_public_ip, score_lead, search_feed_url, is_product_promotion_candidate, feed_marketplace_hint
 
 class DiscoveryTests(unittest.TestCase):
     def test_brl_prices(self):
