@@ -1,3 +1,4 @@
+import { adminHostAllowed } from "../_access.js";
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {
   status,
   headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers },
@@ -8,12 +9,14 @@ const hex = (bytes) => [...new Uint8Array(bytes)].map(value => value.toString(16
 async function digest(value) {
   return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
 }
-function previewOnly(request) {
-  try { return /^[a-z0-9-]+\.compra-deboa\.pages\.dev$/.test(new URL(request.url).hostname.toLowerCase()); }
-  catch { return false; }
-}
+function previewOnly(request, env) {
+    try { const hostname=new URL(request.url).hostname.toLowerCase();
+      return (hostname.endsWith(".compra-deboa.pages.dev")&&hostname!=="compra-deboa.pages.dev")||
+        (hostname==="compradeboa.com"&&env?.GARIMPEIRO_PRODUCTION_ENABLED==="true");
+    } catch { return false; }
+  }
 export async function onRequestPost({ request, env }) {
-  if (!previewOnly(request)) return json({ error: "preview_only" }, 403);
+  if (!adminHostAllowed(request, env)) return json({ error: "preview_only" }, 403);
   if (!env.ADMIN_TOKEN || !env.DB) return json({ error: "session_service_unavailable" }, 503);
   let body;
   try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
