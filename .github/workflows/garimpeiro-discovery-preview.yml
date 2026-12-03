@@ -86,15 +86,15 @@ jobs:
       - name: Smoke test administrativo do branch Preview (somente GET)
         if: github.ref == 'refs/heads/feature/garimpeiro-foundation' && github.event_name != 'schedule'
         env:
-          GARIMPEIRO_ADMIN_TOKEN: ${{ secrets.GARIMPEIRO_ADMIN_TOKEN }}
+          PREVIEW_ADMIN_TOKEN: ${{ secrets.PREVIEW_ADMIN_TOKEN }}
         run: |
-          if [ -z "$GARIMPEIRO_ADMIN_TOKEN" ]; then
-            echo "GARIMPEIRO_ADMIN_TOKEN ausente; smoke test ignorado."
+          if [ -z "$PREVIEW_ADMIN_TOKEN" ]; then
+            echo "PREVIEW_ADMIN_TOKEN ausente; smoke test ignorado."
             exit 0
           fi
           preview_url="https://feature-garimpeiro-foundatio.compra-deboa.pages.dev"
           for attempt in $(seq 1 18); do
-            if python scripts/smoke_test_preview.py --url "$preview_url"; then
+            if GARIMPEIRO_ADMIN_TOKEN="$PREVIEW_ADMIN_TOKEN" python scripts/smoke_test_preview.py --url "$preview_url"; then
               exit 0
             fi
             echo "Preview ainda propagando ou endpoint indisponível; tentativa $attempt/18."
@@ -110,4 +110,4 @@ jobs:
           path: artifacts/discovery/
           if-no-files-found: error
           retention-days: 14
-# Ingestion uses GARIMPEIRO_API_URL. Branch pushes additionally validate the deployed branch Preview host with GET-only admin checks.
+# Ingestion uses GARIMPEIRO_API_URL + GARIMPEIRO_ADMIN_TOKEN. Branch Preview smoke checks use PREVIEW_ADMIN_TOKEN and GET only.
