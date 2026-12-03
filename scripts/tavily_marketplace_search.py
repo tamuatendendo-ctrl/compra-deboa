@@ -138,7 +138,10 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
         price = parse_brl_price(price_text) if re.search(r"R\$\s*\d", price_text, re.I) else None
         ranking = score_lead(title_text + " " + snippet, "tavily-search", price)
         lead_id = hashlib.sha256(normalized_url.encode("utf-8")).hexdigest()
-        match_assessment = assess_marketplace_candidate(title, title_text)
+        # O título indexado pode vir truncado; o snippet frequentemente contém
+        # RAM, armazenamento, tensão e outras variantes decisivas. Avaliar ambos
+        # evita aprovar ou inspecionar um anúncio com variante incompatível.
+        match_assessment = assess_marketplace_candidate(title, title_text + " " + snippet)
         if match_assessment["status"] == "strong_candidate":
             structured_observation, page_validation = inspect_product_page(
                 url, marketplace, external_id, timeout=min(timeout, 8)
@@ -168,7 +171,7 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
                 "identity_basis": "marketplace_id" if external_id else "url_without_confirmed_product_id",
                 "match_assessment": match_assessment,
             },
-            "match_assessment": assess_marketplace_candidate(title, title_text),
+            "match_assessment": match_assessment,
             "page_validation": page_validation,
             "structured_observation": structured_observation,
             "note": "Resultado indexado por busca externa Tavily. A avaliação textual é apenas triagem; confirmar variante, preço, vendedor, disponibilidade e destino antes de cadastrar.",
