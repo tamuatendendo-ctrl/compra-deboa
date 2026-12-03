@@ -110,4 +110,4 @@ jobs:
           path: artifacts/discovery/
           if-no-files-found: error
           retention-days: 14
-# Scheduled runs and branch pushes use GARIMPEIRO_API_URL; the smoke test performs GET-only checks on that same target.
+# Ingestion uses GARIMPEIRO_API_URL. Branch pushes additionally validate the deployed branch Preview host with GET-only admin checks.
