@@ -40,7 +40,7 @@ test("rejects zero or negative current and reference prices", () => {
 });
 
 test("rejects future observations beyond five minutes", () => {
-  assert.equal(normalizeObservation(valid({ observed_at: "2026-12-03T00:00:00Z" })), null);
+  assert.equal(normalizeObservation(valid({ observed_at: new Date(Date.now() + 6 * 60 * 1000).toISOString() })), null);
 });
 
 test("rejects invalid identifiers, availability and coupon arithmetic", () => {
