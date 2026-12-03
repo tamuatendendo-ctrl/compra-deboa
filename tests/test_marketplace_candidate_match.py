@@ -88,6 +88,22 @@ class MarketplaceCandidateMatchTests(unittest.TestCase):
         self.assertIn("ab1030", result["source_model_codes"])
         self.assertIn("waod3", result["candidate_model_codes"])
 
+    def test_missing_voltage_requires_manual_review(self):
+        result = assess_marketplace_candidate(
+            "Secador Philco PSA3250 127V",
+            "Secador Philco PSA3250",
+        )
+        self.assertEqual(result["status"], "manual_review")
+        self.assertTrue(result["missing_voltage"])
+
+    def test_different_voltage_is_variant_conflict(self):
+        result = assess_marketplace_candidate(
+            "Secador Philco PSA3250 127V",
+            "Secador Philco PSA3250 220V",
+        )
+        self.assertEqual(result["status"], "variant_conflict")
+        self.assertTrue(any(x["spec"] == "voltage" for x in result["variant_conflicts"]))
+
     def test_acer_same_family_but_different_cpu_is_variant_conflict(self):
         result = assess_marketplace_candidate(
             "Notebook Gamer Acer Nitro V 16 RTX 5060 8GB Intel Core 7 240H 16GB RAM DDR5 512GB SSD ANV16-I31-70Z0",

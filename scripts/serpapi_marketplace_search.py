@@ -120,7 +120,8 @@ def _shopping_price_details(item: dict) -> tuple[float | None, str | None]:
         price = _explicit_brl_price(item.get("extracted_price"))
 
     installment_description = str(item.get("installments_description") or "")
-    installment_amount = _explicit_brl_price(installment_description)
+    installment_amount_text = re.sub(r"^\\s*\\d+\\s*x\\s*(?:de\\s*)?", "", installment_description, flags=re.I)
+    installment_amount = _explicit_brl_price(installment_amount_text)
     try:
         duration = int(item.get("monthly_payment_duration") or 0)
     except (TypeError, ValueError):
@@ -292,7 +293,7 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
             stats["product_details_rejected_stores"][reason] = stats["product_details_rejected_stores"].get(reason, 0) + 1
             if len(stats["product_details_rejected_store_samples"]) < 10:
                 stats["product_details_rejected_store_samples"].append({
-                    "seller": seller if "seller" in locals() else str(store.get("name") or "")[:120],
+                    "seller": seller,
                     "title": store_title[:180],
                     "host": raw_host,
                     "reason": reason,
@@ -535,7 +536,7 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
             detail_item, shopping_assessment = identified_items[0]
             stats["product_details_source_label"] = str(detail_item.get("source") or "")[:160]
             stats["product_details_shopping_match_assessment"] = shopping_assessment
-            detail_candidates = _product_detail_candidates(title, detail_item, api_key, timeout, stats)
+            detail_candidates = _product_detail_candidates(title, detail_item, api_key, timeout, stats, source_price=source_price)
             candidates.extend(detail_candidates)
         else:
             stats["product_details_status"] = "skipped_no_matching_shopping_result"
