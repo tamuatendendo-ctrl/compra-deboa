@@ -8,7 +8,7 @@ import urllib.parse
 import urllib.request
 from urllib.error import HTTPError, URLError
 
-from discovery_engine import canonical_url, classify_category, marketplace_identity, parse_brl_price, score_lead
+from discovery_engine import canonical_url, classify_category, marketplace_identity, parse_brl_price, score_lead, robots_allowed, safe_fetch, extract_jsonld_products, product_observation
 from product_search_query import normalize_product_query
 from marketplace_candidate_match import assess_marketplace_candidate
 from product_identity import normalize_title
@@ -37,6 +37,32 @@ def build_query(title: str) -> str:
     if len(clean) < 5:
         raise ValueError("Título insuficiente para pesquisa")
     return clean
+
+
+def inspect_product_page(url: str, expected_marketplace: str, expected_id: str, timeout: int = 8):
+    """Lê apenas página pública permitida por robots.txt; nunca contorna bloqueios."""
+    parsed = urllib.parse.urlsplit(url)
+    host = (parsed.hostname or "").lower()
+    root = next((domain for domain in ("amazon.com.br", "shopee.com.br", "mercadolivre.com.br")
+                 if host == domain or host.endswith("." + domain)), None)
+    if not root:
+        return None, "unsupported_host"
+    allowed = {root}
+    try:
+        if not robots_allowed(url, allowed, timeout):
+            return None, "blocked_by_robots"
+        raw, final_url = safe_fetch(url, allowed, timeout)
+        final_identity = marketplace_identity(final_url, {})
+        if not final_identity or final_identity != (expected_marketplace, expected_id):
+            return None, "redirect_identity_mismatch"
+        html = raw.decode("utf-8", errors="replace")
+        for product in extract_jsonld_products(html):
+            observation = product_observation(product, final_url, "marketplace-public-page")
+            if observation and (observation["marketplace"], observation["external_id"]) == (expected_marketplace, expected_id):
+                return observation, "structured_offer_verified"
+        return None, "no_verified_structured_offer"
+    except Exception as exc:
+        return None, "page_unavailable:" + type(exc).__name__
 
 
 def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]:
@@ -104,6 +130,9 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
         price = parse_brl_price(price_text) if re.search(r"R\$\s*\d", price_text, re.I) else None
         ranking = score_lead(title_text + " " + snippet, "tavily-search", price)
         lead_id = hashlib.sha256(normalized_url.encode("utf-8")).hexdigest()
+        structured_observation, page_validation = inspect_product_page(
+            url, marketplace, external_id, timeout=min(timeout, 8)
+        )
         candidates.append({
             "lead_id": lead_id,
             "title": title_text[:500],
@@ -128,6 +157,8 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
                 "match_assessment": assess_marketplace_candidate(title, title_text),
             },
             "match_assessment": assess_marketplace_candidate(title, title_text),
+            "page_validation": page_validation,
+            "structured_observation": structured_observation,
             "note": "Resultado indexado por busca externa Tavily. A avaliação textual é apenas triagem; confirmar variante, preço, vendedor, disponibilidade e destino antes de cadastrar.",
         })
     return candidates
