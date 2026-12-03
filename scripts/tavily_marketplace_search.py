@@ -117,6 +117,7 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
         identity = marketplace_identity(url, {})
         if not identity or identity[0] != marketplace or not identity[1]:
             continue
+        external_marketplace, external_id = identity
         if re.search(r"\b(?:seguranca|security|captcha|robot|resultado da busca|navegador|browser|verifique|humano|human)\b", normalize_title(title_text), re.I) or "nao e mais aceito" in normalize_title(title_text):
             continue
         product_key = (marketplace, external_id)
@@ -131,7 +132,6 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
         seen.add(normalized_url)
         url = normalized_url
         snippet = str(item.get("content") or "")[:1500]
-        external_marketplace, external_id = identity
         # Snippets sem marcador explícito de Real podem conter dimensões,
         # parcelas ou valores de outra moeda. Não inferir preço nesses casos.
         price_text = " ".join((title_text, snippet))
