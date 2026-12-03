@@ -29,6 +29,14 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
             build_query("Air Fryer elétrica WAP Barbecue Heat 8 em 1 digital WC AB1030 (220V)"),
             "Air Fryer WAP AB1030",
         )
+        self.assertEqual(
+            build_query("JBL Quantum 100M2 Fone de Ouvido Gamer com Fio e Microfone Removível Preto"),
+            "Fone JBL Quantum 100M2",
+        )
+        self.assertEqual(
+            build_query("Notebook Lenovo IdeaPad 3 15IAU7 8GB RAM 256GB SSD"),
+            "Notebook Lenovo IdeaPad 15IAU7",
+        )
 
     def test_requires_provider_key(self):
         with self.assertRaisesRegex(ValueError, "SERPAPI_API_KEY"):

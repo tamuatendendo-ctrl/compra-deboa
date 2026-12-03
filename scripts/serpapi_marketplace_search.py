@@ -56,7 +56,7 @@ def build_query(title: str) -> str:
         "microondas", "ventilador", "aspirador", "lixadeira", "bicicleta",
     )
     category = [token for token in tokens if token in category_terms][:2]
-    families = {"galaxy", "thinkpad", "ideapad", "vivobook", "zenbook", "macbook", "nitro", "tuf", "pavilion", "victus", "legion", "surface", "xps"}
+    families = {"galaxy", "thinkpad", "ideapad", "vivobook", "zenbook", "macbook", "nitro", "tuf", "pavilion", "victus", "legion", "surface", "xps", "quantum", "tune"}
     family = [token for token in tokens if token in families][:2]
     if brand and model_codes:
         focused = list(dict.fromkeys(
