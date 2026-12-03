@@ -183,3 +183,6 @@ A normalização e a validação conservadora de preços estão cobertas por tes
 
 
 A última correção do teste de timestamps usa uma referência relativa ao relógio do runner, evitando falsos resultados por datas fixas.
+
+
+Os resultados de marketplace também recebem uma triagem textual conservadora de relevância. Ela compara tokens distintivos e especificações explícitas, sinaliza conflitos de tensão/capacidade e nunca marca um anúncio como correspondência confirmada; todos permanecem candidatos sujeitos a conferência.
