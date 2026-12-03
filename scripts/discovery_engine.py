@@ -75,8 +75,13 @@ def normalize_text(value):
 def classify_category(value):
     normalized = normalize_text(value)
     for category, terms in CATEGORY_TERMS.items():
-        if any(normalize_text(term) in normalized for term in terms):
-            return category
+        for term in terms:
+            normalized_term = normalize_text(term)
+            # Termos curtos como "tv" precisam respeitar limites de palavra;
+            # evita classificar códigos como CUPOM5000TVSSG como eletrodoméstico.
+            if (re.search(r"\\b" + re.escape(normalized_term) + r"\\b", normalized)
+                    if len(normalized_term) <= 2 else normalized_term in normalized):
+                return category
     return "outros"
 
 
@@ -164,9 +169,16 @@ def has_specific_product_identity(title):
 
 
 def is_product_promotion_candidate(title, description="", source_is_deal_feed=False):
-    """Exige categoria e identidade; feed dedicado a ofertas pode fornecer o sinal promocional."""
+    """Exige produto físico identificável; cupons genéricos não viram leads de produto."""
     title_text = normalize_text(title)
     description_text = normalize_text(description)
+    combined_text = title_text + " " + description_text
+    coupon_only = (
+        "cupom mercado livre" in title_text
+        and re.search(r"\\boff\\s+em\\s+itens?\\s+selecionados\\b", combined_text)
+    ) or re.search(r"\\b(?:voucher|vale presente|cashback)\\b", title_text)
+    if coupon_only:
+        return False
     category = classify_category(title_text)
     has_deal_signal = source_is_deal_feed or any(normalize_text(term) in title_text for term in DEAL_TERMS)
     has_editorial_signal = is_editorial_content(title, description)
