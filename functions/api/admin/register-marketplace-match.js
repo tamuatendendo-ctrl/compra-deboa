@@ -1,15 +1,23 @@
+import { adminHostAllowed } from "./_access.js";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 const M={
  amazon:{hosts:["amazon.com.br","www.amazon.com.br"],re:/\/(?:dp|gp\/product)\/([A-Z0-9]{10})(?:[/?]|$)/i},
  "mercado-livre":{hosts:["mercadolivre.com.br","www.mercadolivre.com.br","produto.mercadolivre.com.br"],re:/(?:^|[/_-])(MLB-?\d{6,})(?:[/?._-]|$)/i},
  shopee:{hosts:["shopee.com.br","www.shopee.com.br"],re:/(?:\/product\/\d+\/(\d+)|-i\.\d+\.(\d+))(?:[/?]|$)/i}
 };
-function preview(r){try{let h=new URL(r.url).hostname;return h.endsWith(".compra-deboa.pages.dev")&&h!=="compra-deboa.pages.dev"}catch{return false}}
+function preview(request, env) {
+  try {
+    const hostname = new URL(request.url).hostname.toLowerCase();
+    const isPreview = hostname.endsWith(".compra-deboa.pages.dev") && hostname !== "compra-deboa.pages.dev";
+    const isProduction = hostname === "compradeboa.com" && env?.GARIMPEIRO_PRODUCTION_ENABLED === "true";
+    return isPreview || isProduction;
+  } catch { return false; }
+}
 function auth(r,e){return Boolean(e.ADMIN_TOKEN)&&r.headers.get("authorization")===`Bearer ${e.ADMIN_TOKEN}`}
 function idFrom(m,v){try{let u=new URL(v),c=M[m];if(u.protocol!=="https:"||!c?.hosts.includes(u.hostname.toLowerCase()))return null;let x=decodeURIComponent(u.pathname).match(c.re);if(!x)return null;let id=m==="shopee"?(x[1]||x[2]):x[1];return m==="mercado-livre"?id.toUpperCase().replace("-",""):id.toUpperCase()}catch{return null}}
 function affiliateAllowed(m,v){try{let u=new URL(v);if(u.protocol!=="https:")return false;let h={amazon:["link.amazon","amzn.to","amazon.com.br","www.amazon.com.br"],"mercado-livre":["meli.la","mercadolivre.com.br","www.mercadolivre.com.br","produto.mercadolivre.com.br"],shopee:["s.shopee.com.br","shopee.com.br","www.shopee.com.br"]};return h[m]?.includes(u.hostname.toLowerCase())||false}catch{return false}}
 export async function onRequestPost({request,env}){
- if(!preview(request))return json({error:"preview_only"},403);if(!auth(request,env))return json({error:"unauthorized"},401);if(!env.DB)return json({error:"database_unavailable"},503);
+ if(!adminHostAllowed(request,env))return json({error:"preview_only"},403);if(!auth(request,env))return json({error:"unauthorized"},401);if(!env.DB)return json({error:"database_unavailable"},503);
  let b;try{b=await request.json()}catch{return json({error:"invalid_json"},400)}
  let m=String(b.marketplace||""),ownerConfirmed=b.affiliate_owner_confirmed===true,title=String(b.title||"").trim(),eid=String(b.external_id||"").trim().toUpperCase(),purl=String(b.product_url||""),imageUrl=String(b.image_url||""),aurl=String(b.affiliate_url||""),seller=String(b.seller||"").trim(),price=Number(String(b.current_price||"").replace(",",".")),originalPrice=Number(String(b.original_price||"").replace(",",".")),ship=Number(String(b.shipping_price||"0").replace(",","."));
  if(!M[m])return json({error:"invalid_marketplace"},400);if(title.length<4||title.length>300)return json({error:"invalid_title"},400);if(!eid||eid.length>80||idFrom(m,purl)!==eid)return json({error:"product_url_id_mismatch"},400);if(!affiliateAllowed(m,aurl))return json({error:"affiliate_url_host_not_allowed"},400);if(!ownerConfirmed)return json({error:"affiliate_owner_confirmation_required"},400);if(!Number.isFinite(price)||price<=0||!Number.isFinite(originalPrice)||originalPrice<=price||!Number.isFinite(ship)||ship<0)return json({error:"invalid_price_or_reference_price"},400);if(seller.length>160)return json({error:"invalid_seller"},400);if(imageUrl){try{const image=new URL(imageUrl);if(image.protocol!=="https:"||image.username||image.password||imageUrl.length>2048)return json({error:"invalid_image_url"},400)}catch{return json({error:"invalid_image_url"},400)}}
