@@ -8,6 +8,34 @@ from lead_deduplication import find_duplicate_lead_candidates, annotate_duplicat
 from gatry_collector import collect_gatry
 
 
+def integrate_marketplace_observations(result, leads):
+    """Promove somente ofertas estruturadas BRL/em estoque, mantendo lead e observação separados."""
+    known = {(item.get("marketplace"), item.get("external_id")) for item in result.observations}
+    for lead in leads:
+        observation = lead.pop("structured_observation", None)
+        if not isinstance(observation, dict):
+            continue
+        key = (observation.get("marketplace"), observation.get("external_id"))
+        if not all(key) or key in known:
+            continue
+        known.add(key)
+        result.observations.append(observation)
+        lead["status"] = "structured_product_found"
+        lead["detected_price"] = observation.get("price")
+        product = lead.get("product") if isinstance(lead.get("product"), dict) else {}
+        product.update({
+            "marketplace": observation.get("marketplace"),
+            "external_id": observation.get("external_id"),
+            "title": observation.get("title"),
+            "product_url": observation.get("product_url"),
+            "price": observation.get("price"),
+            "availability": observation.get("availability"),
+            "identity_basis": "marketplace_id",
+        })
+        lead["product"] = product
+    return leads
+
+
 def preserve_marketplace_hints(leads):
     """Guarda a pista da fonte no JSON do lead sem declará-la como match."""
     for lead in leads:
@@ -58,6 +86,7 @@ def main(argv=None):
         web_search_leads = []
         web_search_provider = None
         web_search_status = {"status": "not_configured", "queries": 0, "results": 0}
+    integrate_marketplace_observations(result, web_search_leads)
     known.update(x.get("lead_id") for x in result.leads)
     result.leads.extend(x for x in web_search_leads if x.get("lead_id") not in known)
 
