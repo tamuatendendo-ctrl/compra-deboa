@@ -273,7 +273,22 @@ def parse_brl_price(value):
     # capacidade e especificações. Quando há preço antigo e atual, o último
     # valor monetário é o preço anunciado após o "por".
     currency_matches = list(CURRENCY_PRICE_RE.finditer(text))
-    raw = currency_matches[-1].group(1) if currency_matches else None
+    valid_currency_matches = []
+    for match in currency_matches:
+        before = text[max(0, match.start() - 18):match.start()]
+        after = text[match.end():match.end() + 55]
+        # Parcelas não são preço total do produto.
+        if re.search(r"\b\d+\s*x\s*$", before, re.I):
+            continue
+        # Desconto no frete/cupom não é preço do item.
+        if re.match(r"\s*(?:de\s+)?desconto\s+no\s+frete", after, re.I):
+            continue
+        if re.search(r"\b(?:frete|envio)\b", before[-35:], re.I):
+            continue
+        valid_currency_matches.append(match)
+    raw = valid_currency_matches[-1].group(1) if valid_currency_matches else None
+    if currency_matches and not valid_currency_matches:
+        return None
 
     if raw is None:
         # Fallback conservador: valores decimais ou com separador de milhar.
