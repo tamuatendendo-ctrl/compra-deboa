@@ -1,4 +1,4 @@
-name: Garimpeiro discovery (preview only)
+name: Garimpeiro - descoberta e ingestão
 on:
   workflow_dispatch:
   push:
@@ -51,7 +51,7 @@ jobs:
           SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
         run: python scripts/discover_offers.py --output-dir artifacts/discovery --max-entries 40
-      - name: Ingest normalized observations into Preview
+      - name: Ingest normalized observations into selected environment
         env:
           GARIMPEIRO_API_URL: ${{ secrets.GARIMPEIRO_API_URL }}
           GARIMPEIRO_ADMIN_TOKEN: ${{ secrets.GARIMPEIRO_ADMIN_TOKEN }}
@@ -64,9 +64,9 @@ jobs:
               echo "Nenhuma observação estruturada nesta execução."
             fi
           else
-            echo "Secrets do Preview ausentes; leads serão apenas arquivados."
+            echo "GARIMPEIRO_API_URL/Admin token ausentes; leads serão apenas arquivados."
           fi
-      - name: Persist discovered leads in Preview
+      - name: Persist discovered leads in selected environment
         env:
           GARIMPEIRO_API_URL: ${{ secrets.GARIMPEIRO_API_URL }}
           GARIMPEIRO_ADMIN_TOKEN: ${{ secrets.GARIMPEIRO_ADMIN_TOKEN }}
@@ -77,9 +77,10 @@ jobs:
               python scripts/ingest_leads.py --input artifacts/discovery/leads.json
             fi
           else
-            echo "Secrets do Preview ausentes; leads serão mantidos somente no artifact desta execução."
+            echo "GARIMPEIRO_API_URL/Admin token ausentes; leads serão mantidos somente no artifact desta execução."
           fi
-      - name: Smoke test administrativo do Preview (somente GET)
+      - name: Smoke test administrativo do branch Preview (somente GET)
+        if: github.ref == 'refs/heads/feature/garimpeiro-foundation' && github.event_name != 'schedule'
         env:
           GARIMPEIRO_ADMIN_TOKEN: ${{ secrets.GARIMPEIRO_ADMIN_TOKEN }}
         run: |
@@ -105,4 +106,4 @@ jobs:
           path: artifacts/discovery/
           if-no-files-found: error
           retention-days: 14
-# workflow_dispatch is manual-only on the default branch; development preview is triggered by push to this feature branch.
+# Scheduled runs use GARIMPEIRO_API_URL (Preview or production); feature-branch pushes also run a read-only Preview smoke test.
