@@ -101,6 +101,29 @@ test("marketplace match registers product, pending affiliate link and price obse
   assert.ok(calls.some(call => call.sql.includes("INSERT INTO price_observations")));
 });
 
+test("Mercado Livre registration keeps catalog ID separate from the selected listing ID", async () => {
+  const { db, calls } = makeDb();
+  const body = validBody({
+    marketplace: "mercado-livre",
+    title: "Notebook ASUS TUF Gamer A16 FA607NUQ RTX 4050 Ryzen 7 16GB 512GB",
+    external_id: "MLB73480457",
+    product_url: "https://www.mercadolivre.com.br/p/MLB73480457?pdp_filters=item_id%3AMLB6982689078&wid=MLB6982689078",
+    affiliate_url: "https://meli.la/1W8ZvLd",
+    current_price: "7506.28",
+    original_price: "8799.00",
+    shipping_price: "0.00",
+  });
+  const response = await onRequestPost({ request: request(body), env: { ADMIN_TOKEN: "secret", DB: db } });
+  assert.equal(response.status, 201);
+  const affiliateInsert = calls.find(call => call.kind === "run" && call.sql.includes("INSERT INTO affiliate_links"));
+  assert.ok(affiliateInsert);
+  assert.equal(affiliateInsert.values[2], "MLB6982689078");
+  const productInsert = calls.find(call => call.kind === "run" && call.sql.includes("INSERT INTO products"));
+  assert.ok(productInsert);
+  assert.equal(productInsert.values[1], "mercado-livre");
+  assert.equal(productInsert.values[2], "MLB73480457");
+});
+
 test("marketplace match is preview-only", async () => {
   const { db, calls } = makeDb();
   const response = await onRequestPost({
