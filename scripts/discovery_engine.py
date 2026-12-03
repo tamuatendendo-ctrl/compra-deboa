@@ -278,7 +278,7 @@ def parse_brl_price(value):
         before = text[max(0, match.start() - 18):match.start()]
         after = text[match.end():match.end() + 55]
         # Parcelas não são preço total do produto.
-        if re.search(r"\b\d+\s*x\s*$", before, re.I):
+        if re.search(r"\b\d+\s*x\s*(?:de\s*)?$", before, re.I):
             continue
         # Desconto no frete/cupom não é preço do item.
         if re.match(r"\s*(?:de\s+)?desconto\s+no\s+frete", after, re.I):
