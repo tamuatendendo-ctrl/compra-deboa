@@ -1,3 +1,4 @@
+import { adminTokenAuthorized } from "../../../lib/admin_auth.js";
 import { adminHostAllowed } from "../../../lib/admin_access.js";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 function previewOnly(request, env) {
@@ -8,7 +9,7 @@ function previewOnly(request, env) {
     return isPreview || isProduction;
   } catch { return false; }
 }
-function authorized(request,env){return Boolean(env.ADMIN_TOKEN)&&request.headers.get("authorization")==="Bearer "+env.ADMIN_TOKEN}
+function authorized(request,env){return adminTokenAuthorized(request,env)}
 const MARKETPLACES=["amazon","shopee","mercado-livre"];
 const USER_STATUSES=["searching","no_match","rejected"];
 export async function onRequestGet({request,env}){
