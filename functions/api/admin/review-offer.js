@@ -1,7 +1,8 @@
+import { adminTokenAuthorized } from "../../../lib/admin_auth.js";
 import { adminHostAllowed } from "../../../lib/admin_access.js";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 
-function auth(r,e){return Boolean(e.ADMIN_TOKEN)&&r.headers.get("authorization")===`Bearer ${e.ADMIN_TOKEN}`}
+function auth(r,e){return adminTokenAuthorized(r,e)}
 export async function onRequestPost({request,env}){
  if(!adminHostAllowed(request,env))return json({error:"preview_only"},403);
  if(!auth(request,env))return json({error:"unauthorized"},401);
