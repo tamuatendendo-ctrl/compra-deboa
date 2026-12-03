@@ -27,7 +27,7 @@ class GatryCollectorTests(unittest.TestCase):
         self.assertEqual(leads, [])
 
     def test_rejects_coupon_code_as_product_opportunity(self):
-        html = b"""<article><a href='/promocoes/abc/cupom-mercado-livre'>Cupom Mercado Livre CUPOM5000TVSSG: R$ 5000 OFF em itens selecionados</a><span>Use o código no carrinho</span></article>"""
+        html = b"""<article><a href='/promocoes/abc/cupom-mercado-livre'>Cupom Mercado Livre CUPOM5000TVSSG: R$ 5000 OFF em itens selecionados</a><span>Use o codigo no carrinho</span></article>"""
         with patch("gatry_collector.robots_allowed", return_value=True), patch("gatry_collector.safe_fetch", return_value=(html, "https://gatry.com/promocoes")):
             leads, errors = collect_gatry()
         self.assertEqual(errors, [])
