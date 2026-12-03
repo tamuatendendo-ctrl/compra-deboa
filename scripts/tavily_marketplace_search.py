@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from html.parser import HTMLParser
 import re
 import urllib.parse
 import urllib.request
@@ -39,6 +40,69 @@ def build_query(title: str) -> str:
     return clean
 
 
+class _ProductMetaParser(HTMLParser):
+    """Extrai somente metadados explícitos de preço, moeda, estoque e título."""
+    def __init__(self):
+        super().__init__()
+        self.values = {}
+        self.title_parts = []
+        self.in_title = False
+
+    def handle_starttag(self, tag, attrs):
+        attrs = {str(k).lower(): str(v or "").strip() for k, v in attrs}
+        if tag.lower() == "title":
+            self.in_title = True
+        if tag.lower() == "meta":
+            key = (attrs.get("property") or attrs.get("name") or attrs.get("itemprop") or "").lower()
+            value = attrs.get("content")
+            if key and value:
+                self.values[key] = value
+        if tag.lower() == "link" and attrs.get("itemprop", "").lower() == "availability":
+            if attrs.get("href"):
+                self.values["availability"] = attrs["href"]
+
+    def handle_endtag(self, tag):
+        if tag.lower() == "title":
+            self.in_title = False
+
+    def handle_data(self, data):
+        if self.in_title and data.strip():
+            self.title_parts.append(data.strip())
+
+
+def _meta_product_offer(html: str, url: str, marketplace: str, external_id: str, fallback_title: str):
+    parser = _ProductMetaParser()
+    try:
+        parser.feed(html)
+    except Exception:
+        return None
+    values = parser.values
+    price = next((values.get(key) for key in (
+        "product:price:amount", "og:price:amount", "price", "itemprop:price"
+    ) if values.get(key)), None)
+    currency = next((values.get(key) for key in (
+        "product:price:currency", "og:price:currency", "pricecurrency", "itemprop:pricecurrency"
+    ) if values.get(key)), "")
+    availability = next((values.get(key) for key in (
+        "product:availability", "og:availability", "availability", "itemprop:availability"
+    ) if values.get(key)), "")
+    availability_token = re.sub(r"[^a-z]", "", availability.lower().split("/")[-1])
+    if not price or currency.upper() != "BRL" or availability_token not in {"instock", "in"}:
+        return None
+    title = values.get("og:title") or values.get("twitter:title") or " ".join(parser.title_parts) or fallback_title
+    return {
+        "@type": "Product",
+        "name": title,
+        "url": url,
+        "offers": {
+            "price": price,
+            "priceCurrency": currency,
+            "availability": availability,
+            "url": url,
+        },
+    }
+
+
 def inspect_product_page(url: str, expected_marketplace: str, expected_id: str, timeout: int = 8):
     """Lê apenas página pública permitida por robots.txt; nunca contorna bloqueios."""
     parsed = urllib.parse.urlsplit(url)
@@ -60,6 +124,14 @@ def inspect_product_page(url: str, expected_marketplace: str, expected_id: str, 
             observation = product_observation(product, final_url, "marketplace-public-page")
             if observation and (observation["marketplace"], observation["external_id"]) == (expected_marketplace, expected_id):
                 return observation, "structured_offer_verified"
+        # Algumas páginas públicas não expõem JSON-LD, mas publicam metadados
+        # Open Graph/itemprop. Só aceitar quando preço, BRL e estoque aparecem
+        # explicitamente e o ID do produto continua coincidente.
+        meta_product = _meta_product_offer(html, final_url, expected_marketplace, expected_id, "")
+        if meta_product:
+            observation = product_observation(meta_product, final_url, "marketplace-public-meta")
+            if observation and (observation["marketplace"], observation["external_id"]) == (expected_marketplace, expected_id):
+                return observation, "meta_offer_verified"
         return None, "no_verified_structured_offer"
     except Exception as exc:
         return None, "page_unavailable:" + type(exc).__name__
