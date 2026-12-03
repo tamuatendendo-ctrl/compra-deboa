@@ -45,6 +45,14 @@ class MarketplaceCandidateMatchTests(unittest.TestCase):
         )
         self.assertNotEqual(result["status"], "variant_conflict")
 
+    def test_brand_conflict_rejects_similar_specs_from_another_brand(self):
+        result = assess_marketplace_candidate(
+            "Notebook ASUS TUF Gaming A16 FA607NUQ Ryzen 7 RTX 4050 16GB 512GB SSD 144Hz",
+            "Notebook HP Victus Ryzen 5 8645HS RTX 4050 16GB 512GB SSD 144Hz",
+        )
+        self.assertEqual(result["status"], "variant_conflict")
+        self.assertTrue(any(x["spec"] == "brand" for x in result["variant_conflicts"]))
+
     def test_unrelated_product_is_low_relevance(self):
         result = assess_marketplace_candidate(
             "Garrafa Squeeze Stitch Disney 670ML",
