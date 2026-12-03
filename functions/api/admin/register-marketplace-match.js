@@ -1,3 +1,4 @@
+import { adminTokenAuthorized } from "../../../lib/admin_auth.js";
 import { adminHostAllowed } from "../../../lib/admin_access.js";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 const M={
@@ -13,7 +14,7 @@ function preview(request, env) {
     return isPreview || isProduction;
   } catch { return false; }
 }
-function auth(r,e){return Boolean(e.ADMIN_TOKEN)&&r.headers.get("authorization")===`Bearer ${e.ADMIN_TOKEN}`}
+function auth(r,e){return adminTokenAuthorized(r,e)}
 function idFrom(m,v){try{let u=new URL(v),c=M[m];if(u.protocol!=="https:"||!c?.hosts.includes(u.hostname.toLowerCase()))return null;let x=decodeURIComponent(u.pathname).match(c.re);if(!x)return null;let id=m==="shopee"?(x[1]||x[2]):x[1];return m==="mercado-livre"?id.toUpperCase().replace("-",""):id.toUpperCase()}catch{return null}}
 function affiliateExternalId(m,v,catalogId){try{if(m!=="mercado-livre")return catalogId;const u=new URL(v);const filters=u.searchParams.get("pdp_filters")||"";const match=filters.match(/item_id:?\s*(MLB-?\d{6,})/i);const candidate=(match?.[1]||u.searchParams.get("wid")||"").toUpperCase().replace("-","");return /^MLB\d{6,}$/.test(candidate)?candidate:catalogId}catch{return catalogId}}
 function affiliateAllowed(m,v){try{let u=new URL(v);if(u.protocol!=="https:")return false;let h={amazon:["link.amazon","amzn.to","amazon.com.br","www.amazon.com.br"],"mercado-livre":["meli.la","mercadolivre.com.br","www.mercadolivre.com.br","produto.mercadolivre.com.br"],shopee:["s.shopee.com.br","shopee.com.br","www.shopee.com.br"]};return h[m]?.includes(u.hostname.toLowerCase())||false}catch{return false}}
