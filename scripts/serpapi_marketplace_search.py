@@ -86,6 +86,146 @@ def _shopping_price(item: dict) -> float | None:
     return None
 
 
+
+def _serpapi_json(params: dict, api_key: str, timeout: int) -> dict:
+    query = {**params, "api_key": api_key.strip()}
+    request = urllib.request.Request(
+        "https://serpapi.com/search.json?" + urllib.parse.urlencode(query),
+        headers={"Accept": "application/json", "User-Agent": "CompraDeBoa-Garimpeiro/1.0"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = json.loads(response.read(2_000_000).decode("utf-8"))
+    except HTTPError as exc:
+        if exc.code == 429:
+            raise RuntimeError("Limite de consultas do provedor atingido") from exc
+        raise RuntimeError(f"Provedor de busca retornou HTTP {exc.code}") from exc
+    except (URLError, TimeoutError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise RuntimeError(f"Falha ao consultar provedor de busca: {type(exc).__name__}") from exc
+    if not isinstance(payload, dict) or payload.get("error"):
+        message = str(payload.get("error") or "resposta inválida do provedor") if isinstance(payload, dict) else "resposta inválida do provedor"
+        raise RuntimeError(message[:180])
+    return payload
+
+
+def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: str, timeout: int, stats: dict) -> list[dict]:
+    """Resolve lojas para um único resultado Shopping; nunca percorre mais de um produto."""
+    page_token = str(shopping_item.get("immersive_product_page_token") or "").strip()
+    product_id = str(shopping_item.get("product_id") or "").strip()
+    if page_token:
+        params = {"engine": "google_product", "page_token": page_token, "gl": "br", "hl": "pt"}
+        stats["product_details_identifier"] = "page_token"
+    elif product_id:
+        params = {"engine": "google_product", "product_id": product_id, "offer_view": "true", "gl": "br", "hl": "pt"}
+        stats["product_details_identifier"] = "product_id"
+    else:
+        stats.update({
+            "product_details_status": "skipped_missing_product_identifier",
+            "product_details_raw_stores": 0,
+            "product_details_accepted_stores": 0,
+            "product_details_rejected_stores": {},
+            "product_details_store_hosts_seen": {},
+        })
+        return []
+
+    stats["product_details_queries"] = 1
+    stats["product_details_status"] = "requested"
+    stats["product_details_raw_stores"] = 0
+    stats["product_details_accepted_stores"] = 0
+    stats["product_details_rejected_stores"] = {}
+    stats["product_details_store_hosts_seen"] = {}
+    try:
+        payload = _serpapi_json(params, api_key, timeout)
+    except Exception as exc:
+        stats["product_details_status"] = "error"
+        stats["product_details_error"] = str(exc)[:180]
+        return []
+
+    product = payload.get("product_results") if isinstance(payload.get("product_results"), dict) else {}
+    product_title = str(product.get("title") or shopping_item.get("title") or source_title).strip()
+    stores = product.get("stores") if isinstance(product.get("stores"), list) else []
+    stats["product_details_raw_stores"] = len(stores)
+    candidates = []
+    seen = set()
+    for store in stores:
+        if not isinstance(store, dict):
+            stats["product_details_rejected_stores"]["invalid_record"] = stats["product_details_rejected_stores"].get("invalid_record", 0) + 1
+            continue
+        raw_url = str(store.get("link") or "").strip()
+        parsed_raw = urllib.parse.urlsplit(raw_url) if raw_url else None
+        raw_host = (parsed_raw.hostname or "<invalid>").lower() if parsed_raw else "<missing>"
+        hosts = stats["product_details_store_hosts_seen"]
+        hosts[raw_host] = hosts.get(raw_host, 0) + 1
+        url = _safe_marketplace_url(raw_url) if raw_url else None
+        if not url:
+            reason = "non_marketplace_or_unsafe_url"
+            stats["product_details_rejected_stores"][reason] = stats["product_details_rejected_stores"].get(reason, 0) + 1
+            continue
+        parsed = urllib.parse.urlsplit(url)
+        marketplace = _marketplace_for_host(parsed.hostname or "")
+        identity = marketplace_identity(url, {})
+        if not marketplace or not identity or identity[0] != marketplace or not identity[1]:
+            reason = "invalid_marketplace_identity"
+            stats["product_details_rejected_stores"][reason] = stats["product_details_rejected_stores"].get(reason, 0) + 1
+            continue
+        store_title = str(store.get("title") or product_title).strip()
+        assessment = assess_marketplace_candidate(source_title, store_title)
+        if assessment.get("status") in {"variant_conflict", "low_relevance"} or int(assessment.get("score") or 0) < 35:
+            reason = assessment.get("status") or "low_relevance"
+            stats["product_details_rejected_stores"][reason] = stats["product_details_rejected_stores"].get(reason, 0) + 1
+            continue
+        canonical = canonical_url(url)
+        if canonical in seen:
+            stats["product_details_rejected_stores"]["duplicate"] = stats["product_details_rejected_stores"].get("duplicate", 0) + 1
+            continue
+        seen.add(canonical)
+        seller = str(store.get("name") or "").strip()[:160] or None
+        price = _shopping_price(store)
+        details = store.get("details_and_offers") if isinstance(store.get("details_and_offers"), list) else []
+        details_text = " | ".join(str(x) for x in details if x)[:1000]
+        availability = None
+        if re.search(r"\b(?:em estoque|disponivel|in stock|available)\b", details_text, re.I):
+            availability = "available"
+        elif re.search(r"\b(?:esgotado|indisponivel|out of stock|unavailable)\b", details_text, re.I):
+            availability = "unavailable"
+        lead_id = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        ranking = score_lead(source_title + " " + store_title + " " + details_text, "serpapi-google-product", price)
+        external_marketplace, external_id = identity
+        candidates.append({
+            "lead_id": lead_id,
+            "title": store_title[:500],
+            "description": " | ".join(x for x in (seller, details_text) if x)[:1500],
+            "url": url,
+            "source": "serpapi-google-product",
+            "domain": (parsed.hostname or "").lower(),
+            "detected_price": price,
+            "published_at": None,
+            "category": classify_category(store_title),
+            "discovery_score": ranking["score"],
+            "signals": ranking["signals"],
+            "age_hours": None,
+            "status": "search_result_candidate",
+            "marketplace_hint": marketplace,
+            "match_assessment": assessment,
+            "product": {
+                "marketplace": marketplace,
+                "external_id": external_id,
+                "title": store_title[:500],
+                "product_url": url,
+                "identity_basis": "marketplace_id",
+                "match_assessment": assessment,
+                "seller": seller,
+                "price_evidence": "google_product_explicit_brl" if price is not None else None,
+                "availability": availability,
+                "availability_evidence": details_text or None,
+                "shipping": str(store.get("shipping") or "").strip()[:250] or None,
+            },
+            "note": "Oferta localizada no Google Product. Confirmar manualmente identidade, variante, preço final, frete e estoque no marketplace antes de qualquer aprovação.",
+        })
+        stats["product_details_accepted_stores"] += 1
+    stats["product_details_status"] = "ok" if candidates else "no_eligible_marketplace_stores"
+    return candidates
+
 def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: dict | None = None) -> list[dict]:
     """Executa uma consulta Google Shopping; aceita apenas links diretos dos 3 marketplaces."""
     if not api_key or not api_key.strip():
@@ -126,6 +266,9 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
         "marketplace_hosts_seen": {},
         "url_hosts_by_field": {},
         "source_labels_seen": {},
+        "product_details_queries": 0,
+        "total_serpapi_queries": 1,
+        "product_details_status": "not_attempted",
     })
     for item in shopping_results:
         if not isinstance(item, dict):
@@ -201,6 +344,21 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
             "note": "Resultado do Google Shopping via SerpApi. Confirmar modelo, variante, vendedor, preço atual, frete e disponibilidade antes de cadastrar.",
         })
         stats["accepted_marketplace_results"] += 1
+
+    # Google Shopping product_link costuma apontar para o Google. Se nenhum
+    # marketplace direto foi aceito, resolve no máximo um produto via Google Product.
+    if stats["accepted_marketplace_results"] == 0:
+        detail_item = next((
+            item for item in shopping_results
+            if isinstance(item, dict) and (
+                str(item.get("immersive_product_page_token") or "").strip()
+                or str(item.get("product_id") or "").strip()
+            )
+        ), None)
+        if detail_item is not None:
+            detail_candidates = _product_detail_candidates(title, detail_item, api_key, timeout, stats)
+            candidates.extend(detail_candidates)
+    stats["total_serpapi_queries"] = 1 + int(stats.get("product_details_queries") or 0)
     return candidates
 
 
@@ -229,7 +387,8 @@ def discover_one_rotating(leads: list[dict], api_key: str, rotation_seed: int = 
         diagnostics = {}
         results = search_candidates(lead["title"], api_key, diagnostics=diagnostics)
         return results, {
-            "status": "ok", "queries": 1, "provider": "serpapi_google_shopping",
+            "status": "ok", "queries": int(diagnostics.get("total_serpapi_queries") or 1),
+            "provider": "serpapi_google_shopping_plus_product" if diagnostics.get("product_details_queries") else "serpapi_google_shopping",
             "diagnostics": diagnostics,
             "source_lead_id": lead.get("lead_id"), "source_lead_title": lead.get("title"),
             "eligible_leads": len(eligible), "qualified_leads": len(pool), "results": len(results),

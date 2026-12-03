@@ -158,5 +158,125 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(status["source_lead_id"], "b")
 
 
+    def test_resolves_google_shopping_product_to_allowlisted_marketplace_stores_with_one_detail_query(self):
+        shopping_payload = {
+            "shopping_results": [{
+                "title": "Notebook Lenovo IdeaPad 3 15IAU7 8GB RAM 256GB SSD",
+                "product_link": "https://www.google.com/shopping/product/123",
+                "product_id": "123456789",
+                "source": "Google Shopping",
+            }]
+        }
+        product_payload = {
+            "product_results": {
+                "title": "Notebook Lenovo IdeaPad 3 15IAU7 8GB RAM 256GB SSD",
+                "stores": [
+                    {
+                        "name": "Amazon.com.br",
+                        "title": "Notebook Lenovo IdeaPad 3 15IAU7 8GB RAM 256GB SSD",
+                        "link": "https://www.amazon.com.br/dp/B0ABCDE123",
+                        "price": "R$ 2.499,90",
+                        "details_and_offers": ["Em estoque", "Entrega grátis"],
+                    },
+                    {
+                        "name": "Shopee",
+                        "title": "Notebook Lenovo IdeaPad 3 15IAU7 8GB RAM 256GB SSD",
+                        "link": "https://shopee.com.br/Notebook-i.12345.987654321",
+                        "price": "R$ 2.399,90",
+                        "details_and_offers": ["In stock"],
+                    },
+                    {
+                        "name": "Loja falsa",
+                        "title": "Notebook Lenovo IdeaPad 3",
+                        "link": "https://evil.example/product/1",
+                        "price": "R$ 1,00",
+                    },
+                    {
+                        "name": "Mercado Livre",
+                        "title": "Notebook Lenovo IdeaPad 3 15IAU7 8GB RAM 512GB SSD",
+                        "link": "https://produto.mercadolivre.com.br/MLB-1234567890-notebook-lenovo",
+                        "price": "R$ 2.599,00",
+                    },
+                ],
+            }
+        }
+        responses = []
+        for payload in (shopping_payload, product_payload):
+            response = MagicMock()
+            response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+            responses.append(response)
+        diagnostics = {}
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", side_effect=responses) as open_url:
+            results = search_candidates("Notebook Lenovo IdeaPad 3 15IAU7 8GB RAM 256GB SSD", "test-key", diagnostics=diagnostics)
+        self.assertEqual(open_url.call_count, 2)
+        detail_query = parse_qs(urlsplit(open_url.call_args_list[1].args[0].full_url).query)
+        self.assertEqual(detail_query["engine"], ["google_product"])
+        self.assertEqual(detail_query["product_id"], ["123456789"])
+        self.assertEqual(detail_query["offer_view"], ["true"])
+        self.assertEqual(len(results), 2)
+        self.assertEqual({item["marketplace_hint"] for item in results}, {"amazon", "shopee"})
+        self.assertEqual(results[0]["product"]["seller"], "Amazon.com.br")
+        self.assertEqual(results[0]["detected_price"], 2499.90)
+        self.assertEqual(results[0]["product"]["availability"], "available")
+        self.assertEqual(diagnostics["product_details_queries"], 1)
+        self.assertEqual(diagnostics["total_serpapi_queries"], 2)
+        self.assertEqual(diagnostics["product_details_accepted_stores"], 2)
+        self.assertEqual(diagnostics["product_details_rejected_stores"]["non_marketplace_or_unsafe_url"], 1)
+        self.assertEqual(diagnostics["product_details_rejected_stores"]["variant_conflict"], 1)
+
+    def test_prefers_exact_page_token_and_only_resolves_one_shopping_product(self):
+        shopping_payload = {"shopping_results": [
+            {"title": "Notebook Lenovo IdeaPad 3 15IAU7", "immersive_product_page_token": "exact-token", "product_id": "111"},
+            {"title": "Notebook Lenovo IdeaPad 5 15IAL7", "product_id": "222"},
+        ]}
+        product_payload = {"product_results": {"title": "Notebook Lenovo IdeaPad 3 15IAU7", "stores": []}}
+        responses = []
+        for payload in (shopping_payload, product_payload):
+            response = MagicMock()
+            response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+            responses.append(response)
+        diagnostics = {}
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", side_effect=responses) as open_url:
+            search_candidates("Notebook Lenovo IdeaPad 3 15IAU7", "test-key", diagnostics=diagnostics)
+        self.assertEqual(open_url.call_count, 2)
+        query = parse_qs(urlsplit(open_url.call_args_list[1].args[0].full_url).query)
+        self.assertEqual(query["page_token"], ["exact-token"])
+        self.assertNotIn("product_id", query)
+        self.assertEqual(diagnostics["product_details_identifier"], "page_token")
+        self.assertEqual(diagnostics["total_serpapi_queries"], 2)
+
+    def test_skips_product_details_when_shopping_already_returns_marketplace_candidates(self):
+        shopping_payload = {"shopping_results": [{
+            "title": "Notebook Lenovo IdeaPad 3 15IAU7",
+            "product_link": "https://www.amazon.com.br/dp/B0ABCDE123",
+            "product_id": "123",
+        }]}
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(shopping_payload).encode()
+        diagnostics = {}
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", return_value=response) as open_url:
+            results = search_candidates("Notebook Lenovo IdeaPad 3 15IAU7", "test-key", diagnostics=diagnostics)
+        self.assertEqual(open_url.call_count, 1)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(diagnostics["total_serpapi_queries"], 1)
+        self.assertEqual(diagnostics["product_details_queries"], 0)
+
+    def test_product_details_failure_is_non_fatal_and_counted(self):
+        shopping_payload = {"shopping_results": [{
+            "title": "Notebook Lenovo IdeaPad 3 15IAU7",
+            "product_link": "https://www.google.com/shopping/product/123",
+            "product_id": "123",
+        }]}
+        shopping_response = MagicMock()
+        shopping_response.__enter__.return_value.read.return_value = json.dumps(shopping_payload).encode()
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", side_effect=[shopping_response, RuntimeError("temporary failure")]) as open_url:
+            diagnostics = {}
+            results = search_candidates("Notebook Lenovo IdeaPad 3 15IAU7", "test-key", diagnostics=diagnostics)
+        self.assertEqual(results, [])
+        self.assertEqual(open_url.call_count, 2)
+        self.assertEqual(diagnostics["product_details_status"], "error")
+        self.assertEqual(diagnostics["total_serpapi_queries"], 2)
+
+
 if __name__ == "__main__":
     unittest.main()
