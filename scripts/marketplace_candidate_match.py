@@ -53,6 +53,12 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
     }
     if source_models and candidate_models and source_models.isdisjoint(candidate_models):
         conflicts.append({"spec": "model", "source": sorted(source_models), "candidate": sorted(candidate_models)})
+    color_tokens = {"preto", "preta", "branco", "branca", "azul", "vermelho", "vermelha", "verde", "prata", "grafite", "lilas", "creme", "rosa", "dourado", "dourada", "black", "white", "blue", "red", "green", "silver", "graphite", "lavender", "cream", "pink", "gold"}
+    source_colors = set(source_identity.get("variant_tokens") or []) & color_tokens
+    candidate_colors = set(candidate_identity.get("variant_tokens") or []) & color_tokens
+    missing_variant = bool(source_colors and not candidate_colors)
+    if source_colors and candidate_colors and source_colors.isdisjoint(candidate_colors):
+        conflicts.append({"spec": "color", "source": sorted(source_colors), "candidate": sorted(candidate_colors)})
     source_specs, candidate_specs = _specs(source_title), _specs(candidate_title)
     for unit, values in source_specs.items():
         other = candidate_specs.get(unit, [])
@@ -70,6 +76,8 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
 
     if conflicts:
         status = "variant_conflict"
+    elif missing_variant:
+        status = "manual_review"
     elif coverage >= 0.70 and len(matched) >= 2:
         status = "strong_candidate"
     elif coverage >= 0.35 and len(matched) >= 1:
