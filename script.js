@@ -169,12 +169,12 @@ async function loadPublishedOffers() {
       const store = item.marketplace || "shopee";
       if (existingKeys.has(productKey) || existingTitles.has(store + ":" + normalizedTitle)) return;
 
-      let affiliateUrl, imageUrl;
+      let affiliateUrl, imageUrl = null;
       try {
         affiliateUrl = new URL(item.affiliate_url);
-        imageUrl = new URL(item.image_url);
+        if (item.image_url) imageUrl = new URL(item.image_url);
       } catch (_) { return; }
-      if (affiliateUrl.protocol !== "https:" || imageUrl.protocol !== "https:") return;
+      if (affiliateUrl.protocol !== "https:" || (imageUrl && imageUrl.protocol !== "https:")) return;
 
       const currentPriceValue = Number(item.current_price);
       if (!Number.isFinite(currentPriceValue) || currentPriceValue <= 0) return;
@@ -193,13 +193,22 @@ async function loadPublishedOffers() {
       const imageArea = document.createElement("div");
       imageArea.className = "product-image-area";
       imageArea.setAttribute("aria-label", "Imagem de " + titleText);
-      const img = document.createElement("img");
-      img.className = "real-product-image";
-      img.src = imageUrl.href;
-      img.alt = titleText;
-      img.loading = "lazy";
-      img.decoding = "async";
-      imageArea.appendChild(img);
+      if (imageUrl) {
+        const img = document.createElement("img");
+        img.className = "real-product-image";
+        img.src = imageUrl.href;
+        img.alt = titleText;
+        img.loading = "lazy";
+        img.decoding = "async";
+        imageArea.appendChild(img);
+      } else {
+        const placeholder = document.createElement("div");
+        placeholder.className = "real-product-image";
+        placeholder.textContent = "Imagem indisponível";
+        placeholder.setAttribute("role", "img");
+        placeholder.setAttribute("aria-label", "Imagem indisponível para " + titleText);
+        imageArea.appendChild(placeholder);
+      }
 
       if (Number.isFinite(discountValue) && discountValue > 0) {
         const badge = document.createElement("span");
