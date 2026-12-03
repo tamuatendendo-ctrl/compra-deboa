@@ -363,7 +363,14 @@ def marketplace_identity(url, product):
         m = re.search(r"/(?:dp|gp/product)/([A-Z0-9]{10})(?:[/?]|$)", path, re.I)
         external_id = m.group(1).upper() if m else None
     elif market == "mercado-livre":
-        m = re.search(r"(MLB-?\d{6,})", path, re.I)
+        # Em URLs de catálogo do Mercado Livre, /p/MLB... identifica o catálogo,
+        # enquanto pdp_filters=item_id:MLB... identifica o anúncio/oferta exata.
+        query = urllib.parse.parse_qs(p.query)
+        filter_text = " ".join(query.get("pdp_filters", []))
+        item_match = re.search(r"(?:^|[|,:])item_id\s*:\s*(MLB-?\d{6,})", filter_text, re.I)
+        if not item_match:
+            item_match = re.search(r"(?:^|[?&])item_id=(MLB-?\d{6,})", p.query, re.I)
+        m = item_match or re.search(r"(MLB-?\d{6,})", path, re.I)
         external_id = m.group(1).replace("-", "").upper() if m else None
     else:
         m = re.search(r"-i\.\d+\.(\d+)(?:[/?]|$)", path) or re.search(r"/product/\d+/(\d+)(?:[/?]|$)", path)

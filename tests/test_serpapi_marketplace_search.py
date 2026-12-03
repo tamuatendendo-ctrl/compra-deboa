@@ -431,7 +431,7 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         }
         price, evidence = _shopping_price_details(item)
         self.assertEqual(price, 109.92)
-        self.assertEqual(evidence, "google_product_installment_total_brl")
+        self.assertEqual(evidence, "google_product_total_brl")
 
     def test_installment_price_without_total_uses_explicit_installment_math(self):
         item = {
@@ -453,6 +453,23 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         price, evidence = _shopping_price_details(item)
         self.assertEqual(price, 109.90)
         self.assertEqual(evidence, "google_product_explicit_brl")
+
+    def test_installment_total_is_preserved_separately_from_cash_price(self):
+        item = {
+            "price": "R$ 126,09",
+            "installments_description": "12x de R$ 126,09 (com juros)",
+            "monthly_payment_duration": 12,
+            "total": "R$ 1.194,99",
+        }
+        price, evidence = _shopping_price_details(item)
+        self.assertEqual(price, 1194.99)
+        self.assertEqual(evidence, "google_product_total_brl")
+        self.assertEqual(_installment_total(item), 1513.08)
+
+    def test_marketplace_identity_prefers_listing_item_id_over_catalog_id(self):
+        from discovery_engine import marketplace_identity
+        url = "https://www.mercadolivre.com.br/smart-tv-lg/p/MLB55927567?pdp_filters=item_id%3AMLB6224960422"
+        self.assertEqual(marketplace_identity(url, {}), ("mercado-livre", "MLB6224960422"))
 
     def test_rejects_marketplace_price_above_source_deal_and_keeps_installment_total(self):
         source_title = "Philco Secador de Cabelos PSA3250 Íons Tourmaline 2100W 127V"
@@ -494,7 +511,7 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
             results = search_candidates(source_title, "test-key", diagnostics=diagnostics, source_price=109.90)
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0]["detected_price"], 109.92)
-        self.assertEqual(results[0]["product"]["price_evidence"], "google_product_installment_total_brl")
+        self.assertEqual(results[0]["product"]["price_evidence"], "google_product_total_brl")
         self.assertEqual(results[0]["product"]["price_comparison"], "near_source_price")
         self.assertEqual(diagnostics["product_details_rejected_stores"]["price_above_source"], 1)
 

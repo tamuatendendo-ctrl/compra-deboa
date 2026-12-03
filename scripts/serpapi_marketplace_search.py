@@ -134,10 +134,23 @@ def _shopping_price_details(item: dict) -> tuple[float | None, str | None]:
         if abs(price - installment_amount) <= max(0.02, installment_amount * 0.01):
             total = _explicit_brl_price(item.get("total"))
             if total is not None:
-                return total, "google_product_installment_total_brl"
+                return total, "google_product_total_brl"
             return round(installment_amount * duration, 2), "google_product_calculated_installment_total_brl"
 
     return price, "google_product_explicit_brl" if price is not None else None
+
+
+def _installment_total(item: dict) -> float | None:
+    description = str(item.get("installments_description") or "")
+    amount_text = re.sub(r"^\s*\d+\s*x\s*(?:de\s*)?", "", description, flags=re.I)
+    amount = _explicit_brl_price(amount_text)
+    try:
+        duration = int(item.get("monthly_payment_duration") or 0)
+    except (TypeError, ValueError):
+        duration = 0
+    if amount is not None and duration > 1:
+        return round(amount * duration, 2)
+    return None
 
 
 def _shopping_price(item: dict) -> float | None:
@@ -303,7 +316,7 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
             continue
         price_comparison = None
         if comparable_source_price is not None and price is not None:
-            price_comparison = "below_source_price" if price <= comparable_source_price else "near_source_price"
+            price_comparison = "below_source_price" if price < comparable_source_price * 0.99 else "near_source_price"
         details = store.get("details_and_offers") if isinstance(store.get("details_and_offers"), list) else []
         details_text = " | ".join(str(x) for x in details if x)[:1000]
         availability = None
@@ -342,6 +355,7 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
                 "raw_price": str(store.get("price") or "")[:100] or None,
                 "installments_description": str(store.get("installments_description") or "")[:160] or None,
                 "monthly_payment_duration": store.get("monthly_payment_duration"),
+                "installment_total": _installment_total(store),
                 "total_price": str(store.get("total") or "")[:100] or None,
                 "source_price": comparable_source_price,
                 "price_comparison": price_comparison,
