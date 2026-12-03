@@ -1,8 +1,9 @@
 (() => {
   "use strict";
-  const previewHost = location.protocol === "https:" &&
-    location.hostname.endsWith(".compra-deboa.pages.dev") &&
-    location.hostname !== "compra-deboa.pages.dev";
+  const previewHost = location.protocol === "https:" && (
+    (location.hostname.endsWith(".compra-deboa.pages.dev") && location.hostname !== "compra-deboa.pages.dev") ||
+    location.hostname === "compradeboa.com"
+  );
   const $ = (id) => document.getElementById(id);
   let token = "";
   let leadCursor = null;
@@ -541,7 +542,7 @@
     finally { $("expire").disabled=false; }
   });
   if (previewHost) {
-    env.textContent="Ambiente Preview detectado. A sessão administrativa é protegida por cookie seguro e expira em até 7 dias.";
+    env.textContent=location.hostname==="compradeboa.com"?"Ambiente de produção. Acesso administrativo depende de GARIMPEIRO_PRODUCTION_ENABLED=true e D1 de produção.":"Ambiente Preview detectado. A sessão administrativa é protegida por cookie seguro e expira em até 7 dias.";
     fetch("/api/admin/session/status",{credentials:"same-origin",cache:"no-store"})
       .then(async response => {
         if(!response.ok) throw new Error("Sessão ausente ou expirada");
