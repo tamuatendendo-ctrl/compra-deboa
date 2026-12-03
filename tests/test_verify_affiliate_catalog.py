@@ -39,10 +39,9 @@ class VerifyAffiliateCatalogTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             verify_affiliate_catalog.main()
 
-    @patch.dict(os.environ, {"GARIMPEIRO_API_URL": "https://compradeboa.com", "GARIMPEIRO_ADMIN_TOKEN": "token"})
-    def test_rejects_production_domain(self):
-        with self.assertRaises(SystemExit):
-            verify_affiliate_catalog.main()
+    def test_accepts_production_domain_and_rejects_untrusted_host(self):
+        self.assertTrue(verify_affiliate_catalog.validate_api_url("https://compradeboa.com"))
+        self.assertFalse(verify_affiliate_catalog.validate_api_url("https://evil.example"))
 
 
 if __name__ == "__main__":
