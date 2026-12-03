@@ -1,15 +1,14 @@
-"""Busca assistida de anúncios indexados via SerpApi/Google; não acessa páginas dos marketplaces."""
+"""Descoberta de ofertas via Google Shopping/SerpApi; não usa APIs oficiais dos marketplaces."""
 from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 import urllib.parse
 import urllib.request
 from urllib.error import HTTPError, URLError
 
-from discovery_engine import canonical_url, classify_category, marketplace_identity, normalize_text, parse_brl_price, score_lead
+from discovery_engine import canonical_url, classify_category, marketplace_identity, parse_brl_price, score_lead
 from product_search_query import normalize_product_query
 from marketplace_candidate_match import assess_marketplace_candidate
 from product_identity import normalize_title
@@ -34,19 +33,43 @@ def build_query(title: str) -> str:
     clean = re.sub(r'["\\r\\n]+', " ", clean).strip()
     if len(clean) < 5:
         raise ValueError("Título insuficiente para pesquisa")
-    return f'{clean} (site:amazon.com.br OR site:shopee.com.br OR site:mercadolivre.com.br)'
+    return clean
+
+
+def _shopping_result_url(item: dict) -> str | None:
+    # product_link é o destino comercial; link pode ser um redirect interno do Google.
+    for key in ("product_link", "link"):
+        value = item.get(key)
+        parsed = urllib.parse.urlsplit(str(value or ""))
+        if parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password:
+            if _marketplace_for_host(parsed.hostname):
+                return str(value)
+    return None
+
+
+def _shopping_price(item: dict) -> float | None:
+    # Nunca inferir BRL de um número isolado: exige marcador explícito de moeda brasileira.
+    for key in ("price", "extracted_price"):
+        value = item.get(key)
+        if value is None:
+            continue
+        text = str(value)
+        if re.search(r"R\\$\\s*\\d", text, re.I):
+            parsed = parse_brl_price(text)
+            if parsed is not None:
+                return parsed
+    return None
 
 
 def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]:
-    """Executa uma busca por chamada; aceita somente resultados com URL direta de marketplace."""
+    """Executa uma consulta Google Shopping; aceita apenas links diretos dos 3 marketplaces."""
     if not api_key or not api_key.strip():
         raise ValueError("SERPAPI_API_KEY não configurada")
     params = urllib.parse.urlencode({
-        "engine": "google",
+        "engine": "google_shopping",
         "q": build_query(title),
         "gl": "br",
         "hl": "pt",
-        "num": "20",
         "api_key": api_key.strip(),
     })
     request = urllib.request.Request(
@@ -64,39 +87,43 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
         raise RuntimeError(f"Falha ao consultar provedor de busca: {type(exc).__name__}") from exc
 
     candidates, seen = [], set()
-    for item in payload.get("organic_results", []) if isinstance(payload, dict) else []:
+    shopping_results = payload.get("shopping_results", []) if isinstance(payload, dict) else []
+    for item in shopping_results:
         if not isinstance(item, dict):
             continue
-        url = item.get("link")
+        url = _shopping_result_url(item)
         title_text = str(item.get("title") or "").strip()
-        parsed = urllib.parse.urlsplit(url or "")
-        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        if not url or not title_text:
             continue
-        marketplace = _marketplace_for_host(parsed.hostname)
-        if not marketplace or not title_text:
-            continue
+        parsed = urllib.parse.urlsplit(url)
+        marketplace = _marketplace_for_host(parsed.hostname or "")
         identity = marketplace_identity(url, {})
-        if not identity or identity[0] != marketplace or not identity[1]:
+        if not marketplace or not identity or identity[0] != marketplace or not identity[1]:
             continue
-        if re.search(r"\b(?:seguranca|security|captcha|robot|resultado da busca|navegador|browser|verifique|humano|human)\b", normalize_title(title_text), re.I) or "nao e mais aceito" in normalize_title(title_text):
+        normalized_title = normalize_title(title_text)
+        if re.search(r"\\b(?:seguranca|security|captcha|robot|resultado da busca|navegador|browser|verifique|humano|human)\\b", normalized_title, re.I):
             continue
         normalized_url = canonical_url(url)
         if normalized_url in seen:
             continue
         seen.add(normalized_url)
-        snippet = str(item.get("snippet") or "")[:1500]
+        # Shopping fornece preço estruturado, mas só o tratamos como BRL se o retorno
+        # trouxer explicitamente R$. extracted_price numérico, isoladamente, não basta.
+        price = _shopping_price(item)
+        source = str(item.get("source") or "").strip()[:160]
+        snippet_parts = [str(item.get(k) or "") for k in ("snippet", "delivery", "second_hand_condition")]
+        snippet = " | ".join(part for part in snippet_parts if part)[:1500]
         external_marketplace, external_id = identity
-        price_text = " ".join((title_text, snippet))
-        price = parse_brl_price(price_text) if re.search(r"R\$\s*\d", price_text, re.I) else None
-        ranking = score_lead(title_text + " " + snippet, "serpapi-google", price)
+        ranking = score_lead(title_text + " " + snippet, "serpapi-google-shopping", price)
         lead_id = hashlib.sha256(normalized_url.encode("utf-8")).hexdigest()
+        assessment = assess_marketplace_candidate(title, title_text)
         candidates.append({
             "lead_id": lead_id,
             "title": title_text[:500],
-            "description": snippet,
+            "description": " | ".join(part for part in (source, snippet) if part)[:1500],
             "url": url,
-            "source": "serpapi-google",
-            "domain": parsed.hostname.lower(),
+            "source": "serpapi-google-shopping",
+            "domain": (parsed.hostname or "").lower(),
             "detected_price": price,
             "published_at": None,
             "category": classify_category(title_text),
@@ -105,38 +132,50 @@ def search_candidates(title: str, api_key: str, timeout: int = 20) -> list[dict]
             "age_hours": None,
             "status": "search_result_candidate",
             "marketplace_hint": marketplace,
-            "match_assessment": assess_marketplace_candidate(title, title_text),
+            "match_assessment": assessment,
             "product": {
                 "marketplace": marketplace,
                 "external_id": external_id,
                 "title": title_text[:500],
                 "product_url": url,
-                "identity_basis": "marketplace_id" if external_id else "url_without_confirmed_product_id",
-                "match_assessment": assess_marketplace_candidate(title, title_text),
+                "identity_basis": "marketplace_id",
+                "match_assessment": assessment,
+                "seller": source or None,
+                "price_evidence": "google_shopping_explicit_brl" if price is not None else None,
             },
-            "match_assessment": assess_marketplace_candidate(title, title_text),
-            "note": "Resultado indexado pelo Google via provedor externo. Confirmar variante, preço, vendedor, disponibilidade e destino antes de cadastrar.",
+            "note": "Resultado do Google Shopping via SerpApi. Confirmar modelo, variante, vendedor, preço atual, frete e disponibilidade antes de cadastrar.",
         })
     return candidates
 
 
 def discover_one_rotating(leads: list[dict], api_key: str, rotation_seed: int = 0) -> tuple[list[dict], dict]:
-    """No máximo uma consulta por execução para respeitar o plano gratuito do provedor."""
+    """Executa no máximo uma consulta Google Shopping por execução."""
     if not leads:
-        return [], {"status": "no_leads", "queries": 0}
+        return [], {"status": "no_leads", "queries": 0, "provider": "serpapi_google_shopping"}
     if isinstance(rotation_seed, bool) or not isinstance(rotation_seed, int) or rotation_seed < 0:
         raise ValueError("rotation_seed precisa ser inteiro não negativo")
     eligible = [lead for lead in leads if str(lead.get("title") or "").strip()]
     if not eligible:
-        return [], {"status": "no_eligible_leads", "queries": 0}
-    lead = eligible[rotation_seed % len(eligible)]
+        return [], {"status": "no_eligible_leads", "queries": 0, "provider": "serpapi_google_shopping"}
+    # Prioriza leads com identidade comercial e especificações; alterna dentro dos 10 melhores.
+    def priority(lead: dict) -> tuple:
+        normalized = normalize_title(str(lead.get("title") or ""))
+        score = 0
+        if re.search(r"\\b[a-z]{2,}\\b", normalized):
+            score += 2
+        if re.search(r"\\b[a-z]{1,5}[- ]?\\w*\\d\\w*\\b", normalized):
+            score += 4
+        score += min(3, len(re.findall(r"\\b\\d+(?:[.,]\\d+)?\\s*(?:gb|tb|w|v|mah|hz|ml|l)\\b", normalized)))
+        return (-score, str(lead.get("lead_id") or ""), str(lead.get("title") or ""))
+    pool = sorted(eligible, key=priority)[:10]
+    lead = pool[rotation_seed % len(pool)]
     try:
         results = search_candidates(lead["title"], api_key)
         return results, {
-            "status": "ok",
-            "queries": 1,
-            "source_lead_id": lead.get("lead_id"),
-            "results": len(results),
+            "status": "ok", "queries": 1, "provider": "serpapi_google_shopping",
+            "source_lead_id": lead.get("lead_id"), "source_lead_title": lead.get("title"),
+            "eligible_leads": len(eligible), "qualified_leads": len(pool), "results": len(results),
         }
     except Exception as exc:
-        return [], {"status": "error", "queries": 1, "error": str(exc)[:180]}
+        return [], {"status": "error", "queries": 1, "provider": "serpapi_google_shopping",
+                    "source_lead_id": lead.get("lead_id"), "error": str(exc)[:180]}
