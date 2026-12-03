@@ -195,3 +195,17 @@ Quando uma página de produto identificada está acessível e seu `robots.txt` p
 
 
 A triagem de variantes exige confirmação de cor quando a origem informa uma cor específica; ausência dessa informação rebaixa o resultado para revisão manual e cor divergente gera conflito. Páginas de interstício (navegador incompatível, verificação humana ou segurança) são descartadas. Trechos com múltiplos valores monetários sem relação explícita `por R$` ficam sem preço para evitar confundir preço Pix, preço cheio, parcelas ou frete.
+
+
+## Atualização — 03/12/2026: Google Shopping como fonte primária
+
+A decisão técnica vigente é usar Google Shopping via SerpApi como mecanismo principal de descoberta de anúncios; Tavily deixa de ser a fonte prioritária e permanece somente como fallback opcional.
+
+- O adaptador SerpApi usa `engine=google_shopping`, localização Brasil e idioma português.
+- A leitura é feita em `shopping_results`; resultados orgânicos do Google não são usados como substitutos do Shopping.
+- Só entram como candidatos links HTTPS diretos em domínios da Amazon Brasil, Shopee Brasil ou Mercado Livre, com identificador de produto/anúncio reconhecível.
+- Vendedor/origem e preço são capturados quando presentes. O preço só é tratado como BRL quando o retorno contém marcador explícito `R$`; valor numérico isolado não é convertido presumidamente para reais.
+- Um candidato de Shopping não é oferta aprovada: identidade/variante, preço atual, frete e disponibilidade continuam sujeitos às validações existentes.
+- O fluxo faz no máximo uma consulta SerpApi por execução, em rotação de leads qualificados.
+- Para impedir consultas extras e custos não autorizados, Tavily fallback exige a variável explícita `GARIMPEIRO_ENABLE_TAVILY_FALLBACK=true`. Sem ela, Tavily não é consultada automaticamente.
+- Não foram executadas consultas pagas reais nesta alteração; a validação de integração externa depende de execução controlada com a credencial já configurada e autorização de consumo.
