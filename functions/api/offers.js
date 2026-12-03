@@ -8,8 +8,8 @@ export async function onRequestGet({ env }) {
   try {
     const { results = [] } = await env.DB.prepare(`
       SELECT o.offer_id, p.product_key, p.marketplace, p.title, p.category,
-             p.category_label, p.image_url, p.rating, o.current_price, o.reference_price,
-             o.discount_percent, o.score, o.detected_at, o.expires_at,
+             p.category_label, p.image_url, p.product_url, p.rating, o.current_price, o.reference_price,
+             o.discount_percent, ROUND(o.reference_price - o.current_price, 2) AS savings_brl, o.score, o.detected_at, o.expires_at,
              al.affiliate_url
       FROM offers o
       JOIN products p ON p.product_key = o.product_key
