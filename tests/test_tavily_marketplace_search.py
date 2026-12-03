@@ -23,6 +23,8 @@ class TavilyMarketplaceSearchTests(unittest.TestCase):
              "content": "Oferta por R$ 2.999,90"},
             {"title": "Notebook Samsung Galaxy Book4", "url": "https://shopee.com.br/Notebook-i.12345.987654321",
              "content": "R$ 2.899,00"},
+            {"title": "Notebook Samsung Galaxy Book4", "url": "https://www.amazon.com.br/dp/B0ABCDE123?ref_=tracking",
+             "content": "R$ 2.999,90"},
             {"title": "Matéria sobre promoção", "url": "https://example.com/noticia", "content": "R$ 1,00"},
             {"title": "Página falsa", "url": "https://amazon.com.br.evil.example/dp/B0ABCDE123", "content": "R$ 1,00"},
             {"title": "Produto sem identificador na URL", "url": "https://www.amazon.com.br/s?k=notebook", "content": "Confira o produto"},
