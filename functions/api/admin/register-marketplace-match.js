@@ -1,4 +1,4 @@
-import { adminHostAllowed } from "./_access.js";
+import { adminHostAllowed } from "../../../lib/admin_access.js";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 const M={
  amazon:{hosts:["amazon.com.br","www.amazon.com.br"],re:/\/(?:dp|gp\/product)\/([A-Z0-9]{10})(?:[/?]|$)/i},
