@@ -46,10 +46,23 @@ export async function onRequestGet({ request, env }) {
       LIMIT ?
     `).bind(afterId, limit + 1).all();
 
+    // Recuperação transparente de registros antigos: link já verificado sem oferta.
+    // O painel reconcilia esses vínculos pela mesma rotina de verificação, sem etapa manual.
+    const { results: repairable = [] } = await env.DB.prepare(`
+      SELECT al.id, al.product_key, al.marketplace, al.external_id,
+             al.affiliate_url, al.verification_status
+      FROM affiliate_links al
+      WHERE al.verification_status = 'verified'
+        AND NOT EXISTS (SELECT 1 FROM offers o WHERE o.product_key = al.product_key)
+      ORDER BY al.updated_at DESC
+      LIMIT 20
+    `).all();
+
     const hasMore = results.length > limit;
     const pending = results.slice(0, limit);
     return json({
       pending,
+      repairable,
       count: pending.length,
       next_cursor: hasMore && pending.length ? pending[pending.length - 1].id : null,
       has_more: hasMore,
