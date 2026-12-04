@@ -205,7 +205,7 @@ def _detail_lookup_eligible(assessment: dict) -> bool:
         and assessment.get("source_category") == assessment.get("candidate_category")
     )
     return bool(
-        score >= 20
+        score > 0
         and (assessment.get("related_candidate") is True or same_category)
     )
 
