@@ -410,6 +410,75 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(results[0]["product"]["external_id"], "B0ABCDE123")
         self.assertEqual(results[0]["match_assessment"]["status"], "strong_candidate")
 
+    def test_uses_next_store_page_only_when_first_page_has_no_eligible_marketplace_offer(self):
+        source_title = "Notebook Lenovo IdeaPad 3 15IAU7 8GB RAM 256GB SSD"
+        shopping_payload = {"shopping_results": [{
+            "title": source_title,
+            "source": "Google Shopping",
+            "immersive_product_page_token": "page-token",
+        }]}
+        first_page = {"product_results": {
+            "title": source_title,
+            "stores": [{
+                "name": "Loja externa",
+                "title": source_title,
+                "link": "https://www.example.com/produto",
+            }],
+        }, "stores_next_page_token": "next-stores-token"}
+        second_page = {"product_results": {
+            "title": source_title,
+            "stores": [{
+                "name": "Amazon.com.br",
+                "title": source_title,
+                "link": "https://www.amazon.com.br/dp/B0ABCDE123",
+                "price": "R$ 2.499,90",
+            }],
+        }}
+        responses = []
+        for payload in (shopping_payload, first_page, second_page):
+            response = MagicMock()
+            response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+            responses.append(response)
+        diagnostics = {}
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", side_effect=responses) as open_url:
+            results = search_candidates(source_title, "test-key", diagnostics=diagnostics)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["product"]["external_id"], "B0ABCDE123")
+        self.assertEqual(open_url.call_count, 3)
+        second_detail_query = parse_qs(urlsplit(open_url.call_args_list[2].args[0].full_url).query)
+        self.assertEqual(second_detail_query["next_page_token"], ["next-stores-token"])
+        self.assertEqual(diagnostics["product_details_queries"], 2)
+        self.assertTrue(diagnostics["product_details_pagination_used"])
+
+    def test_does_not_paginate_when_first_store_page_has_an_eligible_offer(self):
+        source_title = "Notebook Lenovo IdeaPad 3 15IAU7 8GB RAM 256GB SSD"
+        shopping_payload = {"shopping_results": [{
+            "title": source_title,
+            "source": "Google Shopping",
+            "immersive_product_page_token": "page-token",
+        }]}
+        product_payload = {"product_results": {
+            "title": source_title,
+            "stores": [{
+                "name": "Amazon.com.br",
+                "title": source_title,
+                "link": "https://www.amazon.com.br/dp/B0ABCDE123",
+                "price": "R$ 2.499,90",
+            }],
+        }, "stores_next_page_token": "unused-token"}
+        responses = []
+        for payload in (shopping_payload, product_payload):
+            response = MagicMock()
+            response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+            responses.append(response)
+        diagnostics = {}
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", side_effect=responses) as open_url:
+            results = search_candidates(source_title, "test-key", diagnostics=diagnostics)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(open_url.call_count, 2)
+        self.assertEqual(diagnostics["product_details_queries"], 1)
+        self.assertFalse(diagnostics["product_details_pagination_used"])
+
     def test_prefers_best_product_match_when_preferred_marketplace_has_no_valid_candidate(self):
         source_title = "Britânia Fritadeira Air Fryer BFR37 Revestimento Dura Mais 4,2L 1500W 127V"
         shopping_payload = {"shopping_results": [
