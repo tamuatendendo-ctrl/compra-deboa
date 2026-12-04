@@ -460,9 +460,40 @@ def clean_feed_text(value):
 
 
 def feed_entries(xml_data):
-    root = ET.fromstring(xml_data)
+    """Lê RSS/Atom; se o documento estiver malformado, recupera entradas válidas isoladamente."""
+    raw = xml_data.decode("utf-8", errors="replace") if isinstance(xml_data, bytes) else str(xml_data)
+    root = None
+    try:
+        root = ET.fromstring(raw)
+    except ET.ParseError:
+        # Um único item truncado/malformado não deve descartar todos os demais.
+        # Os fragmentos são analisados isoladamente, sem buscar URLs nem executar conteúdo.
+        pass
+
+    rss_items = root.findall(".//item") if root is not None else []
+    atom_ns = {"a": "http://www.w3.org/2005/Atom"}
+    atom_items = root.findall(".//a:entry", atom_ns) if root is not None else []
+    if root is None:
+        namespace_declarations = " ".join(re.findall(r'xmlns(?::[\w.-]+)?=["\'][^"\']+["\']', raw[:raw.find(">") + 1]))
+        wrapper = "<rss " + namespace_declarations + ">"
+        closing = "</rss>"
+        fragments = re.findall(r"<item\b[^>]*>.*?</item\s*>", raw, flags=re.I | re.S)
+        for fragment in fragments:
+            try:
+                node = ET.fromstring(wrapper + fragment + closing)
+                rss_items.extend(node.findall(".//item"))
+            except ET.ParseError:
+                continue
+        atom_fragments = re.findall(r"<(?:[\w.-]+:)?entry\b[^>]*>.*?</(?:[\w.-]+:)?entry\s*>", raw, flags=re.I | re.S)
+        for fragment in atom_fragments:
+            try:
+                node = ET.fromstring(wrapper + fragment + closing)
+                atom_items.extend(node.findall(".//a:entry", atom_ns))
+            except ET.ParseError:
+                continue
+
     entries = []
-    for item in root.findall(".//item"):
+    for item in rss_items:
         title, link = item.findtext("title") or "", item.findtext("link") or ""
         description = item.findtext("description") or item.findtext("{http://purl.org/rss/1.0/modules/content/}encoded") or ""
         src = item.find("source")
@@ -482,14 +513,13 @@ def feed_entries(xml_data):
                 "source": clean_feed_text(src.text if src is not None and src.text else "rss")[:120],
                 "published_at": published_at,
             })
-    ns = {"a": "http://www.w3.org/2005/Atom"}
-    for entry in root.findall(".//a:entry", ns):
-        title = entry.findtext("a:title", default="", namespaces=ns)
-        node = entry.find("a:link", ns)
+    for entry in atom_items:
+        title = entry.findtext("a:title", default="", namespaces=atom_ns)
+        node = entry.find("a:link", atom_ns)
         link = node.get("href", "") if node is not None else ""
-        description = entry.findtext("a:summary", default="", namespaces=ns) or entry.findtext("a:content", default="", namespaces=ns)
+        description = entry.findtext("a:summary", default="", namespaces=atom_ns) or entry.findtext("a:content", default="", namespaces=atom_ns)
         if title and link:
-            published = entry.findtext("a:published", default="", namespaces=ns) or entry.findtext("a:updated", default="", namespaces=ns)
+            published = entry.findtext("a:published", default="", namespaces=atom_ns) or entry.findtext("a:updated", default="", namespaces=atom_ns)
             entries.append({
                 "title": clean_feed_text(title)[:500],
                 "description": clean_feed_text(description)[:2000],
