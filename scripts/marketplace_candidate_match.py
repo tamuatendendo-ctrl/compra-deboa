@@ -160,6 +160,7 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
         "lixadeira": {"lixadeira"},
         "cafeteira": {"cafeteira", "coffee"},
         "caixa_som": {"caixa de som", "speaker", "speakers", "alto falante", "soundbar"},
+        "controle_videogame": {"controle", "gamepad", "joystick", "dualsense", "dualshock", "xbox controller"},
         "console": {"console", "playstation", "xbox", "nintendo", "videogame"},
         "camera": {"camera", "câmera", "action cam", "webcam"},
         "tablet": {"tablet", "ipad"},
@@ -168,7 +169,6 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
         "ferramenta": {"furadeira", "parafusadeira", "lixadeira", "esmerilhadeira", "serra"},
         "roupa": {"camisa", "camiseta", "calca", "bermuda", "vestido", "jaqueta"},
         "calcado": {"tenis", "sapato", "bota", "sandalia"},
-        "controle_videogame": {"controle", "gamepad", "joystick", "dualsense", "dualshock", "xbox controller"},
     }
     def category_family(value: str) -> str | None:
         normalized_value = normalize_title(value)
