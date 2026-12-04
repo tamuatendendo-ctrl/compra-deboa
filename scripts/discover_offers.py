@@ -75,6 +75,28 @@ def preserve_marketplace_hints(leads):
     return leads
 
 
+
+def build_discovered_products(leads):
+    """Enriquece anúncios de marketplace com chaves normalizadas para comparação."""
+    products = []
+    for lead in leads:
+        product = lead.get("product") if isinstance(lead.get("product"), dict) else {}
+        marketplace = product.get("marketplace")
+        external_id = product.get("external_id")
+        title = product.get("title") or lead.get("title")
+        if not marketplace or not external_id or not title:
+            continue
+        identity = identify_product(str(title), str(marketplace), str(external_id))
+        products.append({
+            **identity,
+            **product,
+            "title": str(title),
+            "marketplace": marketplace,
+            "external_id": external_id,
+        })
+    return products
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", default="artifacts/discovery")
@@ -135,25 +157,7 @@ def main(argv=None):
     # Sem APIs dos marketplaces: gerar URLs de busca para localização manual do anúncio exato.
     import subprocess, sys
     subprocess.run([sys.executable, "scripts/marketplace_search_tasks.py", "--input", str(out / "leads.json"), "--output", str(out / "marketplace_search_tasks.json")], check=True)
-    discovered_products = []
-    for lead in result.leads:
-        product = lead.get("product") if isinstance(lead.get("product"), dict) else {}
-        marketplace = product.get("marketplace")
-        external_id = product.get("external_id")
-        title = product.get("title") or lead.get("title")
-        if not marketplace or not external_id or not title:
-            continue
-        # find_product_candidates consome chaves de identidade normalizadas.
-        # Os produtos vindos do adaptador de marketplace ainda não as possuem;
-        # enriquecemos cada anúncio antes de comparar modelo-base e variantes.
-        identity = identify_product(str(title), str(marketplace), str(external_id))
-        discovered_products.append({
-            **identity,
-            **product,
-            "title": str(title),
-            "marketplace": marketplace,
-            "external_id": external_id,
-        })
+    discovered_products = build_discovered_products(result.leads)
     match_candidates = find_product_candidates(discovered_products)
     duplicate_lead_candidates = find_duplicate_lead_candidates(result.leads)
     annotate_duplicate_candidates(result.leads, duplicate_lead_candidates)
