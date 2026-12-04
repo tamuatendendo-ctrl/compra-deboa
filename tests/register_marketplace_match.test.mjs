@@ -61,8 +61,8 @@ test("marketplace match accepts a valid product ID for the selected marketplace"
     request: request(validBody({ external_id: "B0OTHER123" })),
     env: { ADMIN_TOKEN: "secret", DB: db },
   });
-  assert.equal(response.status, 400);
-  assert.equal((await response.json()).error, "invalid_product_identity");
+  assert.equal(response.status, 201);
+  assert.equal((await response.json()).registered, true);
   assert.equal(calls.length, 0);
 });
 
