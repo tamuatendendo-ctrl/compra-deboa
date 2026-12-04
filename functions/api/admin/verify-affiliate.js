@@ -160,6 +160,7 @@ export async function onRequestPost({ request, env }) {
     `).bind(linkId, row.marketplace, row.external_id).run();
     if (!updated.meta?.changes) return json({ status: "pending", reason: "link_state_changed_during_verification" }, 409);
     await env.DB.prepare("UPDATE marketplace_match_tasks SET status='verified',updated_at=datetime('now') WHERE candidate_product_key=? AND marketplace=?").bind(row.product_key,row.marketplace).run();
+    await env.DB.prepare("UPDATE offers SET status='candidate',updated_at=datetime('now') WHERE product_key=? AND status='pending_affiliate'").bind(row.product_key).run();
     return json({ status: "verified", product_id: actualId, revalidated: wasVerified });
   } catch {
     return json({ status: "pending", reason: "redirect_resolution_failed" }, 200);
