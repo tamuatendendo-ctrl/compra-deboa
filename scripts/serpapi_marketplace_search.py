@@ -587,7 +587,9 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
             shared_model = bool(source_models & candidate_models)
             match_rank = 0 if assessment.get("status") == "strong_candidate" or shared_model else 1
             preferred_rank = 0 if marketplace_rank == 0 else 1
-            return (match_rank, preferred_rank, -int(assessment.get("score") or 0), marketplace_rank, has_page_token)
+            # Resultados originados em marketplaces têm prioridade sobre lojas
+            # externas, sem exigir correspondência exata de produto.
+            return (preferred_rank, marketplace_rank, match_rank, -int(assessment.get("score") or 0), has_page_token)
 
         identified_items.sort(key=detail_priority)
         stats["product_details_attempted_items"] = []
@@ -642,6 +644,12 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
                 stats["product_details_status"] = "ok"
                 break
             if detail_stats.get("product_details_status") == "error":
+                error_text = str(detail_stats.get("product_details_error") or "").lower()
+                # Token sem página de produto não deve encerrar a busca: tente
+                # o próximo resultado. Erros de limite/rede encerram para não
+                # multiplicar chamadas inúteis.
+                if "hasn't returned any results" in error_text or "no results" in error_text:
+                    continue
                 break
         if not identified_items:
             stats["product_details_queries"] = 0
