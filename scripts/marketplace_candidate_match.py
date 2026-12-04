@@ -180,6 +180,9 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
                 "laptop", "computador", "pc", "gamer", "gaming", "ryzen",
                 "intel", "celeron", "pentium", "core", "ssd", "hdd", "ram",
                 "rtx", "gtx", "geforce", "radeon", "amd", "windows",
+                "ideapad", "vivobook", "thinkpad", "tuf", "nitro", "macbook",
+                "zenbook", "pavilion", "victus", "legion", "xps", "aspire",
+                "inspiron", "latitude", "chromebook",
             }
             has_model_code = any(
                 re.fullmatch(r"[a-z]{2,8}\d[a-z0-9]*|\d{1,4}[a-z]{1,8}\d[a-z0-9]*", token)
