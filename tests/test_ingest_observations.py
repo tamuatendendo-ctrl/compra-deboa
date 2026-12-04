@@ -3,6 +3,7 @@ import io
 import json
 import os
 import tempfile
+from pathlib import Path
 import unittest
 from unittest.mock import patch
 
@@ -20,12 +21,15 @@ class IngestObservationsTests(unittest.TestCase):
             {"accepted": 100, "unique_products": 100},
             {"accepted": 2, "unique_products": 2},
         ]
-        with tempfile.NamedTemporaryFile("w", suffix=".json", encoding="utf-8") as file:
-            json.dump([{"external_id": str(i)} for i in range(102)], file)
-            file.flush()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            input_file = Path(temp_dir) / "observations.json"
+            input_file.write_text(
+                json.dumps([{"external_id": str(i)} for i in range(102)]),
+                encoding="utf-8",
+            )
             output = io.StringIO()
             with contextlib.redirect_stdout(output):
-                ingest_observations.main(["--input", file.name])
+                ingest_observations.main(["--input", str(input_file)])
 
         self.assertEqual(api_post.call_count, 2)
         self.assertEqual(len(api_post.call_args_list[0].args[2]), 100)
