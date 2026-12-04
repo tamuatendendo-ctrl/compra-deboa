@@ -609,12 +609,15 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
             else:
                 marketplace_rank = 2
             has_page_token = 0 if str(item.get("immersive_product_page_token") or "").strip() else 1
-            # Correspondência forte tem prioridade sobre alternativa relacionada.
-            # Dentro do mesmo nível, prioriza relevância textual antes do vendedor.
-            match_rank = 0 if assessment.get("status") == "strong_candidate" else 1
-            # A aderência ao produto vem antes da preferência de loja: a
-            # preferência nunca pode fazer um resultado relacionado e fraco
-            # vencer uma correspondência forte.
+            # Modelo comercial compartilhado é evidência de identidade mais
+            # forte que cobertura lexical: títulos de marketplace costumam ser
+            # abreviados. Alternativas sem modelo compartilhado ficam atrás.
+            source_models = set(assessment.get("source_model_codes") or [])
+            candidate_models = set(assessment.get("candidate_model_codes") or [])
+            shared_model = bool(source_models & candidate_models)
+            match_rank = 0 if assessment.get("status") == "strong_candidate" or shared_model else 1
+            # Entre candidatos com a mesma força de identidade, respeita a
+            # preferência de marketplace e usa score apenas como desempate.
             return (match_rank, marketplace_rank, -int(assessment.get("score") or 0), has_page_token)
         identified_items.sort(key=detail_priority)
         if identified_items:
