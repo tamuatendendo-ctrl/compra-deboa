@@ -7,6 +7,17 @@ from discover_offers import integrate_marketplace_observations
 from discovery_engine import DEFAULT_FEEDS, DEFAULT_QUERIES, EXCLUDED_SOURCE_DOMAINS, EXCLUDED_SOURCE_TERMS, _ROBOTS_CACHE, canonical_url, classify_category, discover, extract_jsonld_products, fetch_feed_data, feed_entries, marketplace_identity, parse_brl_price, parse_google_batch_response, product_observation, resolve_google_news_url, robots_allowed, resolve_public_ip, score_lead, search_feed_url, is_product_promotion_candidate, feed_marketplace_hint
 
 class DiscoveryTests(unittest.TestCase):
+    def test_feed_entries_recovers_valid_items_when_rss_root_is_malformed(self):
+        xml = """<?xml version="1.0"?>
+        <rss version="2.0"><channel>
+          <item><title>Oferta A</title><link>https://example.com/a</link><description>Produto A</description></item>
+          <item><title>Oferta B</title><link>https://example.com/b</link></item>
+        </channe>
+        """
+        entries = feed_entries(xml)
+        self.assertEqual([item["title"] for item in entries], ["Oferta A", "Oferta B"])
+        self.assertEqual([item["url"] for item in entries], ["https://example.com/a", "https://example.com/b"])
+
     def test_brl_prices(self):
         self.assertEqual(parse_brl_price("R$ 1.299,90"), 1299.90)
         self.assertEqual(parse_brl_price("Oferta 89,90"), 89.90)
