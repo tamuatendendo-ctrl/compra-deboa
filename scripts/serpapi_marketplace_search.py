@@ -544,7 +544,6 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
     # avançamos para o próximo resultado em vez de encerrar a descoberta.
     if stats["accepted_marketplace_results"] == 0:
         identified_items = []
-        seen_detail_products = set()
         for item in shopping_results:
             if not isinstance(item, dict) or not (
                 str(item.get("immersive_product_page_token") or "").strip()
@@ -564,18 +563,6 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
                 reason = str(assessment.get("status") or "unknown")
                 bucket[reason] = bucket.get(reason, 0) + 1
                 continue
-            candidate_models = tuple(assessment.get("candidate_model_codes") or [])
-            # Não gastar consultas repetindo o mesmo modelo em vários vendedores.
-            # Depois de uma tentativa sem oferta atrativa, priorizamos outro modelo
-            # da mesma categoria para ampliar as oportunidades encontradas.
-            product_signature = ("model", candidate_models) if candidate_models else (
-                "title", normalize_title(item_title)
-            )
-            if product_signature in seen_detail_products:
-                bucket = stats.setdefault("shopping_results_skipped_before_detail", {})
-                bucket["duplicate_product_model"] = bucket.get("duplicate_product_model", 0) + 1
-                continue
-            seen_detail_products.add(product_signature)
             identified_items.append((item, assessment))
 
         def detail_priority(entry: tuple) -> tuple:
@@ -605,6 +592,22 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
             return (preferred_rank, marketplace_rank, match_rank, -int(assessment.get("score") or 0), has_page_token)
 
         identified_items.sort(key=detail_priority)
+        # Deduplicar depois da ordenação preserva o resultado melhor ranqueado
+        # (por exemplo, o marketplace preferido em vez de uma loja externa).
+        unique_items = []
+        seen_detail_products = set()
+        for item, assessment in identified_items:
+            candidate_models = tuple(assessment.get("candidate_model_codes") or [])
+            product_signature = ("model", candidate_models) if candidate_models else (
+                "title", normalize_title(str(item.get("title") or ""))
+            )
+            if product_signature in seen_detail_products:
+                bucket = stats.setdefault("shopping_results_skipped_before_detail", {})
+                bucket["duplicate_product_model"] = bucket.get("duplicate_product_model", 0) + 1
+                continue
+            seen_detail_products.add(product_signature)
+            unique_items.append((item, assessment))
+        identified_items = unique_items
         stats["product_details_attempted_items"] = []
         stats["product_details_pagination_used"] = False
         stats["product_details_identifier"] = None
