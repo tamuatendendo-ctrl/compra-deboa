@@ -101,7 +101,7 @@ test("marketplace match registers product, pending affiliate link and price obse
   assert.ok(calls.some(call => call.sql.includes("INSERT INTO price_observations")));
 });
 
-test("Mercado Livre registration keeps catalog ID separate from the selected listing ID", async () => {
+test("Mercado Livre affiliate link keeps the registered product identity", async () => {
   const { db, calls } = makeDb();
   const body = validBody({
     marketplace: "mercado-livre",
@@ -117,7 +117,7 @@ test("Mercado Livre registration keeps catalog ID separate from the selected lis
   assert.equal(response.status, 201);
   const affiliateInsert = calls.find(call => call.kind === "run" && call.sql.includes("INSERT INTO affiliate_links"));
   assert.ok(affiliateInsert);
-  assert.equal(affiliateInsert.values[2], "MLB6982689078");
+  assert.equal(affiliateInsert.values[2], "MLB73480457");
   const productInsert = calls.find(call => call.kind === "run" && call.sql.includes("INSERT INTO products"));
   assert.ok(productInsert);
   assert.equal(productInsert.values[1], "mercado-livre");
@@ -167,7 +167,7 @@ test("manual Mercado Livre registration accepts catalog ID while URL carries lis
   const productInsert = calls.find(call => call.kind === "run" && call.sql.includes("INSERT INTO products"));
   assert.equal(productInsert.values[2], "MLBU3889580156");
   const affiliateInsert = calls.find(call => call.kind === "run" && call.sql.includes("INSERT INTO affiliate_links"));
-  assert.equal(affiliateInsert.values[2], "MLB6574895730");
+  assert.equal(affiliateInsert.values[2], "MLBU3889580156");
 });
 
 test("marketplace match is preview-only", async () => {
