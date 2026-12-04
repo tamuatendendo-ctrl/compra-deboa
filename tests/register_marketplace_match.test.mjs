@@ -61,8 +61,8 @@ test("marketplace match accepts a valid product ID for the selected marketplace"
     request: request(validBody({ external_id: "B0OTHER123" })),
     env: { ADMIN_TOKEN: "secret", DB: db },
   });
-  assert.equal(response.status, 201);
-  assert.equal((await response.json()).error, "product_url_id_mismatch");
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error, "invalid_product_identity");
   assert.equal(calls.length, 0);
 });
 
@@ -95,10 +95,13 @@ test("marketplace match registers product, pending affiliate link and price obse
   assert.equal(body.product_key, "amazon:B0ABCDE123");
   assert.equal(body.affiliate_status, "pending");
   assert.equal(body.price_observation_saved, true);
-  assert.equal(calls.filter(call => call.kind === "run").length, 4);
+  assert.equal(calls.filter(call => call.kind === "run").length, 5);
   assert.ok(calls.some(call => call.sql.includes("UPDATE marketplace_match_tasks SET status=")));
   assert.ok(calls.some(call => call.sql.includes("INSERT INTO affiliate_links")));
   assert.ok(calls.some(call => call.sql.includes("INSERT INTO price_observations")));
+  assert.ok(calls.some(call => call.sql.includes("INSERT INTO offers")));
+  assert.equal(body.offer_created, true);
+  assert.equal(body.offer_status, "pending_affiliate");
 });
 
 test("Mercado Livre affiliate link keeps the registered product identity", async () => {
