@@ -59,8 +59,12 @@ def build_query(title: str) -> str:
     families = {"galaxy", "thinkpad", "ideapad", "vivobook", "zenbook", "macbook", "nitro", "tuf", "pavilion", "victus", "legion", "surface", "xps", "quantum", "tune"}
     family = [token for token in tokens if token in families][:2]
     if brand and model_codes:
+        # "Notebook" é ambíguo em português (computador ou caderno).
+        # Com marca + família + código comercial, removemos o termo genérico
+        # para não desviar o Google Shopping para papelaria.
+        focused_category = [token for token in category if token not in {"notebook", "laptop"}]
         focused = list(dict.fromkeys(
-            [original_tokens.get(token, token) for token in category]
+            [original_tokens.get(token, token) for token in focused_category]
             + [original_tokens.get(brand, brand.title())]
             + [original_tokens.get(token, token) for token in family]
             + [original_tokens.get(model_codes[0], model_codes[0].upper())]
@@ -445,6 +449,8 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
         "hl": "pt",
         "api_key": api_key.strip(),
     })
+    stats = diagnostics if diagnostics is not None else {}
+    stats["search_query"] = build_query(title)
     request = urllib.request.Request(
         "https://serpapi.com/search.json?" + params,
         headers={"Accept": "application/json", "User-Agent": "CompraDeBoa-Garimpeiro/1.0"},
@@ -461,7 +467,6 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
 
     candidates, seen = [], set()
     shopping_results = payload.get("shopping_results", []) if isinstance(payload, dict) else []
-    stats = diagnostics if diagnostics is not None else {}
     stats.update({
         "raw_shopping_results": len(shopping_results),
         "preferred_marketplace": preferred_marketplace,
