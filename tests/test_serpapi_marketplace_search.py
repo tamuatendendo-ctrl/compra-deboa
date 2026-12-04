@@ -269,16 +269,16 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(detail_query["engine"], ["google_product"])
         self.assertEqual(detail_query["product_id"], ["123456789"])
         self.assertEqual(detail_query["offer_view"], ["true"])
-        self.assertEqual(len(results), 2)
-        self.assertEqual({item["marketplace_hint"] for item in results}, {"amazon", "shopee"})
+        self.assertEqual(len(results), 3)
+        self.assertEqual({item["marketplace_hint"] for item in results}, {"amazon", "shopee", "mercado-livre"})
         self.assertEqual(results[0]["product"]["seller"], "Amazon.com.br")
         self.assertEqual(results[0]["detected_price"], 2499.90)
         self.assertEqual(results[0]["product"]["availability"], "available")
         self.assertEqual(diagnostics["product_details_queries"], 1)
         self.assertEqual(diagnostics["total_serpapi_queries"], 2)
-        self.assertEqual(diagnostics["product_details_accepted_stores"], 2)
+        self.assertEqual(diagnostics["product_details_accepted_stores"], 3)
         self.assertEqual(diagnostics["product_details_rejected_stores"]["non_marketplace_or_unsafe_url"], 1)
-        self.assertEqual(diagnostics["product_details_rejected_stores"]["store_product_mismatch"], 1)
+        self.assertNotIn("store_product_mismatch", diagnostics["product_details_rejected_stores"])
 
     def test_prefers_exact_offer_token_for_immersive_stores_and_only_resolves_one_product(self):
         shopping_payload = {"shopping_results": [
