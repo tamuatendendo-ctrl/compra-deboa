@@ -182,7 +182,7 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
                 "rtx", "gtx", "geforce", "radeon", "amd", "windows",
             }
             has_model_code = any(
-                re.fullmatch(r"[a-z]{2,8}\\d[a-z0-9]*|\\d{1,4}[a-z]{1,8}\\d[a-z0-9]*", token)
+                re.fullmatch(r"[a-z]{2,8}\d[a-z0-9]*|\d{1,4}[a-z]{1,8}\d[a-z0-9]*", token)
                 for token in words
             )
             if not (words & computer_context) and not has_model_code:
