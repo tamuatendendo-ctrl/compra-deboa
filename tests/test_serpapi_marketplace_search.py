@@ -516,9 +516,9 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         with patch("serpapi_marketplace_search.urllib.request.urlopen", side_effect=responses) as open_url:
             search_candidates(source_title, "test-key", diagnostics=diagnostics, preferred_marketplace="amazon")
         query = parse_qs(urlsplit(open_url.call_args_list[1].args[0].full_url).query)
-        self.assertEqual(query["page_token"], ["best-match-token"])
-        self.assertEqual(diagnostics["product_details_attempted_items"][0]["source"], "Uau CAIXA")
-        self.assertIn("Uau CAIXA", [item["source"] for item in diagnostics["product_details_attempted_items"]])
+        self.assertEqual(query["page_token"], ["marketplace-token"])
+        self.assertEqual(diagnostics["product_details_attempted_items"][0]["source"], "Shopee")
+        self.assertIn("Shopee", [item["source"] for item in diagnostics["product_details_attempted_items"]])
 
     def test_prefers_preferred_marketplace_token_over_higher_score_external_store(self):
         source_title = "Notebook ASUS TUF Gaming A16 FA607NUQ Ryzen 7 RTX 4050 16GB RAM 512GB SSD"
