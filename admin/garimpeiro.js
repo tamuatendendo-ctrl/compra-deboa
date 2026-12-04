@@ -603,7 +603,24 @@
     setMessage("Sessão encerrada neste navegador.");
   });
   $("diagnose-product").addEventListener("click", diagnoseProduct);
-  $("refresh").addEventListener("click", async () => { try { await loadData(); } catch(error) { setMessage(error.message,"error"); } });
+  $("refresh").addEventListener("click", async () => {
+    const button = $("refresh");
+    if (button.disabled) return;
+    const originalLabel = button.textContent;
+    button.disabled = true;
+    button.textContent = "Atualizando…";
+    setMessage("Consultando novamente ofertas, links afiliados, leads e indicadores…");
+    try {
+      await loadData();
+      const refreshedAt = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      setMessage("Dados atualizados com sucesso às " + refreshedAt + ".", "success");
+    } catch(error) {
+      setMessage("Falha ao atualizar os dados: " + error.message, "error");
+    } finally {
+      button.textContent = originalLabel;
+      button.disabled = false;
+    }
+  });
   $("evaluate").addEventListener("click", async () => {
     $("evaluate").disabled=true; let cursor=""; let total=0; let batches=0;
     try {
