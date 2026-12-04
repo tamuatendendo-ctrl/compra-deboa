@@ -1,5 +1,6 @@
 import { adminTokenAuthorized } from "../../../lib/admin_auth.js";
 import { adminHostAllowed } from "../../../lib/admin_access.js";
+import { evaluateObservedOffer } from "../../../scripts/offer_evaluator.js";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 const M={
  amazon:{hosts:["amazon.com.br","www.amazon.com.br"],re:/\/(?:dp|gp\/product)\/([A-Z0-9]{10})(?:[/?]|$)/i},
@@ -35,8 +36,22 @@ export async function onRequestPost({request,env}){
   } else {
     await env.DB.prepare("INSERT INTO affiliate_links(product_key,marketplace,external_id,affiliate_url,source,verification_status,affiliate_owner_confirmed) VALUES(?,?,?,?,'manual','pending',1)").bind(key,m,affiliateId,aurl).run();
   }
-  await env.DB.prepare("INSERT INTO price_observations(product_key,price,original_price,shipping_price,final_price,availability,source) VALUES(?,?,?,?,?,'in_stock','manual_marketplace_check')").bind(key,price,originalPrice,ship,price+ship).run();
+  const observedAt = new Date().toISOString();
+  const finalPrice = Number((price + ship).toFixed(2));
+  await env.DB.prepare("INSERT INTO price_observations(product_key,observed_at,price,original_price,shipping_price,final_price,availability,source) VALUES(?,?,?,?,?,?,?,'manual_marketplace_check')").bind(key,observedAt,price,originalPrice,ship,finalPrice,"in_stock").run();
+  const evaluation = evaluateObservedOffer({
+    currentPrice: price, referencePrice: originalPrice, shippingPrice: ship,
+    availability: "in_stock", affiliateVerified: false, observedAt, now: Date.now(),
+  });
+  const validation = JSON.stringify({
+    reasons: evaluation.reasons, policy: evaluation.policy,
+    evaluated_at: new Date().toISOString(), publishable: false,
+    source: "manual_marketplace_registration",
+  });
+  const offerId = "auto:" + key;
+  await env.DB.prepare("INSERT INTO offers (offer_id,product_key,status,score,current_price,reference_price,discount_percent,validation_json,validated_at,updated_at) VALUES(?,?,?,?,?,?,?,?,datetime('now'),datetime('now')) ON CONFLICT(offer_id) DO UPDATE SET status=excluded.status,score=excluded.score,current_price=excluded.current_price,reference_price=excluded.reference_price,discount_percent=excluded.discount_percent,validation_json=excluded.validation_json,validated_at=excluded.validated_at,updated_at=excluded.updated_at WHERE offers.status IN ('candidate','pending_affiliate','approved')").bind(offerId,key,evaluation.status,evaluation.score,evaluation.currentPrice,evaluation.referencePrice,evaluation.discountPercent,validation).run();
   await env.DB.prepare("UPDATE marketplace_match_tasks SET status='candidate_registered',candidate_product_key=?,updated_at=datetime('now') WHERE lead_id=? AND marketplace=?").bind(key,leadId,m).run();
-  return json({registered:true,product_key:key,affiliate_status:"pending",next_step:"verify-affiliate",price_observation_saved:true,product_page_saved:true},201);
+  const link = existing || await env.DB.prepare("SELECT id FROM affiliate_links WHERE product_key=?").bind(key).first();
+  return json({registered:true,product_key:key,affiliate_link_id:link?.id||null,offer_id:offerId,offer_status:evaluation.status,affiliate_status:"pending",next_step:"verify-affiliate",price_observation_saved:true,offer_created:true,product_page_saved:true},201);
  }catch(e){return json({error:"marketplace_match_registration_failed",detail:String(e?.message||"database_error").slice(0,160)},500)}
 }
