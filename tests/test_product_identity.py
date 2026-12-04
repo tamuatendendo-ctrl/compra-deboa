@@ -57,6 +57,26 @@ class ProductIdentityTests(unittest.TestCase):
         result = identify_product("Caixa de Som Oontz Clip 12W Bluetooth 5.0 IPX7 Preta")
         self.assertNotIn("ipx7", result["model_tokens"])
 
+
+    def test_liter_capacity_is_not_misclassified_as_model_and_variant_is_review_candidate(self):
+        a = identify_product("Geladeira Electrolux Side by Side IS4S 435L", "shopee", "123456")
+        a.update({"marketplace": "shopee", "external_id": "123456", "title": "Geladeira Electrolux Side by Side IS4S 435L"})
+        b = identify_product("Geladeira Electrolux Side by Side IS4S 440L", "amazon", "B0ABCDE123")
+        b.update({"marketplace": "amazon", "external_id": "B0ABCDE123", "title": "Geladeira Electrolux Side by Side IS4S 440L"})
+        self.assertIn("is4s", a["model_tokens"])
+        self.assertNotIn("435l", a["model_tokens"])
+        self.assertIn("435l", a["capacity_tokens"])
+        self.assertIn("440l", b["capacity_tokens"])
+        comparison = compare_products(a, b)
+        self.assertFalse(comparison["same_product"])
+        self.assertTrue(comparison["candidate_match"])
+        self.assertTrue(comparison["review_required"])
+        self.assertFalse(comparison["merge_allowed"])
+        candidates = find_product_candidates([a, b])
+        self.assertEqual(len(candidates), 1)
+        self.assertEqual(candidates[0]["left"]["capacity_tokens"], ["435l"])
+        self.assertEqual(candidates[0]["right"]["capacity_tokens"], ["440l"])
+
     def test_insufficient_title_does_not_create_identity(self):
         result = identify_product("Fone bluetooth sem fio")
         self.assertIsNone(result["identity_key"])
