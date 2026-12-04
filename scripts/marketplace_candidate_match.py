@@ -206,7 +206,6 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
     # principal; assim status já está definido e conflitos de tensão bloqueiam.
     related_candidate = bool(
         status != "strong_candidate"
-        and not shared_model_codes
         and same_category
         and not any(x.get("spec") == "voltage" for x in conflicts)
     )
