@@ -123,7 +123,7 @@ export async function onRequestPost({ request, env }) {
           validation_json=excluded.validation_json,
           validated_at=excluded.validated_at,
           updated_at=excluded.updated_at
-        WHERE offers.status IN ('candidate', 'pending_affiliate', 'approved')
+        WHERE offers.status IN ('candidate', 'pending_affiliate')
       `).bind(
         offerId, product.product_key, result.status, result.score,
         result.currentPrice, result.referencePrice, result.discountPercent, validation,
