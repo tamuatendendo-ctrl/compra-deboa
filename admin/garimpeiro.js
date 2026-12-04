@@ -258,7 +258,7 @@
       const params = new URLSearchParams({
         review_status: $("leads-status").value,
         min_score: $("leads-min-score").value,
-        limit: "100",
+        limit: "20",
         q: $("leads-search").value.trim(),
         source: $("leads-source").value.trim().toLowerCase(),
       });
