@@ -548,7 +548,7 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
             item_title = str(item.get("title") or "").strip()
             # Não confundir o produto com peças/acessórios citados junto ao modelo.
             # Essa é uma diferença de tipo de item, não uma variação comercial.
-            accessory_terms = r"\\b(?:cesto|peca|pecas|reposicao|reparo|suporte|capa|pelicula|refil|filtro|carcaca|bateria avulsa|carregador avulso)\\b"
+            accessory_terms = r"\b(?:cesto|peca|pecas|reposicao|reparo|suporte|capa|pelicula|refil|filtro|carcaca|bateria avulsa|carregador avulso)\b"
             if re.search(accessory_terms, normalize_title(item_title)) and not re.search(accessory_terms, normalize_title(title)):
                 bucket = stats.setdefault("shopping_results_skipped_before_detail", {})
                 bucket["accessory_or_component"] = bucket.get("accessory_or_component", 0) + 1
