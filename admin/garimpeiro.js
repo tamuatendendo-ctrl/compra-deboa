@@ -1,5 +1,7 @@
 (() => {
   "use strict";
+  const productionHost = location.hostname === "compradeboa.com";
+  const environmentName = productionHost ? "produção" : "Preview";
   const previewHost = location.protocol === "https:" && (
     (location.hostname.endsWith(".compra-deboa.pages.dev") && location.hostname !== "compra-deboa.pages.dev") ||
     location.hostname === "compradeboa.com"
@@ -111,7 +113,7 @@
       return;
     }
     button.disabled = true;
-    output.textContent = "Consultando o banco D1 do Preview…";
+    output.textContent = "Consultando o banco D1 de " + environmentName + "…";
     output.className = "notice small";
     try {
       const data = await api("/api/admin/diagnose-marketplace-product?product_key=" + encodeURIComponent(productKey));
@@ -578,7 +580,7 @@
   $("connect").addEventListener("click", async () => {
     if (!previewHost) return;
     const suppliedToken=$("token").value.trim();
-    if (!suppliedToken) { setMessage("Informe o token administrativo do Preview.","error"); return; }
+    if (!suppliedToken) { setMessage("Informe o token administrativo de " + environmentName + ".","error"); return; }
     $("connect").disabled=true;
     try {
       const response=await fetch("/api/admin/session/login",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",cache:"no-store",body:JSON.stringify({token:suppliedToken})});
@@ -635,14 +637,14 @@
     finally { $("evaluate").disabled=false; }
   });
   $("expire").addEventListener("click", async () => {
-    if (!confirm("Expirar somente ofertas publicadas e vencidas neste ambiente Preview?")) return;
+    if (!confirm("Expirar somente ofertas publicadas e vencidas neste ambiente de " + environmentName + "?")) return;
     $("expire").disabled=true;
     try { const result=await api("/api/admin/expire-offers",{method:"POST",body:"{}"}); await loadData(); setMessage("Ofertas expiradas: "+(result.expired||0)+".","success"); }
     catch(error) { setMessage("Falha na expiração: "+error.message,"error"); }
     finally { $("expire").disabled=false; }
   });
   if (previewHost) {
-    env.textContent=location.hostname==="compradeboa.com"?"Ambiente de produção. Acesso administrativo depende de GARIMPEIRO_PRODUCTION_ENABLED=true e D1 de produção.":"Ambiente Preview detectado. A sessão administrativa é protegida por cookie seguro e expira em até 7 dias.";
+    env.textContent=productionHost?"Ambiente de produção. Acesso administrativo depende de GARIMPEIRO_PRODUCTION_ENABLED=true e D1 de produção.":"Ambiente Preview detectado. A sessão administrativa é protegida por cookie seguro e expira em até 7 dias.";
     fetch("/api/admin/session/status",{credentials:"same-origin",cache:"no-store"})
       .then(async response => {
         if(!response.ok) throw new Error("Sessão ausente ou expirada");
@@ -653,9 +655,9 @@
         await restoreSelectedLead();
         setMessage("Sessão restaurada automaticamente neste navegador.","success");
       })
-      .catch(() => { setConnected(false); setMessage("Conecte-se ao Preview para consultar os dados."); });
+      .catch(() => { setConnected(false); setMessage("Conecte-se ao ambiente de " + environmentName + " para consultar os dados."); });
   } else {
-    env.textContent="Bloqueado: este painel só funciona em um subdomínio Cloudflare Pages Preview (*.compra-deboa.pages.dev). Nenhuma chamada administrativa será realizada.";
+    env.textContent="Bloqueado: este painel só funciona em um ambiente HTTPS autorizado do Compra de Boa. Nenhuma chamada administrativa será realizada.";
     env.classList.add("error"); $("connect").disabled=true;
   }
 })();
