@@ -591,6 +591,9 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
 
         identified_items.sort(key=detail_priority)
         stats["product_details_attempted_items"] = []
+        stats["product_details_pagination_used"] = False
+        stats["product_details_identifier"] = None
+        stats["product_details_engine"] = None
         stats["product_details_queries"] = 0
         stats["product_details_raw_stores"] = 0
         stats["product_details_accepted_stores"] = 0
