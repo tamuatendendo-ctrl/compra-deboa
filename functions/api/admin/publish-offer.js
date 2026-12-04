@@ -10,6 +10,7 @@ export async function onRequestPost({request,env}){
  let b;try{b=await request.json()}catch{return json({error:"invalid_json"},400)}
  const offerId=String(b.offer_id||"");const hours=Number(b.expiration_hours??48);
  if(!offerId||offerId.length>400||!Number.isInteger(hours)||hours<1||hours>168)return json({error:"invalid_request"},400);
+ let stage="load_offer";
  try{
   const row=await env.DB.prepare(`SELECT o.offer_id,o.status,o.current_price,o.reference_price,p.title,p.product_url,p.image_url,
     al.affiliate_url,al.verification_status affiliate_status
@@ -22,6 +23,7 @@ export async function onRequestPost({request,env}){
   const savings=Number(row.reference_price)-Number(row.current_price);
   if(!Number.isFinite(savings)||savings<20)return json({error:"discount_below_minimum"},409);
   const expiresAt=new Date(Date.now()+hours*3600000).toISOString();
+  stage="publish_offer_and_queue_site_telegram";
   await env.DB.batch([
    env.DB.prepare(`UPDATE offers SET status='published',published_at=datetime('now'),expires_at=?,updated_at=datetime('now')
     WHERE offer_id=? AND status='approved'`).bind(expiresAt,offerId),
@@ -31,8 +33,9 @@ export async function onRequestPost({request,env}){
    env.DB.prepare(`INSERT OR IGNORE INTO telegram_deliveries(offer_id,status) SELECT offer_id,'pending'
     FROM offers WHERE offer_id=? AND status='published'`).bind(offerId)
   ]);
+  stage="confirm_publication";
   const final=await env.DB.prepare("SELECT status,expires_at FROM offers WHERE offer_id=?").bind(offerId).first();
   if(final?.status!=="published")return json({error:"publication_state_conflict",status:final?.status||null},409);
   return json({offer_id:offerId,status:"published",expires_at:final.expires_at,site_url:"https://compradeboa.com/",telegram_queued:true});
- }catch(e){return json({error:"offer_publish_failed",detail:String(e?.message||"database_error").slice(0,120)},500)}
+ }catch(e){return json({error:"offer_publish_failed",stage,detail:String(e?.message||"database_error").slice(0,240)},500)}
 }
