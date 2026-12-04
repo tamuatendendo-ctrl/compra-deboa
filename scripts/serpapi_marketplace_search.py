@@ -195,13 +195,18 @@ def _detail_lookup_eligible(assessment: dict) -> bool:
     O Garimpeiro procura oportunidades comerciais, não equivalência técnica.
     Modelo, marca, tamanho, capacidade, cor e outras variantes podem divergir.
     """
+    if assessment.get("status") == "strong_candidate":
+        return True
+    # Uma categoria ampla (ex.: controle/gamepad) não basta para justificar
+    # uma consulta paga. Alternativas precisam ter aderência textual mínima.
+    score = int(assessment.get("score") or 0)
+    same_category = bool(
+        assessment.get("source_category")
+        and assessment.get("source_category") == assessment.get("candidate_category")
+    )
     return bool(
-        assessment.get("status") == "strong_candidate"
-        or assessment.get("related_candidate") is True
-        or (
-            assessment.get("source_category")
-            and assessment.get("source_category") == assessment.get("candidate_category")
-        )
+        score >= 20
+        and (assessment.get("related_candidate") is True or same_category)
     )
 
 def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: str, timeout: int, stats: dict, source_price: float | None = None, _pagination_token: str | None = None) -> list[dict]:
@@ -596,7 +601,9 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
             preferred_rank = 0 if marketplace_rank == 0 else 1
             # Resultados originados em marketplaces têm prioridade sobre lojas
             # externas, sem exigir correspondência exata de produto.
-            return (preferred_rank, marketplace_rank, match_rank, -int(assessment.get("score") or 0), has_page_token)
+            # A aderência ao produto vem antes do marketplace preferido:
+            # evita aprofundar um resultado genérico só porque a loja coincide.
+            return (match_rank, preferred_rank, marketplace_rank, -int(assessment.get("score") or 0), has_page_token)
 
         identified_items.sort(key=detail_priority)
         # Deduplicar depois da ordenação preserva o resultado melhor ranqueado
