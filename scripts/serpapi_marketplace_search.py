@@ -603,8 +603,9 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
         stats["product_details_status"] = "skipped_no_matching_shopping_result"
         for detail_item, shopping_assessment in identified_items[:3]:
             detail_stats = {}
-            stats["product_details_source_label"] = str(detail_item.get("source") or "")[:160]
-            stats["product_details_shopping_match_assessment"] = shopping_assessment
+            if not stats.get("product_details_source_label"):
+                stats["product_details_source_label"] = str(detail_item.get("source") or "")[:160]
+                stats["product_details_shopping_match_assessment"] = shopping_assessment
             detail_candidates = _product_detail_candidates(
                 title, detail_item, api_key, timeout, detail_stats,
                 source_price=source_price,
@@ -616,8 +617,9 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
                 "offers": len(detail_candidates),
             })
             stats["product_details_queries"] += int(detail_stats.get("product_details_queries") or 0)
-            stats["product_details_identifier"] = detail_stats.get("product_details_identifier")
-            stats["product_details_engine"] = detail_stats.get("product_details_engine")
+            if not stats.get("product_details_identifier"):
+                stats["product_details_identifier"] = detail_stats.get("product_details_identifier")
+                stats["product_details_engine"] = detail_stats.get("product_details_engine")
             stats["product_details_status"] = detail_stats.get("product_details_status") or stats["product_details_status"]
             stats["product_details_pagination_used"] = bool(
                 stats.get("product_details_pagination_used") or detail_stats.get("product_details_pagination_used")
