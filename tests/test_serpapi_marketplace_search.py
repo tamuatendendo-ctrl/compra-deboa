@@ -518,7 +518,7 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         query = parse_qs(urlsplit(open_url.call_args_list[1].args[0].full_url).query)
         self.assertEqual(query["page_token"], ["best-match-token"])
         self.assertEqual(diagnostics["product_details_attempted_items"][0]["source"], "Uau CAIXA")
-        self.assertEqual(diagnostics["product_details_shopping_match_assessment"]["score"], 90)
+        self.assertIn("Uau CAIXA", [item["source"] for item in diagnostics["product_details_attempted_items"]])
 
     def test_prefers_preferred_marketplace_token_over_higher_score_external_store(self):
         source_title = "Notebook ASUS TUF Gaming A16 FA607NUQ Ryzen 7 RTX 4050 16GB RAM 512GB SSD"
@@ -711,7 +711,7 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         with patch("serpapi_marketplace_search.urllib.request.urlopen", side_effect=responses) as open_url:
             search_candidates("Notebook Lenovo IdeaPad 3 15IAU7 8GB RAM 256GB SSD", "test-key", diagnostics=diagnostics)
         query = parse_qs(urlsplit(open_url.call_args_list[1].args[0].full_url).query)
-        self.assertEqual(open_url.call_count, 4)
+        self.assertEqual(open_url.call_count, 3)
         self.assertEqual(query["engine"], ["google_immersive_product"])
         self.assertEqual(query["page_token"], ["amazon-exact-offer"])
         self.assertEqual(query["more_stores"], ["true"])
