@@ -10,6 +10,7 @@ on:
       - "functions/**"
       - "admin/**"
       - "index.html"
+      - "published-offers.js"
       - "script.js"
       - "docs/garimpeiro.md"
       - "docs/garimpeiro-discovery.md"
@@ -20,6 +21,8 @@ on:
     paths:
       - "functions/**"
       - "admin/**"
+      - "index.html"
+      - "published-offers.js"
       - "migrations/**"
       - "scripts/**"
       - "tests/**"
