@@ -173,6 +173,20 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
     def category_family(value: str) -> str | None:
         normalized_value = normalize_title(value)
         words = set(normalized_value.split())
+        # "Notebook" também significa caderno em inglês. Só classifica como
+        # computador quando há contexto inequívoco de hardware/informática.
+        if "notebook" in words:
+            computer_context = {
+                "laptop", "computador", "pc", "gamer", "gaming", "ryzen",
+                "intel", "celeron", "pentium", "core", "ssd", "hdd", "ram",
+                "rtx", "gtx", "geforce", "radeon", "amd", "windows",
+            }
+            has_model_code = any(
+                re.fullmatch(r"[a-z]{2,8}\\d[a-z0-9]*|\\d{1,4}[a-z]{1,8}\\d[a-z0-9]*", token)
+                for token in words
+            )
+            if not (words & computer_context) and not has_model_code:
+                return None
         for family, aliases in category_groups.items():
             for alias in aliases:
                 normalized_alias = normalize_title(alias)
