@@ -53,6 +53,10 @@ class ProductIdentityTests(unittest.TestCase):
         intel = identify_product("Notebook Dell Intel Core i5 16GB")
         self.assertIn("i5", intel["model_tokens"])
 
+    def test_ipx_water_resistance_rating_is_not_a_model(self):
+        result = identify_product("Caixa de Som Oontz Clip 12W Bluetooth 5.0 IPX7 Preta")
+        self.assertNotIn("ipx7", result["model_tokens"])
+
     def test_insufficient_title_does_not_create_identity(self):
         result = identify_product("Fone bluetooth sem fio")
         self.assertIsNone(result["identity_key"])
