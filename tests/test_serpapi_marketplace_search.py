@@ -812,5 +812,37 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(diagnostics["total_serpapi_queries"], 2)
 
 
+    def test_accepts_commercial_alternative_with_different_brand_model_size_and_voltage(self):
+        source_title = "Geladeira Consul CRM39AB Frost Free 340L 127V"
+        shopping_payload = {"shopping_results": [{
+            "title": "Refrigerador Electrolux Frost Free Duplex 431L 220V",
+            "source": "Google Shopping",
+            "immersive_product_page_token": "alternative-token",
+        }]}
+        product_payload = {"product_results": {
+            "title": "Refrigerador Electrolux Frost Free Duplex 431L 220V",
+            "stores": [{
+                "name": "Shopee",
+                "title": "Geladeira Electrolux Frost Free Duplex 431L 220V",
+                "link": "https://shopee.com.br/product/123456/987654321",
+                "price": "R$ 2.899,00",
+                "details_and_offers": ["Em estoque on-line"],
+            }],
+        }}
+        responses = []
+        for payload in (shopping_payload, product_payload):
+            response = MagicMock()
+            response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+            responses.append(response)
+        diagnostics = {}
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", side_effect=responses):
+            results = search_candidates(source_title, "test-key", diagnostics=diagnostics)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["title"], "Geladeira Electrolux Frost Free Duplex 431L 220V")
+        self.assertEqual(results[0]["detected_price"], 2899.00)
+        self.assertEqual(results[0]["marketplace_hint"], "shopee")
+        self.assertEqual(results[0]["match_assessment"]["match_level"], "related")
+
+
 if __name__ == "__main__":
     unittest.main()
