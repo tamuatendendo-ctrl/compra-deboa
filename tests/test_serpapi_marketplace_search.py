@@ -410,6 +410,47 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(results[0]["product"]["external_id"], "B0ABCDE123")
         self.assertEqual(results[0]["match_assessment"]["status"], "strong_candidate")
 
+    def test_prefers_best_product_match_when_preferred_marketplace_has_no_valid_candidate(self):
+        source_title = "Britânia Fritadeira Air Fryer BFR37 Revestimento Dura Mais 4,2L 1500W 127V"
+        shopping_payload = {"shopping_results": [
+            {
+                "title": "Cesto Completo Air Fryer Britania Bfr37 Bfr38 Original",
+                "source": "Amazon.com.br - Seller",
+                "immersive_product_page_token": "accessory-token",
+            },
+            {
+                "title": "Air Fryer Fritadeira BFR37 1500W Britânia 4,2L",
+                "source": "Britânia",
+                "immersive_product_page_token": "brand-token",
+            },
+            {
+                "title": "Fritadeira Air Fryer Britânia BFR37 4,2L 1500W Revestimento Dura Mais - Preto",
+                "source": "Uau CAIXA",
+                "immersive_product_page_token": "best-match-token",
+            },
+            {
+                "title": "Britânia Bfr37 fritadeira air fryer preto 4,2L",
+                "source": "Shopee",
+                "immersive_product_page_token": "marketplace-token",
+            },
+        ]}
+        product_payload = {"product_results": {
+            "title": "Fritadeira Air Fryer Britânia BFR37 4,2L 1500W Revestimento Dura Mais - Preto",
+            "stores": [],
+        }}
+        responses = []
+        for payload in (shopping_payload, product_payload):
+            response = MagicMock()
+            response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+            responses.append(response)
+        diagnostics = {}
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", side_effect=responses) as open_url:
+            search_candidates(source_title, "test-key", diagnostics=diagnostics, preferred_marketplace="amazon")
+        query = parse_qs(urlsplit(open_url.call_args_list[1].args[0].full_url).query)
+        self.assertEqual(query["page_token"], ["best-match-token"])
+        self.assertEqual(diagnostics["product_details_source_label"], "Uau CAIXA")
+        self.assertEqual(diagnostics["product_details_shopping_match_assessment"]["score"], 90)
+
     def test_prefers_preferred_marketplace_token_over_higher_score_external_store(self):
         source_title = "Notebook ASUS TUF Gaming A16 FA607NUQ Ryzen 7 RTX 4050 16GB RAM 512GB SSD"
         shopping_payload = {"shopping_results": [
