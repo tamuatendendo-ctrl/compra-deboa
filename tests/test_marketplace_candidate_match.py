@@ -97,6 +97,15 @@ class MarketplaceCandidateMatchTests(unittest.TestCase):
         self.assertIn("ab1030", result["source_model_codes"])
         self.assertIn("waod3", result["candidate_model_codes"])
 
+    def test_ipx_water_resistance_rating_is_not_a_model_code(self):
+        result = assess_marketplace_candidate(
+            "Caixa de Som Oontz Clip 12W Bluetooth 5.0 IPX7 Preta",
+            "Caixa de Som Bluetooth JBL Charge 6",
+        )
+        self.assertNotIn("ipx7", result["source_model_codes"])
+        self.assertNotIn("ipx7", result["candidate_model_codes"])
+        self.assertFalse(any(item.get("spec") == "model" for item in result["variant_conflicts"]))
+
     def test_missing_voltage_requires_manual_review(self):
         result = assess_marketplace_candidate(
             "Secador Philco PSA3250 127V",
