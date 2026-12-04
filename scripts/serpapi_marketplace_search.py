@@ -40,7 +40,7 @@ def build_query(title: str) -> str:
     normalized = normalize_title(clean)
     tokens = normalized.split()
     original_tokens = {
-        normalize_title(token): re.sub(r"^[^\\w]+|[^\\w]+$", "", token)
+        normalize_title(token): token.strip(".,;:!?()[]{}")
         for token in clean.split()
     }
     identity = identify_product(clean)
