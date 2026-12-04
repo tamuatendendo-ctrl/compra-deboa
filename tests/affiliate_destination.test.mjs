@@ -64,8 +64,9 @@ test("revalidates an already verified link and refreshes its verification timest
     assert.equal(response.status, 200);
     assert.equal(payload.status, "verified");
     assert.equal(payload.revalidated, true);
-    assert.equal(updates.length, 2);
+    assert.equal(updates.length, 3);
     assert.match(updates[1].sql, /UPDATE marketplace_match_tasks SET status=/);
+    assert.match(updates[2].sql, /UPDATE offers SET status=/);
     assert.ok(updates[0].sql.includes("verification_status IN ('pending', 'verified')"));
   } finally {
     globalThis.fetch = originalFetch;
