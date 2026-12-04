@@ -188,7 +188,17 @@ def _detail_lookup_eligible(assessment: dict) -> bool:
         # Exigimos ao menos duas âncoras lexicais e score mínimo para pagar
         # a consulta de detalhes e apresentar uma alternativa ao usuário.
         matched = assessment.get("matched_tokens") or []
-        return int(assessment.get("score") or 0) >= 20 and len(matched) >= 2
+        # Termos genéricos de categoria/tecnologia não são evidência suficiente
+        # para pagar uma resolução de produto. Ex.: "Smart TV LED" não aproxima
+        # uma LG 32" de uma Semp 43" de outro modelo.
+        generic_related = {
+            "smart", "led", "tv", "hd", "full", "fhd", "uhd", "4k",
+            "notebook", "laptop", "geladeira", "refrigerador", "smartphone",
+            "celular", "monitor", "fone", "headset", "air", "fryer",
+            "panela", "secador", "lavadora", "aspirador",
+        }
+        meaningful = [token for token in matched if token not in generic_related]
+        return int(assessment.get("score") or 0) >= 20 and len(meaningful) >= 2
     if assessment.get("status") != "manual_review" or assessment.get("variant_conflicts"):
         return False
     if int(assessment.get("score") or 0) < 35:
@@ -602,7 +612,10 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
             # Correspondência forte tem prioridade sobre alternativa relacionada.
             # Dentro do mesmo nível, prioriza relevância textual antes do vendedor.
             match_rank = 0 if assessment.get("status") == "strong_candidate" else 1
-            return (marketplace_rank, match_rank, -int(assessment.get("score") or 0), has_page_token)
+            # A aderência ao produto vem antes da preferência de loja: a
+            # preferência nunca pode fazer um resultado relacionado e fraco
+            # vencer uma correspondência forte.
+            return (match_rank, marketplace_rank, -int(assessment.get("score") or 0), has_page_token)
         identified_items.sort(key=detail_priority)
         if identified_items:
             detail_item, shopping_assessment = identified_items[0]
