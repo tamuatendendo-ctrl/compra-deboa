@@ -933,7 +933,7 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(results, [])
         self.assertEqual(diagnostics["product_details_queries"], 0)
         self.assertEqual(
-            diagnostics["shopping_results_skipped_before_detail"]["low_relevance"],
+            diagnostics["shopping_results_skipped_before_detail"]["manual_review"],
             1,
         )
 
