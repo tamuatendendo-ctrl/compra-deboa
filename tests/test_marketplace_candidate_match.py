@@ -196,6 +196,16 @@ class MarketplaceCandidateMatchTests(unittest.TestCase):
         self.assertTrue(result["related_candidate"])
         self.assertEqual(result["match_level"], "related")
 
+    def test_paper_notebook_is_not_related_to_gaming_computer(self):
+        result = assess_marketplace_candidate(
+            "Notebook ASUS TUF Gaming A16 FA607NUQ Ryzen 7 RTX 4050 16GB 512GB SSD",
+            "The Best Ideas Gag Notebook Lined Journal",
+        )
+        self.assertEqual(result["source_category"], "notebook")
+        self.assertIsNone(result["candidate_category"])
+        self.assertFalse(result["related_candidate"])
+        self.assertEqual(result["match_level"], "low")
+
     def test_unrelated_product_is_low_relevance(self):
         result = assess_marketplace_candidate(
             "Garrafa Squeeze Stitch Disney 670ML",
