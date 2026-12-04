@@ -100,7 +100,7 @@ def compare_products(left: dict, right: dict) -> dict:
     return {
         "same_product": same,
         "candidate_match": same or model_match or family_match,
-        "confidence": "high" if same and left.get("identity_basis") == "marketplace_id" else "medium" if same or model_match else "insufficient",
+        "confidence": "high" if same and left.get("identity_basis") == "marketplace_id" else "medium" if same or model_match or family_match else "insufficient",
         "merge_allowed": same and left.get("identity_basis") == right.get("identity_basis") == "marketplace_id",
         "review_required": (model_match or family_match) and not same,
         "reason": "identical_marketplace_id" if same and left.get("identity_basis") == "marketplace_id" else "title_model_variant_match_requires_review" if model_match and not same else "title_model_family_match_requires_review" if family_match and not same else "title_match_requires_review" if same else "identity_not_proven",
@@ -108,7 +108,7 @@ def compare_products(left: dict, right: dict) -> dict:
 
 
 def find_product_candidates(products: list[dict]) -> list[dict]:
-    """Lista pares com mesmo modelo/variante para revisão, sem mesclar registros."""
+    """Lista pares com mesmo modelo-base para revisão, preservando variantes e sem mesclar."""
     groups = {}
     for product in products:
         # Agrupa pelo modelo-base para que divergências de capacidade/cor também
@@ -128,7 +128,8 @@ def find_product_candidates(products: list[dict]) -> list[dict]:
                 comparison = compare_products(left, right)
                 if comparison["candidate_match"] and comparison["review_required"]:
                     candidates.append({
-                        "model_variant_key": key,
+                        "model_family_key": key,
+                        "model_variant_key": left.get("model_variant_key"),
                         "left": {
                             "marketplace": left.get("marketplace"),
                             "external_id": left.get("external_id"),
