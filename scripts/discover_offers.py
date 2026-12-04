@@ -4,7 +4,7 @@ import argparse, json, os
 from datetime import datetime, timezone
 from pathlib import Path
 from discovery_engine import discover, env_config
-from product_identity import find_product_candidates
+from product_identity import find_product_candidates, identify_product
 from lead_deduplication import find_duplicate_lead_candidates, annotate_duplicate_candidates
 from gatry_collector import collect_gatry
 
@@ -135,13 +135,25 @@ def main(argv=None):
     # Sem APIs dos marketplaces: gerar URLs de busca para localização manual do anúncio exato.
     import subprocess, sys
     subprocess.run([sys.executable, "scripts/marketplace_search_tasks.py", "--input", str(out / "leads.json"), "--output", str(out / "marketplace_search_tasks.json")], check=True)
-    discovered_products = [
-        {**lead["product"], "title": lead["product"].get("title"), "marketplace": lead["product"].get("marketplace"), "external_id": lead["product"].get("external_id")}
-        for lead in result.leads
-        if isinstance(lead.get("product"), dict)
-        and lead["product"].get("marketplace")
-        and lead["product"].get("external_id")
-    ]
+    discovered_products = []
+    for lead in result.leads:
+        product = lead.get("product") if isinstance(lead.get("product"), dict) else {}
+        marketplace = product.get("marketplace")
+        external_id = product.get("external_id")
+        title = product.get("title") or lead.get("title")
+        if not marketplace or not external_id or not title:
+            continue
+        # find_product_candidates consome chaves de identidade normalizadas.
+        # Os produtos vindos do adaptador de marketplace ainda não as possuem;
+        # enriquecemos cada anúncio antes de comparar modelo-base e variantes.
+        identity = identify_product(str(title), str(marketplace), str(external_id))
+        discovered_products.append({
+            **identity,
+            **product,
+            "title": str(title),
+            "marketplace": marketplace,
+            "external_id": external_id,
+        })
     match_candidates = find_product_candidates(discovered_products)
     duplicate_lead_candidates = find_duplicate_lead_candidates(result.leads)
     annotate_duplicate_candidates(result.leads, duplicate_lead_candidates)
