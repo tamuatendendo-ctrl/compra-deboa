@@ -301,7 +301,10 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
         # O preço da fonte só é comparável quando o resultado foi classificado
         # como correspondência forte. Alternativas e correspondências incompletas
         # não devem ser descartadas por comparação de preços entre produtos diferentes.
-        if product_assessment.get("status") != "strong_candidate":
+        source_models = set(product_assessment.get("source_model_codes") or [])
+        candidate_models = set(product_assessment.get("candidate_model_codes") or [])
+        shared_model_anchor = bool(source_models & candidate_models)
+        if product_assessment.get("status") != "strong_candidate" and not shared_model_anchor:
             comparable_source_price = None
         if comparable_source_price and price is not None and price > comparable_source_price * 1.01:
             reason = "price_above_source"
@@ -610,6 +613,14 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
                 "offers": len(detail_candidates),
             })
             stats["product_details_queries"] += int(detail_stats.get("product_details_queries") or 0)
+            stats["product_details_identifier"] = detail_stats.get("product_details_identifier")
+            stats["product_details_engine"] = detail_stats.get("product_details_engine")
+            stats["product_details_status"] = detail_stats.get("product_details_status") or stats["product_details_status"]
+            stats["product_details_pagination_used"] = bool(
+                stats.get("product_details_pagination_used") or detail_stats.get("product_details_pagination_used")
+            )
+            if detail_stats.get("product_details_error"):
+                stats["product_details_error"] = detail_stats["product_details_error"]
             stats["product_details_raw_stores"] += int(detail_stats.get("product_details_raw_stores") or 0)
             stats["product_details_accepted_stores"] += int(detail_stats.get("product_details_accepted_stores") or 0)
             for key, count in (detail_stats.get("product_details_rejected_stores") or {}).items():
@@ -624,6 +635,8 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
             candidates.extend(detail_candidates)
             if detail_candidates:
                 stats["product_details_status"] = "ok"
+                break
+            if detail_stats.get("product_details_status") == "error":
                 break
         if not identified_items:
             stats["product_details_queries"] = 0
