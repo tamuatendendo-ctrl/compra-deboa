@@ -85,11 +85,11 @@ class GarimpeiroTests(unittest.TestCase):
         catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
         item = next(item for item in catalog if f"{item['store']}:{item['id']}" == product_key)
         item["affiliateUrl"] = item["affiliateUrl"] + "?changed=1"
-        with tempfile.NamedTemporaryFile("w", suffix=".json", encoding="utf-8") as f:
-            json.dump([item], f)
-            f.flush()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_catalog = Path(temp_dir) / "catalog.json"
+            temp_catalog.write_text(json.dumps([item]), encoding="utf-8")
             generated = subprocess.run(
-                [sys.executable, str(IMPORTER), f.name],
+                [sys.executable, str(IMPORTER), str(temp_catalog)],
                 check=True, capture_output=True, text=True,
             )
         self.db.executescript(generated.stdout)
@@ -102,11 +102,11 @@ class GarimpeiroTests(unittest.TestCase):
     def test_importer_rejects_product_rating_outside_range(self):
         catalog = json.loads(CATALOG.read_text(encoding="utf-8"))[:1]
         catalog[0]["rating"] = 5.5
-        with tempfile.NamedTemporaryFile("w", suffix=".json", encoding="utf-8") as f:
-            json.dump(catalog, f)
-            f.flush()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_catalog = Path(temp_dir) / "catalog.json"
+            temp_catalog.write_text(json.dumps(catalog), encoding="utf-8")
             result = subprocess.run(
-                [sys.executable, str(IMPORTER), f.name],
+                [sys.executable, str(IMPORTER), str(temp_catalog)],
                 capture_output=True, text=True,
             )
         self.assertNotEqual(result.returncode, 0)
@@ -115,11 +115,11 @@ class GarimpeiroTests(unittest.TestCase):
     def test_duplicate_affiliate_url_is_rejected_by_importer(self):
         catalog = json.loads(CATALOG.read_text(encoding="utf-8"))[:2]
         catalog[1]["affiliateUrl"] = catalog[0]["affiliateUrl"]
-        with tempfile.NamedTemporaryFile("w", suffix=".json", encoding="utf-8") as f:
-            json.dump(catalog, f)
-            f.flush()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_catalog = Path(temp_dir) / "catalog.json"
+            temp_catalog.write_text(json.dumps(catalog), encoding="utf-8")
             result = subprocess.run(
-                [sys.executable, str(IMPORTER), f.name],
+                [sys.executable, str(IMPORTER), str(temp_catalog)],
                 capture_output=True, text=True,
             )
         self.assertNotEqual(result.returncode, 0)
