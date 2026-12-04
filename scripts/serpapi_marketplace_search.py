@@ -315,10 +315,16 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
                 and (same_brand or shared_model)
             )
         )
-        if not store_product_ok or (
-            store_assessment.get("status") == "variant_conflict"
-            or store_assessment.get("missing_voltage")
-        ):
+        # Uma alternativa de outro modelo pode divergir do produto de origem
+        # em código, cor ou especificações sem ser um anúncio incorreto. O anúncio
+        # precisa corresponder ao produto resolvido pelo Google (store_product_ok);
+        # da origem, preservamos como bloqueio obrigatório apenas incompatibilidade
+        # ou ausência de tensão elétrica explicitamente exigida.
+        source_voltage_conflict = any(
+            conflict.get("spec") == "voltage"
+            for conflict in store_assessment.get("variant_conflicts") or []
+        )
+        if not store_product_ok or source_voltage_conflict or store_assessment.get("missing_voltage"):
             reason = "store_product_mismatch" if not store_product_ok else "missing_required_variant"
             stats["product_details_rejected_stores"][reason] = stats["product_details_rejected_stores"].get(reason, 0) + 1
             if len(stats["product_details_rejected_store_samples"]) < 10:
