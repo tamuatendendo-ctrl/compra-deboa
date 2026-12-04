@@ -207,6 +207,12 @@ def _detail_lookup_eligible(assessment: dict) -> bool:
         return False
     if int(assessment.get("score") or 0) < 35:
         return False
+    # Um resultado que mistura o modelo procurado com outro código (ex.:
+    # acessório compatível com BFR37/BFR38) não deve disparar consulta paga
+    # de detalhes. A revisão humana continua disponível, mas não é elegível
+    # para resolução automática de vendedores.
+    if assessment.get("partial_model_code_match") or assessment.get("missing_model_code"):
+        return False
     source_codes = set(assessment.get("source_model_codes") or [])
     candidate_codes = set(assessment.get("candidate_model_codes") or [])
     return bool(source_codes & candidate_codes)
