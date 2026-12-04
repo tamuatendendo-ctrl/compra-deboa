@@ -31,7 +31,7 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         )
         self.assertEqual(
             build_query("Notebook Samsung Galaxy Book4 16GB RAM 512GB SSD"),
-            "Notebook Samsung Galaxy Book4",
+            "Samsung Galaxy Book4",
         )
         self.assertEqual(
             build_query("Air Fryer elétrica WAP Barbecue Heat 8 em 1 digital WC AB1030 (220V)"),
