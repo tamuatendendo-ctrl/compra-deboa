@@ -307,10 +307,20 @@
     host.appendChild(form);host.scrollIntoView({behavior:"smooth",block:"start"});
   }
   async function loadData(cursor = null, page = 1) {
-    const [offers, links] = await Promise.all([
-      api("/api/admin/offers?status=all&limit=100"),
-      api("/api/admin/affiliate-links?limit=100"),
-    ]);
+    // Reconcilia silenciosamente vínculos já verificados que ficaram sem oferta
+    // em versões anteriores. Isso não cria uma etapa operacional para o usuário.
+    const links = await api("/api/admin/affiliate-links?limit=100");
+    for (const link of (links.repairable || [])) {
+      try {
+        await api("/api/admin/verify-affiliate", {
+          method: "POST",
+          body: JSON.stringify({ link_id: link.id }),
+        });
+      } catch {
+        // Mantém o painel utilizável; o vínculo continua visível no diagnóstico.
+      }
+    }
+    const offers = await api("/api/admin/offers?status=all&limit=100");
     let leads = {leads:[]};
     let leadsError = null;
     try {
