@@ -61,6 +61,16 @@
     <div id="message" class="notice" role="status" aria-live="polite">Conecte-se ao Preview para consultar os dados.</div>
   </section>
 
+  <section class="panel" id="product-diagnostic-panel">
+    <div class="row"><h2 class="grow">Diagnóstico de cadastro no banco</h2><span class="pill">Somente leitura</span></div>
+    <p class="small muted">Consulta diretamente o D1 do Preview para mostrar produto, link de afiliado, oferta e tarefa vinculada. Não altera nenhum registro.</p>
+    <div class="row">
+      <input id="diagnostic-product-key" class="grow" value="mercado-livre:MLB73480457" aria-label="Chave do produto para diagnóstico">
+      <button id="diagnose-product" class="secondary" disabled>Diagnosticar produto</button>
+    </div>
+    <pre id="diagnostic-result" class="notice small" style="white-space:pre-wrap;overflow-wrap:anywhere">Conecte-se ao Preview e execute o diagnóstico.</pre>
+  </section>
+
   <section class="panel">
     <div class="row"><h2 class="grow">Links afiliados pendentes</h2><span class="pill">Verificação individual</span></div>
     <p class="small muted">A verificação segue redirecionamentos permitidos e compara o ID final com o produto cadastrado. Links sem identidade confirmada permanecem pendentes.</p>
