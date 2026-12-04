@@ -722,6 +722,25 @@ def discover_one_rotating(leads: list[dict], api_key: str, rotation_seed: int = 
     try:
         diagnostics = {}
         results = search_candidates(lead["title"], api_key, diagnostics=diagnostics, preferred_marketplace=lead.get("marketplace_hint"), source_price=lead.get("detected_price"))
+        for candidate in results:
+            assessment = candidate.get("match_assessment") if isinstance(candidate.get("match_assessment"), dict) else {}
+            relationship = "related_alternative" if assessment.get("match_level") == "related" else "strong_candidate"
+            candidate["source_lead"] = {
+                "lead_id": lead.get("lead_id"),
+                "title": str(lead.get("title") or "")[:500],
+                "detected_price": lead.get("detected_price"),
+            }
+            candidate["opportunity_classification"] = {
+                "type": relationship,
+                "label": "Alternativa relacionada — não é o mesmo produto" if relationship == "related_alternative" else "Correspondência forte — validar anúncio",
+                "is_confirmed_match": False,
+            }
+            product = candidate.get("product") if isinstance(candidate.get("product"), dict) else {}
+            product["source_lead_id"] = lead.get("lead_id")
+            product["source_lead_title"] = str(lead.get("title") or "")[:500]
+            product["opportunity_type"] = relationship
+            product["opportunity_label"] = candidate["opportunity_classification"]["label"]
+            candidate["product"] = product
         return results, {
             "status": "ok", "queries": int(diagnostics.get("total_serpapi_queries") or 1),
             "provider": "serpapi_google_shopping_plus_product" if diagnostics.get("product_details_queries") else "serpapi_google_shopping",
