@@ -41,8 +41,9 @@ No GitHub, abra **Settings → Secrets and variables → Actions** e crie:
 
 | Secret | Valor |
 |---|---|
-| `GARIMPEIRO_API_URL` | URL base HTTPS do deployment Preview, sem caminho, query ou barra final |
+| `GARIMPEIRO_API_URL` | URL base HTTPS do deployment Preview, sem caminho, query ou barra final (usada pelos workflows de Preview) |
 | `GARIMPEIRO_ADMIN_TOKEN` | O mesmo valor de `ADMIN_TOKEN` do Pages Preview |
+| `GARIMPEIRO_ADMIN_TOKEN_PRODUCTION` | O mesmo valor de `ADMIN_TOKEN` do Pages Production; usado exclusivamente pelo dispatcher Telegram de Produção |
 | `CLOUDFLARE_API_TOKEN` | Token Cloudflare com permissão de editar D1 (necessário apenas para o workflow de migration) |
 | `CLOUDFLARE_ACCOUNT_ID` | ID da conta Cloudflare (necessário apenas para o workflow de migration) |
 | `GARIMPEIRO_ALLOWED_DOMAINS` | Domínios autorizados para coleta automatizada, separados por vírgula |
@@ -110,11 +111,11 @@ O sistema não consulta checkout nem exige menor preço do mercado. A avaliaçã
 
 ## 9. Distribuição Telegram
 
-- O workflow `.github/workflows/garimpeiro-telegram.yml` consulta a fila a cada 15 minutos e também pode ser executado manualmente.
+- O workflow `.github/workflows/garimpeiro-telegram.yml` consulta a fila a cada 5 minutos quando estiver no branch padrão e também pode ser executado manualmente.
 - O script `scripts/telegram_dispatch.py` envia a imagem e os dados da oferta para o canal/grupo configurado e confirma a entrega na API.
 - É necessário criar o bot no BotFather, adicioná-lo como administrador do canal/grupo e configurar `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` nos GitHub Actions Secrets.
 - Enquanto o PR estiver em branch de desenvolvimento, execute o workflow por `workflow_dispatch`; o agendamento do GitHub Actions só passa a rodar quando o workflow estiver no branch padrão.
-- A fila e os endpoints administrativos permanecem restritos ao Preview nesta etapa. Para ativar em produção, é necessário aplicar a migration 0006 no D1 de produção, configurar o binding `DB`, o token administrativo e promover as rotas administrativas com a implantação controlada do PR.
+- O dispatcher deste branch está direcionado explicitamente à API `https://compradeboa.com` e usa `GARIMPEIRO_ADMIN_TOKEN_PRODUCTION`. Não execute esse workflow antes de o código estar implantado em Produção e a API de Produção estar validada.
 
 
 ## 10. Ativação controlada em produção
@@ -122,12 +123,12 @@ O sistema não consulta checkout nem exige menor preço do mercado. A avaliaçã
 As rotas administrativas foram preparadas para aceitar o domínio `compradeboa.com` somente quando a variável `GARIMPEIRO_PRODUCTION_ENABLED=true` estiver configurada no ambiente Production do Cloudflare Pages. O padrão continua bloqueado.
 
 Antes de ativar:
-1. Faça merge do PR após revisar e testar o Preview.
-2. Crie/seleciona um D1 exclusivo de produção e associe o binding `DB` ao ambiente Production.
-3. Aplique as migrations `0001` a `0006` no D1 de produção, na ordem documentada acima.
-4. Configure no ambiente Production `ADMIN_TOKEN` (segredo forte e exclusivo) e `GARIMPEIRO_PRODUCTION_ENABLED=true`.
-5. Configure nos GitHub Actions Secrets `GARIMPEIRO_API_URL=https://compradeboa.com`, `GARIMPEIRO_ADMIN_TOKEN` (o token de produção), `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID`.
-6. Abra `https://compradeboa.com/admin/garimpeiro.html`, entre com o token e faça uma publicação de teste controlada.
-7. Execute manualmente o workflow Telegram e confirme a mensagem no canal/grupo antes de depender do agendamento de 15 minutos.
+1. Revisar e validar o Preview antes de autorizar o merge do PR.
+2. Associar o binding `DB` do ambiente Production ao D1 exclusivo `compra-deboa-production`.
+3. Aplicar as migrations `0001` a `0006` no D1 de Produção, na ordem documentada. **Estado atual: concluído e verificado pelo workflow de migrations.**
+4. Configurar no ambiente Production `ADMIN_TOKEN` (segredo forte e exclusivo) e `GARIMPEIRO_PRODUCTION_ENABLED=true`. **Estado atual: configurado.**
+5. Nos GitHub Actions Secrets, manter `GARIMPEIRO_ADMIN_TOKEN` para Preview e `GARIMPEIRO_ADMIN_TOKEN_PRODUCTION` com o mesmo valor do `ADMIN_TOKEN` de Produção. Manter também `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID`. **Estado atual: secrets presentes, conforme conferência do painel.**
+6. Após o merge e novo deploy, validar `https://compradeboa.com/admin/garimpeiro.html` com o token de Produção e executar smoke test autenticado read-only.
+7. Só depois da validação, publicar uma oferta de teste controlada e executar manualmente o workflow Telegram; confirmar a mensagem no canal/grupo. O agendamento é de 5 minutos e só roda automaticamente no branch padrão.
 
 Não ative `GARIMPEIRO_PRODUCTION_ENABLED` antes de configurar o D1 e os secrets. Sem essa variável, todas as rotas administrativas no domínio de produção respondem `403`; o site público continua independente e só lista ofertas publicadas no D1 de produção.
