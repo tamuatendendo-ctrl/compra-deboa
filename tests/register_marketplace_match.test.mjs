@@ -130,7 +130,7 @@ test("Mercado Livre registration keeps catalog ID separate from the selected lis
   assert.equal(priceInsert.values[4], 7506.28);
 });
 
-test("marketplace match is preview-only", async () => {
+test("Mercado Livre accepts the selected listing ID from an /up/ catalog URL", async () => {\n  const { db, calls } = makeDb();\n  const body = validBody({\n    marketplace: "mercado-livre",\n    title: "Nike Precision 8 Low Masculino",\n    external_id: "MLB6574895730",\n    product_url: "https://www.mercadolivre.com.br/tenis-nike-precision-8-low-masculino/up/MLBU3889580156?pdp_filters=item_id%3AMLB6574895730&wid=MLB6574895730",\n    affiliate_url: "https://meli.la/1DZq6o5",\n    current_price: "421.04",\n    original_price: "599.99",\n    shipping_price: "0.00",\n  });\n  const response = await onRequestPost({ request: request(body), env: { ADMIN_TOKEN: "secret", DB: db } });\n  assert.equal(response.status, 201);\n  const affiliateInsert = calls.find(call => call.kind === "run" && call.sql.includes("INSERT INTO affiliate_links"));\n  assert.equal(affiliateInsert.values[2], "MLB6574895730");\n  const productInsert = calls.find(call => call.kind === "run" && call.sql.includes("INSERT INTO products"));\n  assert.equal(productInsert.values[2], "MLB6574895730");\n});\n\ntest("marketplace match is preview-only", async () => {
   const { db, calls } = makeDb();
   const response = await onRequestPost({
     request: request(validBody(), "https://compradeboa.com/api/admin/register-marketplace-match"),
