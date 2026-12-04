@@ -17,7 +17,7 @@ function makeDb(row) {
       return {
         bind(...values) {
           return {
-            first: async () => row,
+            first: async () => sql.includes("FROM price_observations") ? { price: 100, original_price: 150, shipping_price: 0, coupon_discount: 0, availability: "in_stock", observed_at: new Date().toISOString() } : row,
             run: async () => { updates.push({ sql, values }); return { meta: { changes: 1 } }; },
           };
         },
@@ -73,7 +73,7 @@ test("affiliate verifier marks exact destination product as verified", async () 
     assert.equal(payload.product_id, "987654321");
     assert.equal(updates.length, 3);
     assert.match(updates[1].sql, /UPDATE marketplace_match_tasks SET status=/);
-    assert.match(updates[2].sql, /UPDATE offers SET status=/);
+    assert.match(updates[2].sql, /INSERT INTO offers/);
     assert.match(updates[0].sql, /verification_status IN \('pending', 'verified'\)/);
   } finally {
     globalThis.fetch = originalFetch;
