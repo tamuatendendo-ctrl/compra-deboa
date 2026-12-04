@@ -878,5 +878,34 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertGreaterEqual(diagnostics["shopping_results_skipped_before_detail"]["duplicate_product_model"], 1)
 
 
+    def test_accepts_different_speaker_brand_and_model_as_commercial_alternative(self):
+        source_title = "Caixa de Som OontZ Clip 12W Bluetooth IPX7"
+        shopping_payload = {"shopping_results": [{
+            "title": "JBL Go 4 Bluetooth Speaker portátil à prova d'água",
+            "source": "Mercado Livre",
+            "immersive_product_page_token": "speaker-alternative",
+        }]}
+        product_payload = {"product_results": {
+            "title": "JBL Go 4 Bluetooth Speaker portátil",
+            "stores": [{
+                "name": "Mercado Livre",
+                "title": "Caixa de Som JBL Go 4 Bluetooth portátil",
+                "link": "https://produto.mercadolivre.com.br/MLB-9876543210-caixa-som-jbl-go-4",
+                "price": "R$ 229,90",
+            }],
+        }}
+        responses = []
+        for payload in (shopping_payload, product_payload):
+            response = MagicMock()
+            response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+            responses.append(response)
+        diagnostics = {}
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", side_effect=responses):
+            results = search_candidates(source_title, "test-key", diagnostics=diagnostics)
+        self.assertEqual(len(results), 1)
+        self.assertIn("JBL Go 4", results[0]["title"])
+        self.assertEqual(results[0]["detected_price"], 229.90)
+
+
 if __name__ == "__main__":
     unittest.main()
