@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Descobre leads via RSS público e dados Schema.org em domínios autorizados."""
 import argparse, json, os
+from datetime import datetime, timezone
 from pathlib import Path
 from discovery_engine import discover, env_config
 from product_identity import find_product_candidates
@@ -13,6 +14,36 @@ def integrate_marketplace_observations(result, leads):
     known = {(item.get("marketplace"), item.get("external_id")) for item in result.observations}
     for lead in leads:
         observation = lead.pop("structured_observation", None)
+        # Resultados de Google Product já passaram pela validação de URL,
+        # identidade do anúncio, marketplace permitido e preço explícito em BRL.
+        # Converte esse candidato em observação de preço; não aprova/publica oferta.
+        if not isinstance(observation, dict):
+            product = lead.get("product") if isinstance(lead.get("product"), dict) else {}
+            marketplace = product.get("marketplace")
+            external_id = product.get("external_id")
+            price = lead.get("detected_price")
+            if (marketplace in {"amazon", "mercado-livre", "shopee"}
+                    and isinstance(external_id, str) and external_id
+                    and isinstance(price, (int, float)) and not isinstance(price, bool) and price > 0
+                    and product.get("product_url")):
+                availability_map = {"available": "in_stock", "unavailable": "out_of_stock"}
+                observation = {
+                    "marketplace": marketplace,
+                    "external_id": external_id,
+                    "title": str(product.get("title") or lead.get("title") or "")[:500],
+                    "source": "serpapi-google-product",
+                    "price": float(price),
+                    "reference_price": product.get("original_price"),
+                    "shipping_price": None,
+                    "coupon_discount": 0,
+                    "product_rating": None,
+                    "availability": availability_map.get(product.get("availability"), "unknown"),
+                    "observed_at": datetime.now(timezone.utc).isoformat(),
+                    "image_url": None,
+                    "category": lead.get("category"),
+                    "category_label": None,
+                    "product_url": product.get("product_url"),
+                }
         if not isinstance(observation, dict):
             continue
         key = (observation.get("marketplace"), observation.get("external_id"))
