@@ -43,7 +43,11 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         )
         self.assertEqual(
             build_query("Notebook Lenovo IdeaPad 3 15IAU7 8GB RAM 256GB SSD"),
-            "Notebook Lenovo IdeaPad 15IAU7",
+            "Lenovo IdeaPad 15IAU7",
+        )
+        self.assertEqual(
+            build_query("Notebook ASUS TUF Gaming A16 FA607NUQ Ryzen 7 RTX 4050 16GB RAM 512GB SSD"),
+            "ASUS TUF FA607NUQ",
         )
 
     def test_requires_provider_key(self):
