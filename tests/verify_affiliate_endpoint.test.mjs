@@ -100,7 +100,7 @@ test("Mercado Livre affiliate social page verifies the exact catalog or listing 
     assert.equal(payload.status, "verified");
     assert.equal(payload.product_id, "MLB73480457");
     assert.equal(updates.length, 3);
-    assert.match(updates[2].sql, /UPDATE offers SET status=/);
+    assert.match(updates[2].sql, /INSERT INTO offers/);
   } finally { globalThis.fetch = originalFetch; }
 });
 
