@@ -33,8 +33,14 @@ jobs:
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Secret CLOUDFLARE_API_TOKEN ausente"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Secret CLOUDFLARE_ACCOUNT_ID ausente"; exit 1; }
-      - name: Aplicar migration 0006 no D1 Preview
-        run: npx --yes wrangler d1 execute compra-deboa-preview --remote --file=migrations/0006_publication_telegram.sql
+      - name: Aplicar migration 0006 no D1 Preview (somente se necessária)
+        run: |
+          npx --yes wrangler d1 execute compra-deboa-preview --remote --command="PRAGMA table_info(products);" | tee schema-before.txt
+          if grep -q '"name": "product_url"' schema-before.txt; then
+            echo "Migration 0006 já aplicada; nenhuma alteração necessária."
+          else
+            npx --yes wrangler d1 execute compra-deboa-preview --remote --file=migrations/0006_publication_telegram.sql
+          fi
       - name: Confirmar coluna product_url no D1 Preview
         run: |
           npx --yes wrangler d1 execute compra-deboa-preview --remote --command="PRAGMA table_info(products);" | tee schema-check.txt
