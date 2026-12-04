@@ -49,6 +49,10 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
             build_query("Notebook ASUS TUF Gaming A16 FA607NUQ Ryzen 7 RTX 4050 16GB RAM 512GB SSD"),
             "ASUS TUF FA607NUQ",
         )
+        self.assertEqual(
+            build_query("Controle sem fio Sony DualSense para PS5 branco CFI-ZCT1W por R$ 399"),
+            "Controle Sony DualSense ZCT1W",
+        )
 
     def test_skips_detail_lookup_for_mixed_model_codes_that_may_be_accessories(self):
         assessment = {
