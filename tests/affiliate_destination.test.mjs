@@ -34,7 +34,7 @@ test("revalidates an already verified link and refreshes its verification timest
       return {
         bind(...args) {
           return {
-            first: async () => ({
+            first: async () => sql.includes("FROM price_observations") ? { price: 100, original_price: 150, shipping_price: 0, coupon_discount: 0, availability: "in_stock", observed_at: new Date().toISOString() } : ({
               id: 7, product_key: "amazon:B0ABC12345", marketplace: "amazon", external_id: "B0ABC12345",
               affiliate_url: "https://amzn.to/example", verification_status: "verified", affiliate_owner_confirmed: 1,
             }),
@@ -66,7 +66,7 @@ test("revalidates an already verified link and refreshes its verification timest
     assert.equal(payload.revalidated, true);
     assert.equal(updates.length, 3);
     assert.match(updates[1].sql, /UPDATE marketplace_match_tasks SET status=/);
-    assert.match(updates[2].sql, /UPDATE offers SET status=/);
+    assert.match(updates[2].sql, /INSERT INTO offers/);
     assert.ok(updates[0].sql.includes("verification_status IN ('pending', 'verified')"));
   } finally {
     globalThis.fetch = originalFetch;
