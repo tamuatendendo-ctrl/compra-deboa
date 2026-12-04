@@ -845,5 +845,38 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(results[0]["match_assessment"]["candidate_category"], "geladeira")
 
 
+    def test_falls_through_duplicate_model_to_different_category_product(self):
+        source_title = "Notebook ASUS TUF Gaming A16 FA607NUQ Ryzen 7 RTX 4050"
+        shopping_payload = {"shopping_results": [
+            {"title": "Notebook ASUS TUF Gaming A16 FA607NUQ", "source": "Amazon.com.br", "immersive_product_page_token": "same-model-1"},
+            {"title": "Notebook ASUS TUF A16 FA607NUQ 16GB", "source": "Mercado Livre", "immersive_product_page_token": "same-model-2"},
+            {"title": "Notebook Acer Nitro V ANV15 Core i5 RTX 4050", "source": "Shopee", "immersive_product_page_token": "alternative-model"},
+        ]}
+        empty_payload = {"product_results": {"title": "Notebook ASUS TUF Gaming A16 FA607NUQ", "stores": []}}
+        alternative_payload = {"product_results": {
+            "title": "Notebook Acer Nitro V ANV15 Core i5 RTX 4050",
+            "stores": [{
+                "name": "Shopee",
+                "title": "Notebook Acer Nitro V ANV15 Core i5 RTX 4050 16GB RAM 512GB SSD",
+                "link": "https://shopee.com.br/product/12345/987654321",
+                "price": "R$ 3.999,00",
+            }],
+        }}
+        responses = []
+        for payload in (shopping_payload, empty_payload, alternative_payload):
+            response = MagicMock()
+            response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+            responses.append(response)
+        diagnostics = {}
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", side_effect=responses) as open_url:
+            results = search_candidates(source_title, "test-key", diagnostics=diagnostics)
+        self.assertEqual(open_url.call_count, 3)
+        self.assertEqual(len(results), 1)
+        self.assertIn("Acer Nitro", results[0]["title"])
+        self.assertEqual(results[0]["detected_price"], 3999.00)
+        self.assertEqual(diagnostics["product_details_attempted_items"][1]["title"], "Notebook Acer Nitro V ANV15 Core i5 RTX 4050")
+        self.assertGreaterEqual(diagnostics["shopping_results_skipped_before_detail"]["duplicate_product_model"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
