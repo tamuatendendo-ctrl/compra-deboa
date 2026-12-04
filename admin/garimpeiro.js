@@ -82,7 +82,7 @@
   }
   const env = $("environment");
   const message = $("message");
-  const protectedButtons = ["refresh", "evaluate", "expire", "leads-batch-prepare"];
+  const protectedButtons = ["refresh", "evaluate", "expire", "leads-batch-prepare", "diagnose-product"];
   const money = (value) => value == null ? "—" : Number(value).toLocaleString("pt-BR", {style:"currency",currency:"BRL"});
   const setMessage = (text, type = "") => { message.textContent = text; message.className = "notice" + (type ? " " + type : ""); };
   const setConnected = (value) => {
@@ -101,6 +101,65 @@
     if (!response.ok) throw new Error(data.error || ("HTTP " + response.status));
     return data;
   };
+  async function diagnoseProduct() {
+    const button = $("diagnose-product");
+    const output = $("diagnostic-result");
+    const productKey = $("diagnostic-product-key").value.trim();
+    if (!/^(amazon|mercado-livre|shopee):[A-Z0-9_-]{4,100}$/i.test(productKey)) {
+      output.textContent = "Chave inválida. Use marketplace:ID, por exemplo mercado-livre:MLB73480457.";
+      output.className = "notice error small";
+      return;
+    }
+    button.disabled = true;
+    output.textContent = "Consultando o banco D1 do Preview…";
+    output.className = "notice small";
+    try {
+      const data = await api("/api/admin/diagnose-marketplace-product?product_key=" + encodeURIComponent(productKey));
+      const product = data.product;
+      const lines = [
+        "CHAVE: " + data.product_key,
+        "PRODUTO: " + (data.found ? "ENCONTRADO" : "NÃO ENCONTRADO"),
+        product ? "Título: " + (product.title || "—") : "",
+        product ? "ID externo: " + (product.external_id || "—") : "",
+        "",
+        "LINKS DE AFILIADO: " + data.affiliate_links.length,
+        ...data.affiliate_links.map((link,index) =>
+          (index+1) + ". Status: " + link.verification_status +
+          " | ID: " + link.id +
+          " | Titular confirmado: " + (link.affiliate_owner_confirmed ? "sim" : "não") +
+          " | Verificado em: " + (link.verified_at || "—") +
+          " | URL: " + (link.affiliate_url || "—")
+        ),
+        "",
+        "OFERTAS: " + data.offers.length,
+        ...data.offers.map((offer,index) =>
+          (index+1) + ". Status: " + offer.status +
+          " | Preço: " + money(offer.current_price) +
+          " | Referência: " + money(offer.reference_price) +
+          " | Atualizada: " + (offer.updated_at || "—") +
+          " | Offer ID: " + offer.offer_id
+        ),
+        "",
+        "TAREFAS DE MARKETPLACE: " + data.marketplace_tasks.length,
+        ...data.marketplace_tasks.map((task,index) =>
+          (index+1) + ". " + task.marketplace + " | " + task.status +
+          " | Atualizada: " + (task.updated_at || "—")
+        ),
+        "",
+        "Consulta somente leitura: " + (data.diagnostic_read_only ? "sim" : "não")
+      ].filter(line => line !== "");
+      output.textContent = lines.join("\n");
+      output.className = "notice small " + (
+        data.affiliate_links.some(link => link.verification_status === "invalid") ? "error" :
+        data.affiliate_links.some(link => link.verification_status === "verified") ? "success" : ""
+      );
+    } catch (error) {
+      output.textContent = "Falha no diagnóstico: " + error.message;
+      output.className = "notice error small";
+    } finally {
+      button.disabled = false;
+    }
+  }
   const cell = (row, value) => {
     const td = document.createElement("td");
     td.textContent = value == null ? "—" : String(value);
@@ -533,6 +592,7 @@
     $("count-all").textContent=$("count-approved").textContent=$("count-candidate").textContent=$("count-pending").textContent=$("count-leads").textContent="—";
     setMessage("Sessão encerrada neste navegador.");
   });
+  $("diagnose-product").addEventListener("click", diagnoseProduct);
   $("refresh").addEventListener("click", async () => { try { await loadData(); } catch(error) { setMessage(error.message,"error"); } });
   $("evaluate").addEventListener("click", async () => {
     $("evaluate").disabled=true; let cursor=""; let total=0; let batches=0;
