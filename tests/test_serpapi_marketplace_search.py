@@ -12,7 +12,7 @@ from serpapi_marketplace_search import _detail_lookup_eligible, _installment_tot
 class SerpApiMarketplaceSearchTests(unittest.TestCase):
     def test_builds_clean_shopping_query_without_promo_or_price(self):
         query = build_query("Notebook Samsung Galaxy Book4 por R$ 2.999,90 - oferta")
-        self.assertIn("Samsung Galaxy Book4", query)
+        self.assertIn("laptop Samsung Galaxy Book4", query)
         self.assertNotIn("2.999", query)
         self.assertNotIn("oferta", query)
 
@@ -43,11 +43,11 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         )
         self.assertEqual(
             build_query("Notebook Lenovo IdeaPad 3 15IAU7 8GB RAM 256GB SSD"),
-            "Lenovo IdeaPad 15IAU7",
+            "laptop Lenovo IdeaPad 15IAU7",
         )
         self.assertEqual(
             build_query("Notebook ASUS TUF Gaming A16 FA607NUQ Ryzen 7 RTX 4050 16GB RAM 512GB SSD"),
-            "ASUS TUF FA607NUQ",
+            "laptop ASUS TUF FA607NUQ",
         )
         self.assertEqual(
             build_query("Controle sem fio Sony DualSense para PS5 branco CFI-ZCT1W por R$ 399"),
