@@ -25,13 +25,14 @@ test("pending affiliate links return stable cursor pagination", async () => {
   const db = {
     prepare(query) {
       if (query.includes("verification_status = 'pending'")) sql = query;
-      return { bind(...args) {
+      const all = async () => ({ results: query.includes("verification_status = 'pending'") ? [
+        { id: 11, product_key: "shopee:11111" },
+        { id: 12, product_key: "shopee:22222" },
+        { id: 13, product_key: "shopee:33333" },
+      ] : [] });
+      return { all, bind(...args) {
         if (query.includes("verification_status = 'pending'")) values = args;
-        return { all: async () => ({ results: query.includes("verification_status = 'pending'") ? [
-          { id: 11, product_key: "shopee:11111" },
-          { id: 12, product_key: "shopee:22222" },
-          { id: 13, product_key: "shopee:33333" },
-        ] : [] }) };
+        return { all };
       } };
     },
   };
