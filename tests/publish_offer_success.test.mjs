@@ -11,6 +11,8 @@ test("approved offer publication writes site and Telegram outbox events", async 
     prepare(query){
       return {
         bind(...args){return {
+          query,
+          args,
           first:async()=>{
             if(query.includes("SELECT o.offer_id")) return row;
             if(query.includes("SELECT status,expires_at")) return {status:"published",expires_at:"2026-12-05T12:00:00.000Z"};
@@ -32,6 +34,9 @@ test("approved offer publication writes site and Telegram outbox events", async 
   assert.equal(payload.status,"published");
   assert.equal(payload.telegram_queued,true);
   assert.equal(statements.length,3);
+  assert.match(statements[1].query, /SELECT offer_id,'site','publish',\?/);
+  assert.doesNotMatch(statements[1].query, /SELECT offer_id,'site','publish',product_url/);
+  assert.equal(statements[1].args[0], row.product_url);
 });
 
 test("publication expiration is limited to seven days", async () => {
