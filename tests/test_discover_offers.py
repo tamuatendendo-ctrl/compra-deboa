@@ -3,10 +3,34 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from discover_offers import preserve_marketplace_hints, integrate_marketplace_observations
+from discover_offers import preserve_marketplace_hints, integrate_marketplace_observations, build_discovered_products
+from product_identity import find_product_candidates
 
 
 class DiscoverOffersTests(unittest.TestCase):
+
+    def test_build_discovered_products_enriches_identity_and_generates_variant_review_pair(self):
+        leads = [
+            {"title": "Geladeira Electrolux IS4S 435L", "product": {
+                "marketplace": "amazon", "external_id": "B0ABCDE123",
+                "title": "Geladeira Electrolux Side by Side IS4S 435L",
+            }},
+            {"title": "Geladeira Electrolux IS4S 440L", "product": {
+                "marketplace": "shopee", "external_id": "22893986927",
+                "title": "Geladeira Electrolux Side by Side IS4S 440L",
+            }},
+        ]
+        products = build_discovered_products(leads)
+        self.assertEqual(len(products), 2)
+        self.assertEqual(products[0]["model_family_key"], products[1]["model_family_key"])
+        self.assertNotEqual(products[0]["model_variant_key"], products[1]["model_variant_key"])
+        candidates = find_product_candidates(products)
+        self.assertEqual(len(candidates), 1)
+        self.assertTrue(candidates[0]["review_required"])
+        self.assertFalse(candidates[0]["merge_allowed"])
+        self.assertEqual(candidates[0]["left"]["capacity_tokens"], ["435l"])
+        self.assertEqual(candidates[0]["right"]["capacity_tokens"], ["440l"])
+
     def test_only_structured_verified_offer_is_promoted_to_observation(self):
         from types import SimpleNamespace
         result = SimpleNamespace(observations=[])
