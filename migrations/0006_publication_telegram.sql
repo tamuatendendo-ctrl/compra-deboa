@@ -1,4 +1,5 @@
 -- Publicação no site e fila de distribuição Telegram.
+-- Schema obrigatório para a publicação da oferta e entrega estruturada ao Telegram.
 ALTER TABLE products ADD COLUMN product_url TEXT;
 
 CREATE TABLE IF NOT EXISTS telegram_deliveries (
