@@ -57,7 +57,7 @@ def build_query(title: str) -> str:
         "controle", "gamepad", "joystick", "console",
     )
     category = [token for token in tokens if token in category_terms][:2]
-    families = {"galaxy", "thinkpad", "ideapad", "vivobook", "zenbook", "macbook", "nitro", "tuf", "pavilion", "victus", "legion", "surface", "xps", "quantum", "tune"}
+    families = {"galaxy", "thinkpad", "ideapad", "vivobook", "zenbook", "macbook", "nitro", "tuf", "pavilion", "victus", "legion", "surface", "xps", "quantum", "tune", "dualsense", "dualshock"}
     family = [token for token in tokens if token in families][:2]
     if brand and model_codes:
         # "Notebook" é ambíguo em português (computador ou caderno).
