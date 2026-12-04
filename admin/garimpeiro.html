@@ -29,12 +29,12 @@
 <body>
 <main>
   <h1>Garimpeiro</h1>
-  <p class="sub">Painel operacional: descoberta, validação, publicação no site e distribuição Telegram. Operação administrativa protegida no Preview.</p>
+  <p class="sub">Painel operacional: descoberta, validação, publicação no site e distribuição Telegram. Operação administrativa protegida por sessão segura.</p>
 
   <section class="panel">
     <h2>Conexão administrativa</h2>
     <div class="row">
-      <input class="grow" id="token" type="password" autocomplete="off" placeholder="Token administrativo do Preview" aria-label="Token administrativo">
+      <input class="grow" id="token" type="password" autocomplete="off" placeholder="Token administrativo" aria-label="Token administrativo">
       <button id="connect">Conectar</button>
       <button id="disconnect" class="secondary" disabled>Desconectar</button>
     </div>
@@ -58,17 +58,17 @@
       <button id="evaluate" disabled>Avaliar produtos (todos os lotes)</button>
       <button id="expire" class="secondary" disabled>Expirar ofertas vencidas</button>
     </div>
-    <div id="message" class="notice" role="status" aria-live="polite">Conecte-se ao Preview para consultar os dados.</div>
+    <div id="message" class="notice" role="status" aria-live="polite">Conecte-se ao ambiente autorizado para consultar os dados.</div>
   </section>
 
   <section class="panel" id="product-diagnostic-panel">
     <div class="row"><h2 class="grow">Diagnóstico de cadastro no banco</h2><span class="pill">Somente leitura</span></div>
-    <p class="small muted">Consulta diretamente o D1 do Preview para mostrar produto, link de afiliado, oferta e tarefa vinculada. Não altera nenhum registro.</p>
+    <p class="small muted">Consulta diretamente o banco do ambiente atual para mostrar produto, link de afiliado, oferta e tarefa vinculada. Não altera nenhum registro.</p>
     <div class="row">
       <input id="diagnostic-product-key" class="grow" value="mercado-livre:MLB73480457" aria-label="Chave do produto para diagnóstico">
       <button id="diagnose-product" class="secondary" disabled>Diagnosticar produto</button>
     </div>
-    <pre id="diagnostic-result" class="notice small" style="white-space:pre-wrap;overflow-wrap:anywhere">Conecte-se ao Preview e execute o diagnóstico.</pre>
+    <pre id="diagnostic-result" class="notice small" style="white-space:pre-wrap;overflow-wrap:anywhere">Conecte-se ao ambiente atual e execute o diagnóstico.</pre>
   </section>
 
   <section class="panel">
