@@ -17,3 +17,5 @@ CREATE INDEX IF NOT EXISTS idx_telegram_deliveries_status
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_publication_site_once
   ON publication_events(offer_id) WHERE channel='site' AND action='publish';
+
+-- Migration 0006: schema de publicação e distribuição Telegram.
