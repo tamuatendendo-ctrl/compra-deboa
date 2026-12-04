@@ -186,6 +186,16 @@ class MarketplaceCandidateMatchTests(unittest.TestCase):
         )
         self.assertFalse(result["related_candidate"])
 
+    def test_different_dualsense_color_is_related_same_category_variant(self):
+        result = assess_marketplace_candidate(
+            "Controle sem fio Sony DualSense para PS5 branco CFI-ZCT1W",
+            "Controle DualSense Sony Chroma Indigo azul CFI-ZCT1W",
+        )
+        self.assertEqual(result["source_category"], "controle_videogame")
+        self.assertEqual(result["candidate_category"], "controle_videogame")
+        self.assertTrue(result["related_candidate"])
+        self.assertEqual(result["match_level"], "related")
+
     def test_unrelated_product_is_low_relevance(self):
         result = assess_marketplace_candidate(
             "Garrafa Squeeze Stitch Disney 670ML",
