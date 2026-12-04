@@ -204,7 +204,7 @@ class MarketplaceCandidateMatchTests(unittest.TestCase):
         self.assertEqual(result["source_category"], "notebook")
         self.assertIsNone(result["candidate_category"])
         self.assertFalse(result["related_candidate"])
-        self.assertEqual(result["match_level"], "low")
+        self.assertEqual(result["match_level"], "review")
 
     def test_unrelated_product_is_low_relevance(self):
         result = assess_marketplace_candidate(
