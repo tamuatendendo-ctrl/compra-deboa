@@ -24,12 +24,15 @@ test("pending affiliate links return stable cursor pagination", async () => {
   let values = [];
   const db = {
     prepare(query) {
-      sql = query;
-      return { bind(...args) { values = args; return { all: async () => ({ results: [
-        { id: 11, product_key: "shopee:11111" },
-        { id: 12, product_key: "shopee:22222" },
-        { id: 13, product_key: "shopee:33333" },
-      ] }) }; } };
+      if (query.includes("verification_status = 'pending'")) sql = query;
+      return { bind(...args) {
+        if (query.includes("verification_status = 'pending'")) values = args;
+        return { all: async () => ({ results: query.includes("verification_status = 'pending'") ? [
+          { id: 11, product_key: "shopee:11111" },
+          { id: 12, product_key: "shopee:22222" },
+          { id: 13, product_key: "shopee:33333" },
+        ] : [] }) };
+      } };
     },
   };
   const response = await onRequestGet({ request: request("https://feature-garimpeiro-foundation.compra-deboa.pages.dev/api/admin/affiliate-links?after_id=10&limit=2"), env: { ADMIN_TOKEN: "secret", DB: db } });
