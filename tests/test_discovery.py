@@ -3,6 +3,7 @@ from unittest.mock import MagicMock, patch
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from discover_offers import integrate_marketplace_observations
 from discovery_engine import DEFAULT_FEEDS, DEFAULT_QUERIES, EXCLUDED_SOURCE_DOMAINS, EXCLUDED_SOURCE_TERMS, _ROBOTS_CACHE, canonical_url, classify_category, discover, extract_jsonld_products, fetch_feed_data, feed_entries, marketplace_identity, parse_brl_price, parse_google_batch_response, product_observation, resolve_google_news_url, robots_allowed, resolve_public_ip, score_lead, search_feed_url, is_product_promotion_candidate, feed_marketplace_hint
 
 class DiscoveryTests(unittest.TestCase):
@@ -334,6 +335,48 @@ class DiscoveryTests(unittest.TestCase):
         ))
         self.assertEqual(classify_category("Cupom Mercado Livre CUPOM5000TVSSG"), "outros")
         self.assertFalse(is_product_promotion_candidate("Oferta notebook", "Notícia sobre mercado financeiro e bitcoin"))
+
+    def test_google_product_candidate_becomes_price_observation(self):
+        leads = [{
+            "lead_id": "a" * 64,
+            "title": "Geladeira HQ 230L por R$ 1.709",
+            "detected_price": 1899.90,
+            "category": "casa",
+            "product": {
+                "marketplace": "shopee",
+                "external_id": "987654321",
+                "title": "Geladeira Consul 399L Frost Free",
+                "product_url": "https://shopee.com.br/Geladeira-i.12345.987654321",
+                "original_price": 2199.90,
+                "availability": None,
+            },
+        }]
+        class Result:
+            observations = []
+        result = Result()
+        integrate_marketplace_observations(result, leads)
+        self.assertEqual(len(result.observations), 1)
+        obs = result.observations[0]
+        self.assertEqual((obs["marketplace"], obs["external_id"]), ("shopee", "987654321"))
+        self.assertEqual(obs["price"], 1899.90)
+        self.assertEqual(obs["reference_price"], 2199.90)
+        self.assertEqual(obs["availability"], "unknown")
+        self.assertEqual(leads[0]["status"], "structured_product_found")
+        self.assertEqual(leads[0]["product"]["identity_basis"], "marketplace_id")
+        self.assertTrue(obs["observed_at"])
+
+    def test_google_product_candidate_without_direct_product_identity_is_not_observation(self):
+        leads = [{
+            "title": "Geladeira HQ 230L",
+            "detected_price": 1709.00,
+            "product": {"marketplace": "shopee", "external_id": "987654321"},
+        }]
+        class Result:
+            observations = []
+        result = Result()
+        integrate_marketplace_observations(result, leads)
+        self.assertEqual(result.observations, [])
+        self.assertNotEqual(leads[0].get("status"), "structured_product_found")
 
     def test_non_marketplace_is_not_ingested(self):
         self.assertIsNone(product_observation({"@type":"Product","name":"X","offers":{"price":"20"}}, "https://loja.example/p", "test"))
