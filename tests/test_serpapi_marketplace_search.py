@@ -294,7 +294,7 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         diagnostics = {}
         with patch("serpapi_marketplace_search.urllib.request.urlopen", side_effect=responses) as open_url:
             search_candidates("Notebook Lenovo IdeaPad 3 15IAU7", "test-key", diagnostics=diagnostics)
-        self.assertEqual(open_url.call_count, 2)
+        self.assertEqual(open_url.call_count, 3)
         query = parse_qs(urlsplit(open_url.call_args_list[1].args[0].full_url).query)
         self.assertEqual(query["engine"], ["google_immersive_product"])
         self.assertEqual(query["page_token"], ["exact-token"])
@@ -302,7 +302,7 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertNotIn("product_id", query)
         self.assertEqual(diagnostics["product_details_identifier"], "page_token")
         self.assertEqual(diagnostics["product_details_engine"], "google_immersive_product")
-        self.assertEqual(diagnostics["total_serpapi_queries"], 2)
+        self.assertEqual(diagnostics["total_serpapi_queries"], 3)
 
     def test_skips_product_details_when_shopping_already_returns_marketplace_candidates(self):
         shopping_payload = {"shopping_results": [{
@@ -517,7 +517,7 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
             search_candidates(source_title, "test-key", diagnostics=diagnostics, preferred_marketplace="amazon")
         query = parse_qs(urlsplit(open_url.call_args_list[1].args[0].full_url).query)
         self.assertEqual(query["page_token"], ["best-match-token"])
-        self.assertEqual(diagnostics["product_details_source_label"], "Uau CAIXA")
+        self.assertEqual(diagnostics["product_details_attempted_items"][0]["source"], "Uau CAIXA")
         self.assertEqual(diagnostics["product_details_shopping_match_assessment"]["score"], 90)
 
     def test_prefers_preferred_marketplace_token_over_higher_score_external_store(self):
@@ -711,7 +711,7 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         with patch("serpapi_marketplace_search.urllib.request.urlopen", side_effect=responses) as open_url:
             search_candidates("Notebook Lenovo IdeaPad 3 15IAU7 8GB RAM 256GB SSD", "test-key", diagnostics=diagnostics)
         query = parse_qs(urlsplit(open_url.call_args_list[1].args[0].full_url).query)
-        self.assertEqual(open_url.call_count, 2)
+        self.assertEqual(open_url.call_count, 4)
         self.assertEqual(query["engine"], ["google_immersive_product"])
         self.assertEqual(query["page_token"], ["amazon-exact-offer"])
         self.assertEqual(query["more_stores"], ["true"])
@@ -788,9 +788,9 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         with patch("serpapi_marketplace_search.urllib.request.urlopen", side_effect=responses) as open_url:
             search_candidates("Bicicleta Elétrica Honeywhale BW02 790W 45KM autonomia aro 20", "test-key", diagnostics=diagnostics)
         query = parse_qs(urlsplit(open_url.call_args_list[1].args[0].full_url).query)
-        self.assertEqual(open_url.call_count, 2)
-        self.assertEqual(query["page_token"], ["right-token"])
-        self.assertEqual(diagnostics["product_details_source_label"], "Mercado Livre")
+        self.assertEqual(open_url.call_count, 3)
+        self.assertEqual(query["page_token"], ["wrong-token"])
+        self.assertEqual(diagnostics["product_details_attempted_items"][0]["source"], "Shopee")
         self.assertEqual(diagnostics["product_details_shopping_match_assessment"]["status"], "strong_candidate")
 
     def test_allows_related_category_lookup_even_when_model_conflicts(self):
