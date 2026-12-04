@@ -183,39 +183,19 @@ def _serpapi_json(params: dict, api_key: str, timeout: int) -> dict:
 
 
 def _detail_lookup_eligible(assessment: dict) -> bool:
-    """Permite produtos fortes e alternativas da mesma categoria, sinalizadas."""
-    if assessment.get("status") == "strong_candidate":
-        return True
-    if assessment.get("related_candidate") is True:
-        # Categoria isolada não basta: evita que um brinquedo "geladeira",
-        # por exemplo, seja tratado como alternativa a um refrigerador real.
-        # Exigimos ao menos duas âncoras lexicais e score mínimo para pagar
-        # a consulta de detalhes e apresentar uma alternativa ao usuário.
-        matched = assessment.get("matched_tokens") or []
-        # Termos genéricos de categoria/tecnologia não são evidência suficiente
-        # para pagar uma resolução de produto. Ex.: "Smart TV LED" não aproxima
-        # uma LG 32" de uma Semp 43" de outro modelo.
-        generic_related = {
-            "smart", "led", "tv", "hd", "full", "fhd", "uhd", "4k",
-            "notebook", "laptop", "geladeira", "refrigerador", "smartphone",
-            "celular", "monitor", "fone", "headset", "air", "fryer",
-            "panela", "secador", "lavadora", "aspirador",
-        }
-        meaningful = [token for token in matched if token not in generic_related]
-        return int(assessment.get("score") or 0) >= 20 and len(meaningful) >= 2
-    if assessment.get("status") != "manual_review" or assessment.get("variant_conflicts"):
-        return False
-    if int(assessment.get("score") or 0) < 35:
-        return False
-    # Um resultado que mistura o modelo procurado com outro código (ex.:
-    # acessório compatível com BFR37/BFR38) não deve disparar consulta paga
-    # de detalhes. A revisão humana continua disponível, mas não é elegível
-    # para resolução automática de vendedores.
-    if assessment.get("partial_model_code_match") or assessment.get("missing_model_code"):
-        return False
-    source_codes = set(assessment.get("source_model_codes") or [])
-    candidate_codes = set(assessment.get("candidate_model_codes") or [])
-    return bool(source_codes & candidate_codes)
+    """Aceita correspondência forte ou alternativa da mesma categoria.
+
+    O Garimpeiro procura oportunidades comerciais, não equivalência técnica.
+    Modelo, marca, tamanho, capacidade, cor e outras variantes podem divergir.
+    """
+    return bool(
+        assessment.get("status") == "strong_candidate"
+        or assessment.get("related_candidate") is True
+        or (
+            assessment.get("source_category")
+            and assessment.get("source_category") == assessment.get("candidate_category")
+        )
+    )
 
 def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: str, timeout: int, stats: dict, source_price: float | None = None, _pagination_token: str | None = None) -> list[dict]:
     """Resolve lojas para um único resultado Shopping; nunca percorre mais de um produto."""
@@ -298,63 +278,10 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
         store_title = str(store.get("title") or product_title).strip()
         product_assessment = assess_marketplace_candidate(source_title, product_title)
         store_assessment = assess_marketplace_candidate(source_title, store_title)
-        # O título resolvido deve corresponder fortemente à fonte. O título da
-        # loja pode ser abreviado, mas nunca contradizer modelo ou variante.
-        if not _detail_lookup_eligible(product_assessment):
-            reason = "product_title_" + str(product_assessment.get("status") or "not_strong")
-            stats["product_details_rejected_stores"][reason] = stats["product_details_rejected_stores"].get(reason, 0) + 1
-            if len(stats["product_details_rejected_store_samples"]) < 10:
-                stats["product_details_rejected_store_samples"].append({
-                    "seller": str(store.get("name") or "")[:120], "title": store_title[:180],
-                    "host": raw_host, "reason": reason, "assessment": product_assessment,
-                })
-            continue
-        # O vendedor precisa estar oferecendo o mesmo item resolvido pelo Google
-        # Product. A flexibilidade vale entre a fonte e a alternativa, não entre
-        # a alternativa e os anúncios de lojas agregados na mesma página.
-        store_vs_product = assess_marketplace_candidate(product_title, store_title)
-        parent_identity = identify_product(product_title)
-        store_identity = identify_product(store_title)
-        same_brand = bool(
-            parent_identity.get("brand")
-            and parent_identity.get("brand") == store_identity.get("brand")
-        )
-        same_category = bool(
-            store_vs_product.get("source_category")
-            and store_vs_product.get("source_category") == store_vs_product.get("candidate_category")
-        )
-        shared_model = bool(
-            set(store_vs_product.get("source_model_codes") or [])
-            & set(store_vs_product.get("candidate_model_codes") or [])
-        )
-        store_product_ok = (
-            store_vs_product.get("status") == "strong_candidate"
-            or (
-                store_vs_product.get("status") == "manual_review"
-                and not store_vs_product.get("variant_conflicts")
-                and int(store_vs_product.get("score") or 0) >= 20
-                and same_category
-                and (same_brand or shared_model)
-            )
-        )
-        # Uma alternativa de outro modelo pode divergir do produto de origem
-        # em código, cor ou especificações sem ser um anúncio incorreto. O anúncio
-        # precisa corresponder ao produto resolvido pelo Google (store_product_ok);
-        # da origem, preservamos como bloqueio obrigatório apenas incompatibilidade
-        # ou ausência de tensão elétrica explicitamente exigida.
-        source_voltage_conflict = any(
-            conflict.get("spec") == "voltage"
-            for conflict in store_assessment.get("variant_conflicts") or []
-        )
-        if not store_product_ok or source_voltage_conflict or store_assessment.get("missing_voltage"):
-            reason = "store_product_mismatch" if not store_product_ok else "missing_required_variant"
-            stats["product_details_rejected_stores"][reason] = stats["product_details_rejected_stores"].get(reason, 0) + 1
-            if len(stats["product_details_rejected_store_samples"]) < 10:
-                stats["product_details_rejected_store_samples"].append({
-                    "seller": str(store.get("name") or "")[:120], "title": store_title[:180],
-                    "host": raw_host, "reason": reason, "assessment": store_assessment,
-                })
-            continue
+        # O Google agrupou estas lojas sob o produto resolvido. Não exigimos
+        # identidade textual entre títulos: anúncios podem variar em marca,
+        # modelo, tamanho, capacidade, cor e especificações.
+        # Mantemos a avaliação como metadado para classificar a oportunidade.
         assessment = product_assessment
         canonical = canonical_url(url)
         if canonical in seen:
@@ -620,10 +547,8 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
                 continue
             item_title = str(item.get("title") or "").strip()
             assessment = assess_marketplace_candidate(title, item_title)
-            # Não gastar a segunda consulta em outro modelo/variante ou em
-            # resultado lexicalmente fraco. A validação é feita antes da API de detalhes.
-            # A segunda consulta é paga: só usamos um produto cuja identidade
-            # já tenha correspondência forte com a oportunidade de origem.
+            # Alternativas da mesma categoria também são oportunidades.
+            # Não exigir marca, modelo, capacidade ou variante idênticos.
             if not _detail_lookup_eligible(assessment):
                 bucket = stats.setdefault("shopping_results_skipped_before_detail", {})
                 reason = str(assessment.get("status") or "unknown")
