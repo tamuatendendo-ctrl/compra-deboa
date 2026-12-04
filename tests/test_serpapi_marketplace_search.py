@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 from urllib.parse import urlsplit, parse_qs
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from serpapi_marketplace_search import _installment_total, _shopping_price_details, build_query, discover_one_rotating, search_candidates
+from serpapi_marketplace_search import _detail_lookup_eligible, _installment_total, _shopping_price_details, build_query, discover_one_rotating, search_candidates
 
 
 class SerpApiMarketplaceSearchTests(unittest.TestCase):
@@ -49,6 +49,18 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
             build_query("Notebook ASUS TUF Gaming A16 FA607NUQ Ryzen 7 RTX 4050 16GB RAM 512GB SSD"),
             "ASUS TUF FA607NUQ",
         )
+
+    def test_skips_detail_lookup_for_mixed_model_codes_that_may_be_accessories(self):
+        assessment = {
+            "status": "manual_review",
+            "score": 40,
+            "source_model_codes": ["bfr37"],
+            "candidate_model_codes": ["bfr37", "bfr38"],
+            "partial_model_code_match": True,
+            "missing_model_code": False,
+            "variant_conflicts": [],
+        }
+        self.assertFalse(_detail_lookup_eligible(assessment))
 
     def test_requires_provider_key(self):
         with self.assertRaisesRegex(ValueError, "SERPAPI_API_KEY"):
