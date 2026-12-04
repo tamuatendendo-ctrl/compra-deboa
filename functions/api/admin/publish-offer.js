@@ -28,8 +28,8 @@ export async function onRequestPost({request,env}){
    env.DB.prepare(`UPDATE offers SET status='published',published_at=datetime('now'),expires_at=?,updated_at=datetime('now')
     WHERE offer_id=? AND status='approved'`).bind(expiresAt,offerId),
    env.DB.prepare(`INSERT OR IGNORE INTO publication_events(offer_id,channel,action,external_reference,payload_json)
-    SELECT offer_id,'site','publish',product_url,json_object('title',?,'affiliate_url',?,'product_url',?) FROM offers
-    WHERE offer_id=? AND status='published'`).bind(row.title,row.affiliate_url,row.product_url,offerId),
+    SELECT offer_id,'site','publish',?,json_object('title',?,'affiliate_url',?,'product_url',?) FROM offers
+    WHERE offer_id=? AND status='published'`).bind(row.product_url,row.title,row.affiliate_url,row.product_url,offerId),
    env.DB.prepare(`INSERT OR IGNORE INTO telegram_deliveries(offer_id,status) SELECT offer_id,'pending'
     FROM offers WHERE offer_id=? AND status='published'`).bind(offerId)
   ]);
