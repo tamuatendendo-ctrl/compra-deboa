@@ -39,7 +39,10 @@ def build_query(title: str) -> str:
     # marca, família e código de modelo para o Shopping retornar o item exato.
     normalized = normalize_title(clean)
     tokens = normalized.split()
-    original_tokens = {normalize_title(token): token for token in clean.split()}
+    original_tokens = {
+        normalize_title(token): re.sub(r"^[^\\w]+|[^\\w]+$", "", token)
+        for token in clean.split()
+    }
     identity = identify_product(clean)
     brand = identity.get("brand")
     excluded = re.compile(r"^(?:\d+(?:gb|tb|hz|w|v|mah|ml|mm|cm|l)|\d{3,4}[hup]|(?:ddr|lpddr)\d+|(?:rtx|gtx|rx)\d{3,4}|i[3579]\d*)$")
@@ -63,7 +66,10 @@ def build_query(title: str) -> str:
         # "Notebook" é ambíguo em português (computador ou caderno).
         # Com marca + família + código comercial, removemos o termo genérico
         # para não desviar o Google Shopping para papelaria.
-        focused_category = [token for token in category if token not in {"notebook", "laptop"}]
+        focused_category = [
+            "laptop" if token in {"notebook", "laptop"} else token
+            for token in category
+        ]
         focused = list(dict.fromkeys(
             [original_tokens.get(token, token) for token in focused_category]
             + [original_tokens.get(brand, brand.title())]
