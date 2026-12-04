@@ -915,5 +915,27 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(results[0]["detected_price"], 229.90)
 
 
+    def test_skips_same_category_result_with_zero_product_relevance(self):
+        shopping_payload = {"shopping_results": [{
+            "title": "H Aa// Wzx/gamepad Joystick De 2,4 G Com Controle Sem 2026.",
+            "source": "Mercado Livre",
+            "immersive_product_page_token": "unrelated-gamepad-token",
+        }]}
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(shopping_payload).encode()
+        diagnostics = {}
+        with patch("serpapi_marketplace_search.urllib.request.urlopen", return_value=response) as open_url:
+            results = search_candidates(
+                "Controle sem fio Sony DualSense para PS5 branco CFI-ZCT1W",
+                "test-key", diagnostics=diagnostics,
+            )
+        self.assertEqual(open_url.call_count, 1)
+        self.assertEqual(results, [])
+        self.assertEqual(diagnostics["product_details_queries"], 0)
+        self.assertEqual(
+            diagnostics["shopping_results_skipped_before_detail"]["low_relevance"],
+            1,
+        )
+
 if __name__ == "__main__":
     unittest.main()
