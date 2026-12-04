@@ -1,5 +1,6 @@
 import { adminTokenAuthorized } from "../../../lib/admin_auth.js";
 import { adminHostAllowed } from "../../../lib/admin_access.js";
+import { evaluateObservedOffer } from "../../../scripts/offer_evaluator.js";
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
   headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
@@ -153,15 +154,82 @@ export async function onRequestPost({ request, env }) {
       return json({ status: "invalid", reason: "product_id_mismatch", expected_id: row.external_id, actual_id: actualId }, 200);
     }
 
+    // A confirmação do afiliado é a transição automática para a fila de aprovação.
+    // Reutiliza a observação de preço já registrada na etapa Localização e monetização.
+    const observation = await env.DB.prepare(`
+      SELECT price, original_price, shipping_price, coupon_discount, availability, observed_at
+      FROM price_observations
+      WHERE product_key=?
+      ORDER BY observed_at DESC, id DESC
+      LIMIT 1
+    `).bind(row.product_key).first();
+    if (!observation) {
+      return json({ status: "pending", reason: "price_observation_missing" }, 409);
+    }
+
+    const now = Date.now();
+    const evaluation = evaluateObservedOffer({
+      currentPrice: Number(observation.price),
+      referencePrice: observation.original_price === null ? null : Number(observation.original_price),
+      shippingPrice: observation.shipping_price === null ? 0 : Number(observation.shipping_price),
+      couponDiscount: observation.coupon_discount === null ? 0 : Number(observation.coupon_discount),
+      availability: observation.availability || "unknown",
+      affiliateVerified: true,
+      observedAt: observation.observed_at,
+      now,
+    });
+    const validation = JSON.stringify({
+      reasons: evaluation.reasons,
+      policy: evaluation.policy,
+      evaluated_at: new Date(now).toISOString(),
+      publishable: false,
+      source: "affiliate_verification",
+    });
+    const offerId = "auto:" + row.product_key;
+
     const updated = await env.DB.prepare(`
       UPDATE affiliate_links
       SET verification_status='verified', verified_at=datetime('now'), updated_at=datetime('now')
       WHERE id=? AND marketplace=? AND external_id=? AND verification_status IN ('pending', 'verified')
     `).bind(linkId, row.marketplace, row.external_id).run();
     if (!updated.meta?.changes) return json({ status: "pending", reason: "link_state_changed_during_verification" }, 409);
-    await env.DB.prepare("UPDATE marketplace_match_tasks SET status='verified',updated_at=datetime('now') WHERE candidate_product_key=? AND marketplace=?").bind(row.product_key,row.marketplace).run();
-    await env.DB.prepare("UPDATE offers SET status='candidate',updated_at=datetime('now') WHERE product_key=? AND status='pending_affiliate'").bind(row.product_key).run();
-    return json({ status: "verified", product_id: actualId, revalidated: wasVerified });
+
+    await env.DB.batch([
+      env.DB.prepare(`
+        INSERT INTO offers
+          (offer_id, product_key, status, score, current_price, reference_price,
+           discount_percent, validation_json, validated_at, updated_at)
+        VALUES (?, ?, 'candidate', ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+        ON CONFLICT(offer_id) DO UPDATE SET
+          status=CASE WHEN offers.status='approved' THEN 'approved' ELSE 'candidate' END,
+          score=excluded.score,
+          current_price=excluded.current_price,
+          reference_price=excluded.reference_price,
+          discount_percent=excluded.discount_percent,
+          validation_json=excluded.validation_json,
+          validated_at=datetime('now'),
+          updated_at=datetime('now')
+        WHERE offers.status IN ('candidate', 'pending_affiliate', 'approved')
+      `).bind(
+        offerId, row.product_key, evaluation.score, evaluation.currentPrice,
+        evaluation.referencePrice, evaluation.discountPercent, validation,
+      ),
+      env.DB.prepare("UPDATE marketplace_match_tasks SET status='verified',updated_at=datetime('now') WHERE candidate_product_key=? AND marketplace=?").bind(row.product_key,row.marketplace),
+    ]);
+
+    const offer = await env.DB.prepare("SELECT status FROM offers WHERE offer_id=?").bind(offerId).first();
+    if (!offer) {
+      return json({ status: "verified", product_id: actualId, offer_created: false, reason: "offer_not_created" }, 500);
+    }
+    return json({
+      status: "verified",
+      product_id: actualId,
+      revalidated: wasVerified,
+      offer_created: true,
+      offer_id: offerId,
+      offer_status: offer.status,
+      next_step: "manual_offer_approval",
+    });
   } catch {
     return json({ status: "pending", reason: "redirect_resolution_failed" }, 200);
   }
