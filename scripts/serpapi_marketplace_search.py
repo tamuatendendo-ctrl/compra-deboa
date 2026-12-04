@@ -298,9 +298,10 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
             comparable_source_price = float(source_price) if source_price is not None else None
         except (TypeError, ValueError):
             comparable_source_price = None
-        # Preço da fonte só é comparável quando é o mesmo produto. Para
-        # alternativa de categoria, o valor da fonte não é teto de preço.
-        if product_assessment.get("related_candidate"):
+        # O preço da fonte só é comparável quando o resultado foi classificado
+        # como correspondência forte. Alternativas e correspondências incompletas
+        # não devem ser descartadas por comparação de preços entre produtos diferentes.
+        if product_assessment.get("status") != "strong_candidate":
             comparable_source_price = None
         if comparable_source_price and price is not None and price > comparable_source_price * 1.01:
             reason = "price_above_source"
@@ -535,8 +536,9 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
         })
         stats["accepted_marketplace_results"] += 1
 
-    # Google Shopping product_link costuma apontar para o Google. Se nenhum
-    # marketplace direto foi aceito, resolve no máximo um produto via Google Product.
+    # Google Shopping product_link costuma apontar para o Google.
+    # Tentamos até três produtos resolvíveis; se um não trouxer oferta válida,
+    # avançamos para o próximo resultado em vez de encerrar a descoberta.
     if stats["accepted_marketplace_results"] == 0:
         identified_items = []
         for item in shopping_results:
@@ -547,21 +549,19 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
                 continue
             item_title = str(item.get("title") or "").strip()
             # Não confundir o produto com peças/acessórios citados junto ao modelo.
-            # Essa é uma diferença de tipo de item, não uma variação comercial.
             accessory_terms = r"\b(?:cesto|peca|pecas|reposicao|reparo|suporte|capa|pelicula|refil|filtro|carcaca|bateria avulsa|carregador avulso)\b"
             if re.search(accessory_terms, normalize_title(item_title)) and not re.search(accessory_terms, normalize_title(title)):
                 bucket = stats.setdefault("shopping_results_skipped_before_detail", {})
                 bucket["accessory_or_component"] = bucket.get("accessory_or_component", 0) + 1
                 continue
             assessment = assess_marketplace_candidate(title, item_title)
-            # Alternativas da mesma categoria também são oportunidades.
-            # Não exigir marca, modelo, capacidade ou variante idênticos.
             if not _detail_lookup_eligible(assessment):
                 bucket = stats.setdefault("shopping_results_skipped_before_detail", {})
                 reason = str(assessment.get("status") or "unknown")
                 bucket[reason] = bucket.get(reason, 0) + 1
                 continue
             identified_items.append((item, assessment))
+
         def detail_priority(entry: tuple) -> tuple:
             item, assessment = entry
             source = normalize_title(str(item.get("source") or ""))
@@ -579,32 +579,59 @@ def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: 
             else:
                 marketplace_rank = 2
             has_page_token = 0 if str(item.get("immersive_product_page_token") or "").strip() else 1
-            # Modelo comercial compartilhado é evidência de identidade mais
-            # forte que cobertura lexical: títulos de marketplace costumam ser
-            # abreviados. Alternativas sem modelo compartilhado ficam atrás.
             source_models = set(assessment.get("source_model_codes") or [])
             candidate_models = set(assessment.get("candidate_model_codes") or [])
             shared_model = bool(source_models & candidate_models)
             match_rank = 0 if assessment.get("status") == "strong_candidate" or shared_model else 1
-            # A preferência de marketplace só desempata quando há um
-            # candidato daquele marketplace. Se ele não existir (ou tiver sido
-            # filtrado), escolhemos primeiro a melhor correspondência do produto.
             preferred_rank = 0 if marketplace_rank == 0 else 1
             return (match_rank, preferred_rank, -int(assessment.get("score") or 0), marketplace_rank, has_page_token)
+
         identified_items.sort(key=detail_priority)
-        if identified_items:
-            detail_item, shopping_assessment = identified_items[0]
+        stats["product_details_attempted_items"] = []
+        stats["product_details_queries"] = 0
+        stats["product_details_raw_stores"] = 0
+        stats["product_details_accepted_stores"] = 0
+        stats["product_details_rejected_stores"] = {}
+        stats["product_details_store_hosts_seen"] = {}
+        stats["product_details_rejected_store_samples"] = []
+        stats["product_details_status"] = "skipped_no_matching_shopping_result"
+        for detail_item, shopping_assessment in identified_items[:3]:
+            detail_stats = {}
             stats["product_details_source_label"] = str(detail_item.get("source") or "")[:160]
             stats["product_details_shopping_match_assessment"] = shopping_assessment
-            detail_candidates = _product_detail_candidates(title, detail_item, api_key, timeout, stats, source_price=source_price)
+            detail_candidates = _product_detail_candidates(
+                title, detail_item, api_key, timeout, detail_stats,
+                source_price=source_price,
+            )
+            stats["product_details_attempted_items"].append({
+                "title": str(detail_item.get("title") or "")[:180],
+                "source": str(detail_item.get("source") or "")[:120],
+                "status": detail_stats.get("product_details_status"),
+                "offers": len(detail_candidates),
+            })
+            stats["product_details_queries"] += int(detail_stats.get("product_details_queries") or 0)
+            stats["product_details_raw_stores"] += int(detail_stats.get("product_details_raw_stores") or 0)
+            stats["product_details_accepted_stores"] += int(detail_stats.get("product_details_accepted_stores") or 0)
+            for key, count in (detail_stats.get("product_details_rejected_stores") or {}).items():
+                stats["product_details_rejected_stores"][key] = stats["product_details_rejected_stores"].get(key, 0) + count
+            for host, count in (detail_stats.get("product_details_store_hosts_seen") or {}).items():
+                stats["product_details_store_hosts_seen"][host] = stats["product_details_store_hosts_seen"].get(host, 0) + count
+            for sample in detail_stats.get("product_details_rejected_store_samples") or []:
+                if len(stats["product_details_rejected_store_samples"]) < 20:
+                    stats["product_details_rejected_store_samples"].append(sample)
+            if detail_stats.get("product_details_pagination_used"):
+                stats["product_details_pagination_used"] = True
             candidates.extend(detail_candidates)
-        else:
-            stats["product_details_status"] = "skipped_no_matching_shopping_result"
+            if detail_candidates:
+                stats["product_details_status"] = "ok"
+                break
+        if not identified_items:
             stats["product_details_queries"] = 0
             stats["product_details_raw_stores"] = 0
             stats["product_details_accepted_stores"] = 0
             stats["product_details_rejected_stores"] = {}
             stats["product_details_store_hosts_seen"] = {}
+            stats["product_details_status"] = "skipped_no_matching_shopping_result"
 
     stats["total_serpapi_queries"] = 1 + int(stats.get("product_details_queries") or 0)
     return candidates
