@@ -76,7 +76,7 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
         for token in normalize_title(value).split():
             if len(token) < 4:
                 continue
-            if re.fullmatch(r"\d+(?:gb|tb|hz|w|v|mah|ml|mm|cm|l)", token):
+            if re.fullmatch(r"\d+(?:gb|tb|hz|w|v|mah|ml|mm|cm|l)", token) or re.fullmatch(r"ipx\d+", token):
                 continue
             # Processador, GPU e memória são especificações, não SKU do produto.
             if re.fullmatch(r"\d{3,4}[hup]|(?:ddr|lpddr)\d+|(?:rtx|gtx|rx)\d{3,4}|i[3579]\d*", token):
