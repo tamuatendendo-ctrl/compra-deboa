@@ -33,3 +33,10 @@ test("evaluation excludes inactive products and safely returns an empty batch", 
   assert.equal(payload.published, 0);
   assert.match(sql, /p\.active = 1/);
 });
+
+test("reevaluation never overwrites a manually approved offer", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../functions/api/admin/evaluate-offers.js", import.meta.url), "utf8");
+  assert.match(source, /WHERE offers\.status IN \('candidate', 'pending_affiliate'\)/);
+  assert.doesNotMatch(source, /WHERE offers\.status IN \('candidate', 'pending_affiliate', 'approved'\)/);
+});
