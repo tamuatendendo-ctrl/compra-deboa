@@ -40,6 +40,9 @@ def identify_product(title: str, marketplace: str | None = None, external_id: st
     # Modelos precisam misturar letras e números: "A55", "SM S921B", "WH1000XM5".
     model_tokens = []
     for token in tokens:
+        # IPX4/IPX7 são índices de proteção, não identificadores de modelo.
+        if re.fullmatch(r"ipx\d+", token):
+            continue
         if re.fullmatch(r"[a-z]\d|(?=.*[a-z])(?=.*\d)[a-z0-9-]{3,20}", token):
             model_tokens.append(token)
     model_prefixes = {"iphone", "ipad", "galaxy", "thinkpad", "ideapad", "vivobook", "zenbook", "macbook", "surface", "xps", "inspiron", "pavilion", "victus", "legion", "redmi", "poco"}
