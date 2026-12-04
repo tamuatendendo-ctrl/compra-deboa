@@ -54,6 +54,7 @@ def build_query(title: str) -> str:
         "secador", "panela", "smart", "tv", "fone", "headset", "tenis",
         "smartphone", "celular", "monitor", "camera", "lavadora",
         "microondas", "ventilador", "aspirador", "lixadeira", "bicicleta",
+        "controle", "gamepad", "joystick", "console",
     )
     category = [token for token in tokens if token in category_terms][:2]
     families = {"galaxy", "thinkpad", "ideapad", "vivobook", "zenbook", "macbook", "nitro", "tuf", "pavilion", "victus", "legion", "surface", "xps", "quantum", "tune"}
