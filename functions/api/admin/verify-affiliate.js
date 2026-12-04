@@ -194,28 +194,26 @@ export async function onRequestPost({ request, env }) {
     `).bind(linkId, row.marketplace, row.external_id).run();
     if (!updated.meta?.changes) return json({ status: "pending", reason: "link_state_changed_during_verification" }, 409);
 
-    await env.DB.batch([
-      env.DB.prepare(`
-        INSERT INTO offers
-          (offer_id, product_key, status, score, current_price, reference_price,
-           discount_percent, validation_json, validated_at, updated_at)
-        VALUES (?, ?, 'candidate', ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
-        ON CONFLICT(offer_id) DO UPDATE SET
-          status=CASE WHEN offers.status='approved' THEN 'approved' ELSE 'candidate' END,
-          score=excluded.score,
-          current_price=excluded.current_price,
-          reference_price=excluded.reference_price,
-          discount_percent=excluded.discount_percent,
-          validation_json=excluded.validation_json,
-          validated_at=datetime('now'),
-          updated_at=datetime('now')
-        WHERE offers.status IN ('candidate', 'pending_affiliate', 'approved')
-      `).bind(
-        offerId, row.product_key, evaluation.score, evaluation.currentPrice,
-        evaluation.referencePrice, evaluation.discountPercent, validation,
-      ),
-      env.DB.prepare("UPDATE marketplace_match_tasks SET status='verified',updated_at=datetime('now') WHERE candidate_product_key=? AND marketplace=?").bind(row.product_key,row.marketplace),
-    ]);
+    await env.DB.prepare("UPDATE marketplace_match_tasks SET status='verified',updated_at=datetime('now') WHERE candidate_product_key=? AND marketplace=?").bind(row.product_key,row.marketplace).run();
+    await env.DB.prepare(`
+      INSERT INTO offers
+        (offer_id, product_key, status, score, current_price, reference_price,
+         discount_percent, validation_json, validated_at, updated_at)
+      VALUES (?, ?, 'candidate', ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+      ON CONFLICT(offer_id) DO UPDATE SET
+        status=CASE WHEN offers.status='approved' THEN 'approved' ELSE 'candidate' END,
+        score=excluded.score,
+        current_price=excluded.current_price,
+        reference_price=excluded.reference_price,
+        discount_percent=excluded.discount_percent,
+        validation_json=excluded.validation_json,
+        validated_at=datetime('now'),
+        updated_at=datetime('now')
+      WHERE offers.status IN ('candidate', 'pending_affiliate', 'approved')
+    `).bind(
+      offerId, row.product_key, evaluation.score, evaluation.currentPrice,
+      evaluation.referencePrice, evaluation.discountPercent, validation,
+    ).run();
 
     const offer = await env.DB.prepare("SELECT status FROM offers WHERE offer_id=?").bind(offerId).first();
     if (!offer) {
