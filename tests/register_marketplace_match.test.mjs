@@ -63,7 +63,7 @@ test("marketplace match accepts a valid product ID for the selected marketplace"
   });
   assert.equal(response.status, 201);
   assert.equal((await response.json()).registered, true);
-  assert.equal(calls.length, 0);
+  assert.ok(calls.some(call => call.sql.includes("INSERT INTO products")));
 });
 
 test("marketplace match requires owner confirmation and a higher reference price", async () => {
@@ -127,10 +127,10 @@ test("Mercado Livre affiliate link keeps the registered product identity", async
   assert.equal(productInsert.values[2], "MLB73480457");
   const priceInsert = calls.find(call => call.kind === "run" && call.sql.includes("INSERT INTO price_observations"));
   assert.ok(priceInsert);
-  assert.equal(priceInsert.values[1], 7506.28);
-  assert.equal(priceInsert.values[2], 8799);
-  assert.equal(priceInsert.values[3], 0);
-  assert.equal(priceInsert.values[4], 7506.28);
+  assert.equal(priceInsert.values[2], 7506.28);
+  assert.equal(priceInsert.values[3], 8799);
+  assert.equal(priceInsert.values[4], 0);
+  assert.equal(priceInsert.values[5], 7506.28);
 });
 
 test("Mercado Livre accepts the selected listing ID from an /up/ catalog URL", async () => {
