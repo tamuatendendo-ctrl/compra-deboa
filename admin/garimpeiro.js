@@ -98,7 +98,7 @@
       cache:"no-store",
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || ("HTTP " + response.status));
+    if (!response.ok) throw new Error([data.error || ("HTTP " + response.status), data.stage ? "etapa=" + data.stage : "", data.detail || ""].filter(Boolean).join(" · "));
     return data;
   };
   async function diagnoseProduct() {
