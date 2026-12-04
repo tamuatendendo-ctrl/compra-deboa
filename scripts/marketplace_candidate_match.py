@@ -159,12 +159,26 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
         "bicicleta": {"bicicleta", "bike"},
         "lixadeira": {"lixadeira"},
         "cafeteira": {"cafeteira", "coffee"},
+        "caixa_som": {"caixa de som", "speaker", "speakers", "alto falante", "soundbar"},
+        "console": {"console", "playstation", "xbox", "nintendo", "videogame"},
+        "camera": {"camera", "câmera", "action cam", "webcam"},
+        "tablet": {"tablet", "ipad"},
+        "ar_condicionado": {"ar condicionado", "climatizador"},
+        "sound": {"microfone", "microphone", "headphone", "earbuds"},
+        "ferramenta": {"furadeira", "parafusadeira", "lixadeira", "esmerilhadeira", "serra"},
+        "roupa": {"camisa", "camiseta", "calca", "bermuda", "vestido", "jaqueta"},
+        "calcado": {"tenis", "sapato", "bota", "sandalia"},
     }
     def category_family(value: str) -> str | None:
-        words = set(normalize_title(value).split())
+        normalized_value = normalize_title(value)
+        words = set(normalized_value.split())
         for family, aliases in category_groups.items():
-            if words & aliases:
-                return family
+            for alias in aliases:
+                normalized_alias = normalize_title(alias)
+                if (" " in normalized_alias and normalized_alias in normalized_value) or (
+                    " " not in normalized_alias and normalized_alias in words
+                ):
+                    return family
         return None
     source_category = category_family(source_title)
     candidate_category = category_family(candidate_title)
