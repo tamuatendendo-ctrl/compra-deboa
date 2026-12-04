@@ -217,7 +217,7 @@ def _detail_lookup_eligible(assessment: dict) -> bool:
     candidate_codes = set(assessment.get("candidate_model_codes") or [])
     return bool(source_codes & candidate_codes)
 
-def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: str, timeout: int, stats: dict, source_price: float | None = None) -> list[dict]:
+def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: str, timeout: int, stats: dict, source_price: float | None = None, _pagination_token: str | None = None) -> list[dict]:
     """Resolve lojas para um único resultado Shopping; nunca percorre mais de um produto."""
     page_token = str(shopping_item.get("immersive_product_page_token") or "").strip()
     product_id = str(shopping_item.get("product_id") or "").strip()
@@ -225,6 +225,8 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
         # O token de oferta exige o mecanismo Google Immersive Product.
         # more_stores amplia a resposta de 3-5 para até 13 vendedores.
         params = {"engine": "google_immersive_product", "page_token": page_token, "more_stores": "true", "gl": "br", "hl": "pt"}
+        if _pagination_token:
+            params["next_page_token"] = _pagination_token
         stats["product_details_identifier"] = "page_token"
         stats["product_details_engine"] = "google_immersive_product"
     elif product_id:
@@ -441,6 +443,31 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
             "note": "Oferta localizada no Google Product. Confirmar manualmente identidade, variante, preço final, frete e estoque no marketplace antes de qualquer aprovação.",
         })
         stats["product_details_accepted_stores"] += 1
+    # A primeira página pode conter apenas vendedores externos ou anúncios
+    # inválidos. Se o Google informar paginação, fazemos uma única tentativa
+    # adicional — e somente quando ainda não existe nenhuma oferta elegível.
+    next_page_token = str(payload.get("stores_next_page_token") or "").strip()
+    if not candidates and page_token and next_page_token and not _pagination_token:
+        next_stats = {}
+        next_candidates = _product_detail_candidates(
+            source_title, shopping_item, api_key, timeout, next_stats,
+            source_price=source_price, _pagination_token=next_page_token,
+        )
+        stats["product_details_queries"] += int(next_stats.get("product_details_queries") or 0)
+        stats["product_details_raw_stores"] += int(next_stats.get("product_details_raw_stores") or 0)
+        stats["product_details_accepted_stores"] += int(next_stats.get("product_details_accepted_stores") or 0)
+        for key, count in (next_stats.get("product_details_rejected_stores") or {}).items():
+            stats["product_details_rejected_stores"][key] = stats["product_details_rejected_stores"].get(key, 0) + count
+        for host, count in (next_stats.get("product_details_store_hosts_seen") or {}).items():
+            stats["product_details_store_hosts_seen"][host] = stats["product_details_store_hosts_seen"].get(host, 0) + count
+        for sample in next_stats.get("product_details_rejected_store_samples") or []:
+            if len(stats["product_details_rejected_store_samples"]) < 10:
+                stats["product_details_rejected_store_samples"].append(sample)
+        stats["product_details_pagination_used"] = True
+        stats["product_details_status"] = next_stats.get("product_details_status") or "no_eligible_marketplace_stores"
+        return next_candidates
+
+    stats["product_details_pagination_used"] = bool(_pagination_token)
     stats["product_details_status"] = "ok" if candidates else "no_eligible_marketplace_stores"
     return candidates
 
