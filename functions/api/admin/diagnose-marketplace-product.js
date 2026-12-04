@@ -30,8 +30,8 @@ export async function onRequestGet({ request, env }) {
     ).bind(productKey).all();
 
     const tasks = await env.DB.prepare(
-      "SELECT lead_id, marketplace, status, candidate_product_key, updated_at FROM marketplace_match_tasks WHERE candidate_product_key=? OR (marketplace=? AND status IN ('candidate_registered','verified')) ORDER BY updated_at DESC LIMIT 20"
-    ).bind(productKey, "mercado-livre").all();
+      "SELECT lead_id, marketplace, status, candidate_product_key, updated_at FROM marketplace_match_tasks WHERE candidate_product_key=? ORDER BY updated_at DESC LIMIT 20"
+    ).bind(productKey).all();
 
     return json({
       product_key: productKey,
