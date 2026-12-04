@@ -71,8 +71,9 @@ test("affiliate verifier marks exact destination product as verified", async () 
     assert.equal(response.status, 200);
     assert.equal(payload.status, "verified");
     assert.equal(payload.product_id, "987654321");
-    assert.equal(updates.length, 2);
+    assert.equal(updates.length, 3);
     assert.match(updates[1].sql, /UPDATE marketplace_match_tasks SET status=/);
+    assert.match(updates[2].sql, /UPDATE offers SET status=/);
     assert.match(updates[0].sql, /verification_status IN \('pending', 'verified'\)/);
   } finally {
     globalThis.fetch = originalFetch;
@@ -98,7 +99,8 @@ test("Mercado Livre affiliate social page verifies the exact catalog or listing 
     const payload = await response.json();
     assert.equal(payload.status, "verified");
     assert.equal(payload.product_id, "MLB73480457");
-    assert.equal(updates.length, 2);
+    assert.equal(updates.length, 3);
+    assert.match(updates[2].sql, /UPDATE offers SET status=/);
   } finally { globalThis.fetch = originalFetch; }
 });
 
