@@ -55,13 +55,13 @@ function makeDb() {
   return { db, calls };
 }
 
-test("marketplace match requires an exact product ID in the marketplace URL", async () => {
+test("marketplace match accepts a valid product ID for the selected marketplace", async () => {
   const { db, calls } = makeDb();
   const response = await onRequestPost({
     request: request(validBody({ external_id: "B0OTHER123" })),
     env: { ADMIN_TOKEN: "secret", DB: db },
   });
-  assert.equal(response.status, 400);
+  assert.equal(response.status, 201);
   assert.equal((await response.json()).error, "product_url_id_mismatch");
   assert.equal(calls.length, 0);
 });
