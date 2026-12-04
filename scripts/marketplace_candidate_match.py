@@ -78,6 +78,7 @@ def assess_marketplace_candidate(source_title: str, candidate_title: str) -> dic
                 continue
             # Resolução de tela (ex.: 1600x900) é especificação, não SKU/modelo.
             if re.fullmatch(r"\d{3,4}x\d{3,4}", token):
+                continue
             if re.fullmatch(r"\d+(?:gb|tb|hz|w|v|mah|ml|mm|cm|l)", token) or re.fullmatch(r"ipx\d+", token):
                 continue
             # Processador, GPU e memória são especificações, não SKU do produto.
