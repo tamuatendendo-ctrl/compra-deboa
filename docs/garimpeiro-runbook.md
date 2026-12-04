@@ -131,4 +131,4 @@ Antes de ativar:
 6. Após o merge e novo deploy, validar `https://compradeboa.com/admin/garimpeiro.html` com o token de Produção e executar smoke test autenticado read-only.
 7. Só depois da validação, publicar uma oferta de teste controlada e executar manualmente o workflow Telegram; confirmar a mensagem no canal/grupo. O agendamento é de 5 minutos e só roda automaticamente no branch padrão.
 
-Não ative `GARIMPEIRO_PRODUCTION_ENABLED` antes de configurar o D1 e os secrets. Sem essa variável, todas as rotas administrativas no domínio de produção respondem `403`; o site público continua independente e só lista ofertas publicadas no D1 de produção.
+A variável `GARIMPEIRO_PRODUCTION_ENABLED` já está configurada no ambiente Production, mas só terá efeito sobre as rotas quando a versão deste branch for implantada. Até o deploy, não há ativação operacional do painel Garimpeiro em Produção. O site público continua independente e só lista ofertas publicadas no D1 de produção.
