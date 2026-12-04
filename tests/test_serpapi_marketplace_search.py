@@ -841,7 +841,8 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(results[0]["title"], "Geladeira Electrolux Frost Free Duplex 431L 220V")
         self.assertEqual(results[0]["detected_price"], 2899.00)
         self.assertEqual(results[0]["marketplace_hint"], "shopee")
-        self.assertEqual(results[0]["match_assessment"]["match_level"], "related")
+        self.assertEqual(results[0]["match_assessment"]["source_category"], "geladeira")
+        self.assertEqual(results[0]["match_assessment"]["candidate_category"], "geladeira")
 
 
 if __name__ == "__main__":
