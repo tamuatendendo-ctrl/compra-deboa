@@ -2,6 +2,11 @@ name: Garimpeiro - aplicar migration 0006 no Preview
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/garimpeiro-foundation]
+    paths:
+      - "migrations/0006_publication_telegram.sql"
+      - ".github/workflows/garimpeiro-migrate-preview.yml"
 
 permissions:
   contents: read
@@ -30,3 +35,7 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Secret CLOUDFLARE_ACCOUNT_ID ausente"; exit 1; }
       - name: Aplicar migration 0006 no D1 Preview
         run: npx --yes wrangler d1 execute compra-deboa-preview --remote --file=migrations/0006_publication_telegram.sql
+      - name: Confirmar coluna product_url no D1 Preview
+        run: |
+          npx --yes wrangler d1 execute compra-deboa-preview --remote --command="PRAGMA table_info(products);" | tee schema-check.txt
+          grep -q '"name": "product_url"' schema-check.txt
