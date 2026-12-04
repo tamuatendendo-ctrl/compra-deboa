@@ -206,6 +206,10 @@ class SerpApiMarketplaceSearchTests(unittest.TestCase):
         self.assertEqual(status["queries"], 1)
         self.assertEqual(status["provider"], "serpapi_google_shopping")
         self.assertEqual(status["source_lead_id"], "b")
+        self.assertEqual(results[0]["source_lead"]["lead_id"], "b")
+        self.assertEqual(results[0]["product"]["source_lead_id"], "b")
+        self.assertEqual(results[0]["opportunity_classification"]["type"], "strong_candidate")
+        self.assertFalse(results[0]["opportunity_classification"]["is_confirmed_match"])
 
 
     def test_rotation_prefers_model_coded_leads_over_generic_products(self):
