@@ -193,6 +193,7 @@ def main():
     queue = request_json(api + "/api/admin/telegram-queue?limit=20", admin_token)
     deliveries = queue.get("deliveries", [])
     sent = 0
+    failed = 0
     for item in deliveries:
         title = html.escape(str(item.get("title") or "Oferta Compra de Boa"))
         marketplace = html.escape(str(item.get("marketplace") or "").replace("-", " ").title())
@@ -218,9 +219,24 @@ def main():
             })
             sent += 1
         except Exception as exc:
-            print(f"Falha ao enviar {item.get('offer_id')}: {exc}", file=sys.stderr)
-            raise
-    print(f"Telegram: {sent} oferta(s) enviada(s); {len(deliveries)} na fila consultada.")
+            failed += 1
+            error = str(exc)[:1000]
+            print(f"Falha ao enviar {item.get('offer_id')}: {error}", file=sys.stderr)
+            try:
+                request_json(api + "/api/admin/telegram-queue", admin_token, "POST", {
+                    "offer_id": item["offer_id"], "error": error,
+                })
+            except Exception as record_error:
+                print(
+                    f"Não foi possível registrar a falha de {item.get('offer_id')}: {record_error}",
+                    file=sys.stderr,
+                )
+            # Uma oferta problemática não pode interromper as próximas da fila.
+            continue
+    print(
+        f"Telegram: {sent} enviada(s), {failed} com falha; "
+        f"{len(deliveries)} oferta(s) consultada(s)."
+    )
 
 
 if __name__ == "__main__":
