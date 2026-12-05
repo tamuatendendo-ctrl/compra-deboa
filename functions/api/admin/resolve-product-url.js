@@ -51,7 +51,7 @@ function metaContent(html, key) {
   const tags = html.match(/<meta\b[^>]*>/gi) || [];
   for (const tag of tags) {
     const attrs = {};
-    for (const match of tag.matchAll(/([a-z:-]+)\\s*=\\s*(?:"([^"]*)"|'([^']*)')/gi)) {
+    for (const match of tag.matchAll(/([a-z:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
       attrs[match[1].toLowerCase()] = match[2] ?? match[3] ?? "";
     }
     const identity = (attrs.property || attrs.name || attrs.itemprop || "").toLowerCase();
