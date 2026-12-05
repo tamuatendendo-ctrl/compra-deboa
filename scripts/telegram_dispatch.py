@@ -48,33 +48,49 @@ def _public_image_url(image_url):
 
 
 def download_product_image(image_url):
-    """Download the image ourselves so Telegram does not need to fetch marketplace URLs."""
-    import ipaddress
-    import socket
+    """Download and normalize supported web image formats to Telegram-ready JPEG."""
+    import io
+    from PIL import Image
     from urllib.parse import urlsplit
 
-    parsed = _public_image_url(image_url)
+    _public_image_url(image_url)
     request = urllib.request.Request(str(image_url), headers={
         "User-Agent": "Mozilla/5.0 (compatible; CompraDeBoa/1.0)",
-        "Accept": "image/jpeg,image/png",
+        "Accept": "image/avif,image/webp,image/jpeg,image/png,*/*;q=0.8",
     })
     with urllib.request.urlopen(request, timeout=20) as response:
         final = urlsplit(response.geturl())
         if final.scheme != "https" or not final.hostname:
             raise ValueError("Redirecionamento de imagem inseguro")
-        # Validate the final redirect target too.
         _public_image_url(response.geturl())
         content_type = response.headers.get_content_type().lower()
-        if content_type not in ("image/jpeg", "image/png"):
-            raise ValueError(f"Formato de imagem não suportado: {content_type}")
+        if not content_type.startswith("image/"):
+            raise ValueError(f"URL não retornou uma imagem: {content_type}")
         data = response.read(10 * 1024 * 1024 + 1)
     if not data or len(data) > 10 * 1024 * 1024:
         raise ValueError("Imagem vazia ou maior que 10 MB")
-    if content_type == "image/jpeg" and not data.startswith(b"\xff\xd8\xff"):
-        raise ValueError("Arquivo não corresponde a JPEG")
-    if content_type == "image/png" and not data.startswith(b"\x89PNG\r\n\x1a\n"):
-        raise ValueError("Arquivo não corresponde a PNG")
-    return data, content_type
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            image.load()
+            if image.width < 1 or image.height < 1:
+                raise ValueError("Dimensões de imagem inválidas")
+            if image.mode not in ("RGB", "L"):
+                if "A" in image.getbands():
+                    background = Image.new("RGB", image.size, "white")
+                    background.paste(image, mask=image.getchannel("A"))
+                    image = background
+                else:
+                    image = image.convert("RGB")
+            elif image.mode == "L":
+                image = image.convert("RGB")
+            output = io.BytesIO()
+            image.save(output, format="JPEG", quality=90, optimize=True)
+            jpeg = output.getvalue()
+    except Exception as exc:
+        raise ValueError(f"Não foi possível converter a imagem ({content_type}): {exc}") from exc
+    if len(jpeg) > 10 * 1024 * 1024:
+        raise ValueError("Imagem convertida excede 10 MB")
+    return jpeg, "image/jpeg"
 
 
 def telegram_send(bot_token, chat_id, text, image_url=None):
@@ -117,7 +133,7 @@ def telegram_send(bot_token, chat_id, text, image_url=None):
                 "chat_id": chat_id, "caption": text[:1024], "parse_mode": "HTML"
             }, image_data, image_type)
         except Exception as exc:
-            print(f"Upload da imagem falhou; enviando texto sem prévia: {exc}", file=sys.stderr)
+            raise RuntimeError(f"Envio com imagem obrigatório falhou: {exc}") from exc
 
     return send_form("sendMessage", {
         "chat_id": chat_id, "text": text[:4096],
