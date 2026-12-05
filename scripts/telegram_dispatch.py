@@ -70,9 +70,9 @@ def download_product_image(image_url):
         data = response.read(10 * 1024 * 1024 + 1)
     if not data or len(data) > 10 * 1024 * 1024:
         raise ValueError("Imagem vazia ou maior que 10 MB")
-    if content_type == "image/jpeg" and not data.startswith(b"\\xff\\xd8\\xff"):
+    if content_type == "image/jpeg" and not data.startswith(b"\xff\xd8\xff"):
         raise ValueError("Arquivo não corresponde a JPEG")
-    if content_type == "image/png" and not data.startswith(b"\\x89PNG\r\\n\\x1a\\n"):
+    if content_type == "image/png" and not data.startswith(b"\x89PNG\r\n\x1a\n"):
         raise ValueError("Arquivo não corresponde a PNG")
     return data, content_type
 
