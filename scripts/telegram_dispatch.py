@@ -30,19 +30,31 @@ def money(value):
 
 def telegram_send(bot_token, chat_id, text, image_url=None):
     base = f"https://api.telegram.org/bot{bot_token}/"
+
+    def send(endpoint, payload):
+        data = urllib.parse.urlencode(payload).encode("utf-8")
+        req = urllib.request.Request(base + endpoint, data=data, method="POST")
+        with urllib.request.urlopen(req, timeout=30) as response:
+            result = json.loads(response.read().decode("utf-8"))
+        if not result.get("ok"):
+            raise RuntimeError("Telegram API não confirmou o envio")
+        return str(result["result"]["message_id"])
+
+    # Alguns marketplaces bloqueiam o download da imagem pelo Telegram.
+    # A falha do sendPhoto não pode impedir a publicação do texto da oferta.
     if image_url and image_url.startswith("https://"):
-        payload = {"chat_id": chat_id, "photo": image_url, "caption": text[:1024], "parse_mode": "HTML"}
-        endpoint = "sendPhoto"
-    else:
-        payload = {"chat_id": chat_id, "text": text[:4096], "parse_mode": "HTML", "disable_web_page_preview": False}
-        endpoint = "sendMessage"
-    data = urllib.parse.urlencode(payload).encode("utf-8")
-    req = urllib.request.Request(base + endpoint, data=data, method="POST")
-    with urllib.request.urlopen(req, timeout=30) as response:
-        result = json.loads(response.read().decode("utf-8"))
-    if not result.get("ok"):
-        raise RuntimeError("Telegram API não confirmou o envio")
-    return str(result["result"]["message_id"])
+        try:
+            return send("sendPhoto", {
+                "chat_id": chat_id, "photo": image_url,
+                "caption": text[:1024], "parse_mode": "HTML"
+            })
+        except (urllib.error.URLError, TimeoutError, RuntimeError, ValueError) as exc:
+            print(f"Imagem indisponível no Telegram; enviando texto: {exc}", file=sys.stderr)
+
+    return send("sendMessage", {
+        "chat_id": chat_id, "text": text[:4096],
+        "parse_mode": "HTML", "disable_web_page_preview": False
+    })
 
 
 def main():
