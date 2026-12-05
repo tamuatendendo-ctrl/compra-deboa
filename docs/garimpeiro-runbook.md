@@ -115,7 +115,7 @@ O sistema não consulta checkout nem exige menor preço do mercado. A avaliaçã
 - O script `scripts/telegram_dispatch.py` envia a imagem e os dados da oferta para o canal/grupo configurado e confirma a entrega na API.
 - É necessário criar o bot no BotFather, adicioná-lo como administrador do canal/grupo e configurar `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` nos GitHub Actions Secrets.
 - Enquanto o PR estiver em branch de desenvolvimento, execute o workflow por `workflow_dispatch`; o agendamento do GitHub Actions só passa a rodar quando o workflow estiver no branch padrão.
-- O dispatcher deste branch está direcionado explicitamente à API `https://compradeboa.com` e usa `GARIMPEIRO_ADMIN_TOKEN_PRODUCTION`. Não execute esse workflow antes de o código estar implantado em Produção e a API de Produção estar validada.
+- O dispatcher está direcionado explicitamente à API `https://compradeboa.com` e usa `GARIMPEIRO_ADMIN_TOKEN_PRODUCTION` (mapeado internamente para `GARIMPEIRO_ADMIN_TOKEN`). Não execute esse workflow antes de o código estar implantado em Produção e a API de Produção estar validada.
 
 
 ## 10. Ativação controlada em produção
@@ -132,3 +132,16 @@ Antes de ativar:
 7. Só depois da validação, publicar uma oferta de teste controlada e executar manualmente o workflow Telegram; confirmar a mensagem no canal/grupo. O agendamento é de 5 minutos e só roda automaticamente no branch padrão.
 
 A variável `GARIMPEIRO_PRODUCTION_ENABLED` já está configurada no ambiente Production, mas só terá efeito sobre as rotas quando a versão deste branch for implantada. Até o deploy, não há ativação operacional do painel Garimpeiro em Produção. O site público continua independente e só lista ofertas publicadas no D1 de produção.
+
+## 11. Transferência controlada da oferta Nike existente
+
+O preflight read-only do Preview identificou a oferta **Tênis Nike Precision 8 Low Masculino** (`auto:mercado-livre:MLB73480457`) já publicada, com link afiliado verificado, titularidade confirmada, economia de R$ 178,95 e entrega Telegram pendente.
+
+Após o merge e o deploy da versão que contém o workflow:
+1. Abra **Actions → Garimpeiro - transferir oferta Nike aprovada para Production**.
+2. Execute **Run workflow** e informe exatamente `TRANSFERIR_NIKE_APROVADA` no campo de confirmação.
+3. O workflow verifica novamente a oferta no Preview, confere os IDs dos dois bancos D1 e transfere produto, link afiliado, observações, eventos de publicação e estado da fila Telegram.
+4. A oferta preserva o status `published`; a entrega Telegram continua `pending` para ser distribuída pelo dispatcher de Produção.
+5. Confirme no log `TRANSFERENCIA_CONCLUIDA` e valide a oferta na API pública de Produção.
+
+A transferência não dispara uma nova mensagem nem republica a oferta. A entrega Telegram será enviada pelo workflow de distribuição, após o deploy e a validação da API de Produção.
