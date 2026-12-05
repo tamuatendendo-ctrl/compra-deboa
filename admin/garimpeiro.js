@@ -393,6 +393,28 @@
       if(item.status==="published"){const pill=document.createElement("span");pill.className="pill";pill.textContent="No site · Telegram: "+(item.telegram_status==="sent"?"enviado":"na fila");actions.appendChild(pill);}
       const history=document.createElement("button");history.className="secondary";history.textContent="Histórico";history.disabled=!item.product_key;
       history.addEventListener("click",()=>showPriceHistory(item.product_key,item.title));actions.appendChild(history);
+      const remove=document.createElement("button");remove.className="secondary";remove.textContent="Excluir produto";remove.disabled=!item.product_key;
+      remove.addEventListener("click",async()=>{
+        const confirmed=window.confirm(
+          "EXCLUIR DEFINITIVAMENTE este produto?\n\n"+item.title+
+          "\n\nSerão removidos o produto, todas as ofertas vinculadas, links de afiliado, histórico de preços e registros de publicação. Esta ação não pode ser desfeita."+
+          "\n\nMensagens já enviadas ao Telegram não serão apagadas."
+        );
+        if(!confirmed)return;
+        remove.disabled=true;
+        try{
+          const result=await api("/api/admin/delete-product",{method:"POST",body:JSON.stringify({product_key:item.product_key})});
+          const telegramNote=result.telegram_messages_already_sent>0
+            ?" Atenção: "+result.telegram_messages_already_sent+" mensagem(ns) já enviada(s) ao Telegram permanecem no canal."
+            :"";
+          setMessage("Produto excluído definitivamente: "+(result.title||item.title)+". Ofertas removidas: "+result.deleted_offers+"; links afiliados: "+result.deleted_affiliate_links+"; observações de preço: "+result.deleted_price_observations+"."+telegramNote,"success");
+          await loadData();
+        }catch(error){
+          setMessage("Não foi possível excluir o produto: "+error.message,"error");
+          remove.disabled=false;
+        }
+      });
+      actions.appendChild(remove);
       offerBody.appendChild(tr);
     }
     const leadsBody = $("leads-body"); leadsBody.replaceChildren();
