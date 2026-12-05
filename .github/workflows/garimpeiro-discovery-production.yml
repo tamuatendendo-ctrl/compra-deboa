@@ -1,0 +1,95 @@
+name: Garimpeiro - descoberta e ingestão Production
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 */4 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: garimpeiro-discovery-production
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GARIMPEIRO_API_URL: https://compradeboa.com
+      GARIMPEIRO_ADMIN_TOKEN: ${{ secrets.GARIMPEIRO_ADMIN_TOKEN_PRODUCTION }}
+      GARIMPEIRO_ALLOWED_DOMAINS: ${{ secrets.GARIMPEIRO_ALLOWED_DOMAINS }}
+      GARIMPEIRO_SEARCH_QUERIES: ${{ secrets.GARIMPEIRO_SEARCH_QUERIES }}
+      GARIMPEIRO_EXTRA_FEEDS: ${{ secrets.GARIMPEIRO_EXTRA_FEEDS }}
+      SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
+      TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Validar configuração de produção
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GARIMPEIRO_ADMIN_TOKEN" || { echo "::error::Secret GARIMPEIRO_ADMIN_TOKEN_PRODUCTION ausente"; exit 1; }
+          test -n "$SERPAPI_API_KEY" || { echo "::error::Secret SERPAPI_API_KEY ausente"; exit 1; }
+          test -n "$GARIMPEIRO_ALLOWED_DOMAINS" || { echo "::error::Secret GARIMPEIRO_ALLOWED_DOMAINS ausente"; exit 1; }
+          echo "Destino: $GARIMPEIRO_API_URL"
+          echo "Token e fontes obrigatórias configurados."
+
+      - name: Descobrir oportunidades
+        run: python scripts/discover_offers.py --output-dir artifacts/discovery --max-entries 40
+
+      - name: Conferir volume descoberto
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("artifacts/discovery")
+          leads = json.loads((root / "leads.json").read_text(encoding="utf-8"))
+          observations = json.loads((root / "observations.json").read_text(encoding="utf-8"))
+          summary = json.loads((root / "summary.json").read_text(encoding="utf-8"))
+          print(json.dumps({
+              "leads": len(leads),
+              "observations": len(observations),
+              "sources": summary.get("source_counts", {}),
+              "errors": summary.get("errors", []),
+              "web_search": summary.get("direct_sources", {}).get("web_search", {}),
+          }, ensure_ascii=False, indent=2))
+          PY
+
+      - name: Ingerir observações no D1 Production
+        run: |
+          count=$(python -c "import json; print(len(json.load(open('artifacts/discovery/observations.json', encoding='utf-8'))))")
+          if [ "$count" -gt 0 ]; then
+            python scripts/ingest_observations.py --input artifacts/discovery/observations.json
+          else
+            echo "Nenhuma observação estruturada nesta execução; nenhuma observação enviada."
+          fi
+
+      - name: Ingerir leads no D1 Production
+        run: |
+          count=$(python -c "import json; print(len(json.load(open('artifacts/discovery/leads.json', encoding='utf-8'))))")
+          if [ "$count" -gt 0 ]; then
+            python scripts/ingest_leads.py --input artifacts/discovery/leads.json
+          else
+            echo "Nenhum lead nesta execução; fila de revisão não alterada."
+          fi
+
+      - name: Smoke test administrativo Production (somente leitura)
+        run: python scripts/smoke_test_preview.py --url "$GARIMPEIRO_API_URL"
+
+      - name: Publicar relatório da descoberta
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: garimpeiro-discovery-production-${{ github.run_id }}
+          path: artifacts/discovery/
+          if-no-files-found: error
+          retention-days: 14
