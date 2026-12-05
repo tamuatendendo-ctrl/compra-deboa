@@ -83,6 +83,19 @@ test("marketplace match requires owner confirmation and a higher reference price
   assert.equal((await badReference.json()).error, "invalid_price_or_reference_price");
 });
 
+test("marketplace match parses Brazilian thousands separator without weakening price validation", async () => {
+  const { db, calls } = makeDb();
+  const response = await onRequestPost({
+    request: request(validBody({ current_price: "589,90", original_price: "1.020", shipping_price: "0" })),
+    env: { ADMIN_TOKEN: "secret", DB: db },
+  });
+  assert.equal(response.status, 201);
+  const observation = calls.find(call => call.kind === "run" && call.sql.includes("INSERT INTO price_observations"));
+  assert.equal(observation.values[2], 589.9);
+  assert.equal(observation.values[3], 1020);
+  assert.equal(observation.values[4], 0);
+});
+
 test("marketplace match registers product, pending affiliate link and price observation", async () => {
   const { db, calls } = makeDb();
   const response = await onRequestPost({
