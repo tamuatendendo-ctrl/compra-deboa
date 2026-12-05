@@ -21,7 +21,7 @@ def main():
         with urllib.request.urlopen(req, timeout=20) as response:
             data = json.loads(response.read(2_000_000).decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        print("PREFLIGHT_ERROR: HTTP", exc.code, file=sys.stderr)
+        print("PREFLIGHT_ERROR: HTTP", exc.code, exc.read(1024).decode("utf-8", errors="replace"), file=sys.stderr)
         return 1
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, UnicodeDecodeError) as exc:
         print("PREFLIGHT_ERROR:", type(exc).__name__, file=sys.stderr)
