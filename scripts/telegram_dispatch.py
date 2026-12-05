@@ -72,7 +72,7 @@ def download_product_image(image_url):
         raise ValueError("Imagem vazia ou maior que 10 MB")
     if content_type == "image/jpeg" and not data.startswith(b"\\xff\\xd8\\xff"):
         raise ValueError("Arquivo não corresponde a JPEG")
-    if content_type == "image/png" and not data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+    if content_type == "image/png" and not data.startswith(b"\\x89PNG\r\\n\\x1a\\n"):
         raise ValueError("Arquivo não corresponde a PNG")
     return data, content_type
 
@@ -85,15 +85,15 @@ def telegram_send(bot_token, chat_id, text, image_url=None):
         chunks = []
         for key, value in fields.items():
             chunks.append(
-                f"--{boundary}\\r\\nContent-Disposition: form-data; name=\\"{key}\\"\\r\\n\\r\\n{value}\\r\\n".encode("utf-8")
+                f"--{boundary}\r\\nContent-Disposition: form-data; name=\"{key}\"\r\\n\r\\n{value}\r\\n".encode("utf-8")
             )
         if file_data is not None:
             filename = "produto.jpg" if content_type == "image/jpeg" else "produto.png"
             chunks.append(
-                f"--{boundary}\\r\\nContent-Disposition: form-data; name=\\"photo\\"; filename=\\"{filename}\\"\\r\\nContent-Type: {content_type}\\r\\n\\r\\n".encode("utf-8")
+                f"--{boundary}\r\\nContent-Disposition: form-data; name=\"photo\"; filename=\"{filename}\"\r\\nContent-Type: {content_type}\r\\n\r\\n".encode("utf-8")
             )
-            chunks.append(file_data + b"\\r\\n")
-        chunks.append(f"--{boundary}--\\r\\n".encode("ascii"))
+            chunks.append(file_data + b"\r\\n")
+        chunks.append(f"--{boundary}--\r\\n".encode("ascii"))
         body = b"".join(chunks)
         req = urllib.request.Request(
             base + endpoint, data=body, method="POST",
