@@ -50,9 +50,12 @@ function clean(value) {
 function metaContent(html, key) {
   const tags = html.match(/<meta\b[^>]*>/gi) || [];
   for (const tag of tags) {
-    const attr = name => (tag.match(new RegExp("\\b" + name + "\\s*=\\s*(['"])(.*?)\\1", "i")) || [])[2] || "";
-    const identity = (attr("property") || attr("name") || attr("itemprop")).toLowerCase();
-    if (identity === key.toLowerCase()) return clean(attr("content"));
+    const attrs = {};
+    for (const match of tag.matchAll(/([a-z:-]+)\\s*=\\s*(?:"([^"]*)"|'([^']*)')/gi)) {
+      attrs[match[1].toLowerCase()] = match[2] ?? match[3] ?? "";
+    }
+    const identity = (attrs.property || attrs.name || attrs.itemprop || "").toLowerCase();
+    if (identity === key.toLowerCase()) return clean(attrs.content || "");
   }
   return "";
 }
