@@ -42,7 +42,8 @@ def insert(table, columns, values):
 
 
 def main():
-    if os.getenv("CONFIRM_NIKE_TRANSFER") != "TRANSFERIR_NIKE_APROVADA":
+    dry_run = "--dry-run" in sys.argv
+    if not dry_run and os.getenv("CONFIRM_NIKE_TRANSFER") != "TRANSFERIR_NIKE_APROVADA":
         raise RuntimeError("Execução bloqueada: confirmação explícita ausente")
     if not os.getenv("CLOUDFLARE_API_TOKEN") or not os.getenv("CLOUDFLARE_ACCOUNT_ID"):
         raise RuntimeError("Credenciais Cloudflare ausentes")
@@ -112,6 +113,20 @@ def main():
         return
     if counts != (0, 0, 0):
         raise RuntimeError("Produção contém dados parciais; transferência interrompida")
+
+    if dry_run:
+        print("DRY_RUN_CONCLUIDO: nenhuma escrita executada")
+        print("Oferta encontrada no Preview:", item["offer_id"])
+        print("Produto:", item["title"])
+        print("Status que será preservado:", item["offer_status"])
+        print("Link afiliado:", item["al_status"])
+        print("Titularidade confirmada:", bool(item["affiliate_owner_confirmed"]))
+        print("Observações históricas:", len(json.loads(item["observations_json"] or "[]")))
+        print("Eventos de publicação:", len(json.loads(item["events_json"] or "[]")))
+        telegram_info = json.loads(item["telegram_json"]) if item["telegram_json"] else {}
+        print("Fila Telegram no Preview:", telegram_info.get("status", "ausente"))
+        print("Destino Production: vazio para esta oferta/produto")
+        return
 
     observations = json.loads(item["observations_json"] or "[]")
     events = json.loads(item["events_json"] or "[]")
