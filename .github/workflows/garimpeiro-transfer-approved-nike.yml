@@ -22,6 +22,8 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PREVIEW_ADMIN_TOKEN: ${{ secrets.PREVIEW_ADMIN_TOKEN }}
+      GARIMPEIRO_API_URL: https://feature-garimpeiro-foundatio.compra-deboa.pages.dev
       CONFIRM_NIKE_TRANSFER: ${{ inputs.confirm_transfer }}
     steps:
       - uses: actions/checkout@v7
@@ -39,5 +41,7 @@ jobs:
           npx --yes wrangler d1 list | tee /tmp/d1-list.txt
           grep -q "00696887-fa47-4ba4-9457-253d0da09bcf" /tmp/d1-list.txt
           grep -q "df709167-c594-4fea-8504-43116e01a2ee" /tmp/d1-list.txt
-      - name: Transferir apenas a oferta Nike aprovada
+      - name: Confirmar oferta Nike no Preview (somente leitura)
+        run: python3 scripts/preflight_nike_transfer.py
+      - name: Transferir oferta Nike preservando status e histórico
         run: python3 scripts/transfer_approved_nike_to_production.py
