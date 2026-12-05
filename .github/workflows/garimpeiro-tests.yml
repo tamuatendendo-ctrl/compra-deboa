@@ -17,7 +17,7 @@ on:
       - "catalogo-shopee-teste-250.json"
       - ".github/workflows/**"
   push:
-    branches: [feature/garimpeiro-foundation]
+    branches: [main, feature/garimpeiro-foundation]
     paths:
       - "functions/**"
       - "admin/**"
