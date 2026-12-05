@@ -414,7 +414,7 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
     stats["product_details_status"] = "ok" if candidates else "no_eligible_marketplace_stores"
     return candidates
 
-def search_candidates(title: str, api_key: str, timeout: int = 20, diagnostics: dict | None = None, preferred_marketplace: str | None = None, source_price: float | None = None) -> list[dict]:
+def search_candidates(title: str, api_key: str, timeout: int = 45, diagnostics: dict | None = None, preferred_marketplace: str | None = None, source_price: float | None = None) -> list[dict]:
     """Executa uma consulta Google Shopping; aceita apenas links diretos dos 3 marketplaces."""
     if not api_key or not api_key.strip():
         raise ValueError("SERPAPI_API_KEY não configurada")
