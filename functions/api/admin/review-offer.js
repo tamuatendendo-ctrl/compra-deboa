@@ -36,7 +36,7 @@ export async function onRequestPost({request,env}){
    const savings=Number(row.reference_price)-Number(row.current_price);
    if(!Number.isFinite(savings)||savings<20)return json({error:"discount_below_minimum",minimum_savings_brl:20,actual_savings_brl:Number.isFinite(savings)?Number(savings.toFixed(2)):null},409);
   }
-  const status=action==="approve"?"approved":"rejected";
+  const status=(action==="approve"||action==="approve_manual")?"approved":"rejected";
   const result=await env.DB.prepare(`UPDATE offers SET status=?,validated_at=datetime('now'),updated_at=datetime('now')
    WHERE offer_id=? AND status IN ('candidate','pending_affiliate','approved')`).bind(status,offerId).run();
   if(!result.meta?.changes)return json({error:"offer_state_changed"},409);
