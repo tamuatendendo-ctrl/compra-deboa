@@ -82,18 +82,24 @@ def telegram_send(bot_token, chat_id, text, image_url=None):
 
     def send_form(endpoint, fields, file_data=None, content_type=None):
         boundary = "----CompraDeBoaTelegramBoundary7MA4YWxk"
+        separator = b"\r\n"
         chunks = []
         for key, value in fields.items():
             chunks.append(
-                f"--{boundary}\r\\nContent-Disposition: form-data; name=\"{key}\"\r\\n\r\\n{value}\r\\n".encode("utf-8")
+                b"--" + boundary.encode("ascii") + separator
+                + f'Content-Disposition: form-data; name="{key}"'.encode("utf-8")
+                + separator + separator + str(value).encode("utf-8") + separator
             )
         if file_data is not None:
             filename = "produto.jpg" if content_type == "image/jpeg" else "produto.png"
             chunks.append(
-                f"--{boundary}\r\\nContent-Disposition: form-data; name=\"photo\"; filename=\"{filename}\"\r\\nContent-Type: {content_type}\r\\n\r\\n".encode("utf-8")
+                b"--" + boundary.encode("ascii") + separator
+                + f'Content-Disposition: form-data; name="photo"; filename="{filename}"'.encode("utf-8")
+                + separator + f"Content-Type: {content_type}".encode("ascii")
+                + separator + separator
             )
-            chunks.append(file_data + b"\r\\n")
-        chunks.append(f"--{boundary}--\r\\n".encode("ascii"))
+            chunks.append(file_data + separator)
+        chunks.append(b"--" + boundary.encode("ascii") + b"--" + separator)
         body = b"".join(chunks)
         req = urllib.request.Request(
             base + endpoint, data=body, method="POST",
@@ -104,7 +110,6 @@ def telegram_send(bot_token, chat_id, text, image_url=None):
         if not result.get("ok"):
             raise RuntimeError("Telegram API não confirmou o envio")
         return str(result["result"]["message_id"])
-
     if image_url:
         try:
             image_data, image_type = download_product_image(image_url)
