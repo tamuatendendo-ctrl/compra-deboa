@@ -13,12 +13,25 @@ export async function onRequestPost({request,env}){
  let stage="load_offer";
  try{
   const row=await env.DB.prepare(`SELECT o.offer_id,o.status,o.current_price,o.reference_price,p.title,p.product_url,p.image_url,
-    al.affiliate_url,al.verification_status affiliate_status
+    al.affiliate_url,al.verification_status affiliate_status,al.affiliate_owner_confirmed,al.marketplace
    FROM offers o JOIN products p ON p.product_key=o.product_key
    JOIN affiliate_links al ON al.product_key=p.product_key WHERE o.offer_id=?`).bind(offerId).first();
   if(!row)return json({error:"offer_not_found"},404);
   if(row.status!=="approved")return json({error:"offer_not_approved",status:row.status},409);
-  if(row.affiliate_status!=="verified"||!row.affiliate_url)return json({error:"affiliate_link_not_verified"},409);
+  if(!row.affiliate_url)return json({error:"affiliate_link_missing"},409);
+  if(row.affiliate_status!=="verified"){
+   const hosts={
+    amazon:["link.amazon","amzn.to","amazon.com.br","www.amazon.com.br"],
+    "mercado-livre":["meli.la","mercadolivre.com.br","www.mercadolivre.com.br","produto.mercadolivre.com.br"],
+    shopee:["s.shopee.com.br","shopee.com.br","www.shopee.com.br"]
+   };
+   let affiliate;
+   try{affiliate=new URL(row.affiliate_url)}catch{return json({error:"affiliate_url_invalid"},409)}
+   if(row.affiliate_status!=="pending"||Number(row.affiliate_owner_confirmed)!==1||
+      affiliate.protocol!=="https:"||!hosts[row.marketplace]?.includes(affiliate.hostname.toLowerCase())){
+    return json({error:"affiliate_link_not_verified_or_manually_eligible"},409);
+   }
+  }
   if(!row.product_url||!/^https:\/\//i.test(row.product_url))return json({error:"product_page_missing"},409);
   const savings=Number(row.reference_price)-Number(row.current_price);
   if(!Number.isFinite(savings)||savings<20)return json({error:"discount_below_minimum"},409);
