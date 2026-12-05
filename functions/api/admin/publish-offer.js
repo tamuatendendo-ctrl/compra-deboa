@@ -49,6 +49,30 @@ export async function onRequestPost({request,env}){
   stage="confirm_publication";
   const final=await env.DB.prepare("SELECT status,expires_at FROM offers WHERE offer_id=?").bind(offerId).first();
   if(final?.status!=="published")return json({error:"publication_state_conflict",status:final?.status||null},409);
-  return json({offer_id:offerId,status:"published",expires_at:final.expires_at,site_url:"https://compradeboa.com/",telegram_queued:true});
+
+  // Solicita a drenagem imediata da fila. O cron continua como mecanismo de recuperação.
+  let telegramTriggered=false;
+  let telegramTriggerReason="github_dispatch_not_configured";
+  if(env.GARIMPEIRO_GITHUB_TOKEN){
+   try{
+    const dispatch=await fetch("https://api.github.com/repos/tamuatendendo-ctrl/compra-deboa/actions/workflows/garimpeiro-telegram.yml/dispatches",{
+     method:"POST",
+     headers:{
+      "Accept":"application/vnd.github+json",
+      "Authorization":"Bearer "+env.GARIMPEIRO_GITHUB_TOKEN,
+      "X-GitHub-Api-Version":"2022-11-28",
+      "Content-Type":"application/json"
+     },
+     body:JSON.stringify({ref:"main"})
+    });
+    if(dispatch.ok){telegramTriggered=true;telegramTriggerReason=null;}
+    else telegramTriggerReason="github_dispatch_http_"+dispatch.status;
+   }catch(error){telegramTriggerReason=String(error?.message||"github_dispatch_failed").slice(0,120);}
+  }
+  return json({
+   offer_id:offerId,status:"published",expires_at:final.expires_at,
+   site_url:"https://compradeboa.com/",telegram_queued:true,
+   telegram_triggered:telegramTriggered,telegram_trigger_reason:telegramTriggerReason
+  });
  }catch(e){return json({error:"offer_publish_failed",stage,detail:String(e?.message||"database_error").slice(0,240)},500)}
 }
