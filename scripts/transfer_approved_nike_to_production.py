@@ -96,7 +96,19 @@ def main():
     """), "diagnóstico do destino")
     counts = (int(state["offer_count"]), int(state["product_count"]), int(state["affiliate_count"]))
     if counts == (1, 1, 1):
-        print("TRANSFERENCIA_JA_EXISTENTE: nada foi sobrescrito")
+        existing_row = one_row(run_sql(PRODUCTION_DB, f"""
+          SELECT o.status,al.verification_status,al.affiliate_owner_confirmed,
+                 (SELECT status FROM telegram_deliveries WHERE offer_id={offer_id}) AS telegram_status
+          FROM offers o JOIN affiliate_links al ON al.product_key=o.product_key
+          WHERE o.offer_id={offer_id}
+        """), "oferta já existente em Production")
+        if (existing_row["status"] != item["offer_status"]
+                or existing_row["verification_status"] != "verified"
+                or int(existing_row["affiliate_owner_confirmed"]) != 1):
+            raise RuntimeError("Registros já existem em Production, mas divergem do Preview; nada foi sobrescrito")
+        if item["offer_status"] == "published" and existing_row["telegram_status"] != (telegram.get("status") if telegram else "pending"):
+            raise RuntimeError("Fila Telegram existente diverge do Preview; nada foi sobrescrito")
+        print("TRANSFERENCIA_JA_EXISTENTE: oferta, vínculo e status conferidos; nada foi sobrescrito")
         return
     if counts != (0, 0, 0):
         raise RuntimeError("Produção contém dados parciais; transferência interrompida")
