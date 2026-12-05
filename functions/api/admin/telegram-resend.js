@@ -29,14 +29,20 @@ export async function onRequestPost({request,env}){
       "SELECT status FROM telegram_deliveries WHERE offer_id=?"
     ).bind(offerId).first();
     if(!delivery)return json({error:"telegram_delivery_not_found"},404);
-    if(delivery.status==="pending")return json({error:"telegram_already_pending"},409);
+    if(!["pending","sent"].includes(delivery.status)){
+      return json({error:"telegram_delivery_status_invalid",status:delivery.status},409);
+    }
 
-    const updated=await env.DB.prepare(`
-      UPDATE telegram_deliveries
-      SET status='pending',telegram_message_id=NULL,sent_at=NULL,last_error=NULL,updated_at=datetime('now')
-      WHERE offer_id=? AND status='sent'
-    `).bind(offerId).run();
-    if(!updated.meta?.changes)return json({error:"telegram_resend_conflict"},409);
+    // Reenvio é idempotente: se já estiver pendente, mantém a fila e apenas
+    // tenta disparar novamente o workflow. Se estiver enviado, reabre a entrega.
+    if(delivery.status==="sent"){
+      const updated=await env.DB.prepare(`
+        UPDATE telegram_deliveries
+        SET status='pending',telegram_message_id=NULL,sent_at=NULL,last_error=NULL,updated_at=datetime('now')
+        WHERE offer_id=? AND status='sent'
+      `).bind(offerId).run();
+      if(!updated.meta?.changes)return json({error:"telegram_resend_conflict"},409);
+    }
 
     let triggered=false;
     let triggerReason="github_dispatch_not_configured";
