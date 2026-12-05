@@ -16,7 +16,7 @@ def main():
         print("PREFLIGHT_SKIPPED: PREVIEW_ADMIN_TOKEN ausente")
         return 0
     url = BASE + "/api/admin/offers?" + urllib.parse.urlencode({"status": "approved", "limit": 100})
-    req = urllib.request.Request(url, headers={"Authorization": "Bearer " + TOKEN, "Accept": "application/json"})
+    req = urllib.request.Request(url, headers={"Authorization": "Bearer " + TOKEN, "Accept": "application/json", "User-Agent": "CompraDeBoa-Garimpeiro-PreviewSmoke/1.0"})
     try:
         with urllib.request.urlopen(req, timeout=20) as response:
             data = json.loads(response.read(2_000_000).decode("utf-8"))
