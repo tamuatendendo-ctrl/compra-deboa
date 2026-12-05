@@ -33,6 +33,11 @@ export async function onRequestPost({request,env}){
    }
   }
   if(!row.product_url||!/^https:\/\//i.test(row.product_url))return json({error:"product_page_missing"},409);
+  if(!row.image_url)return json({error:"product_image_missing"},409);
+  let productImage;
+  try{productImage=new URL(row.image_url)}catch{return json({error:"product_image_invalid"},409)}
+  if(productImage.protocol!=="https:"||!productImage.hostname||productImage.username||productImage.password)
+   return json({error:"product_image_invalid"},409);
   const savings=Number(row.reference_price)-Number(row.current_price);
   if(!Number.isFinite(savings)||savings<20)return json({error:"discount_below_minimum"},409);
   const expiresAt=new Date(Date.now()+hours*3600000).toISOString();
