@@ -120,7 +120,7 @@ def telegram_send(bot_token, chat_id, text, image_url=None):
 
     def send_photo(fields, file_data=None):
         boundary = "----CompraDeBoaTelegramBoundary7MA4YWxk"
-        separator = b"\\r\\n"
+        separator = b"\r\n"
         chunks = []
         for key, value in fields.items():
             chunks.append(
