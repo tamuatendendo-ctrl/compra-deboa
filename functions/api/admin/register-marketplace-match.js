@@ -21,11 +21,11 @@ function validProductIdentity(m,id,url){try{const u=new URL(url),hosts=M[m]?.hos
 function parseMoney(value, fallback = NaN) {
   if (value === null || value === undefined || String(value).trim() === "") return fallback;
   if (typeof value === "number") return Number.isFinite(value) ? value : NaN;
-  let raw = String(value).trim().replace(/\\s/g, "").replace(/^R\\$/i, "");
+  let raw = String(value).trim().replace(/\s/g, "").replace(/^R\$/i, "");
   if (raw.includes(",")) {
-    raw = raw.replace(/\\./g, "").replace(",", ".");
-  } else if (/^-?\\d{1,3}(?:\\.\\d{3})+$/.test(raw)) {
-    raw = raw.replace(/\\./g, "");
+    raw = raw.replace(/\./g, "").replace(",", ".");
+  } else if (/^-?\d{1,3}(?:\.\d{3})+$/.test(raw)) {
+    raw = raw.replace(/\./g, "");
   }
   const parsed = Number(raw);
   return Number.isFinite(parsed) ? parsed : NaN;
