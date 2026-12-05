@@ -7,8 +7,8 @@ UA = "CompraDeBoa-Garimpeiro-PreviewSmoke/1.0"
 
 def main():
     if not TOKEN:
-        print("PREFLIGHT_SKIPPED: PREVIEW_ADMIN_TOKEN ausente")
-        return 0
+        print("PREFLIGHT_SKIPPED: PREVIEW_ADMIN_TOKEN ausente", file=sys.stderr)
+        return 1
     offers, cursor = [], ""
     try:
         for _ in range(20):
@@ -32,25 +32,31 @@ def main():
     nike = [row for row in offers if "nike" in str(row.get("title") or "").lower()]
     print("OFFERS_CHECKED:", len(offers))
     print("NIKE_OFFERS_FOUND:", len(nike))
-    for row in nike:
-        savings = None
-        try: savings = round(float(row.get("reference_price"))-float(row.get("current_price")),2)
-        except (TypeError,ValueError): pass
-        ready = (row.get("status") in {"approved","published"}
-                 and row.get("affiliate_status")=="verified"
-                 and int(row.get("affiliate_owner_confirmed") or 0)==1
-                 and savings is not None and savings>=20
-                 and bool(row.get("affiliate_url"))
-                 and (row.get("status")!="published" or (bool(row.get("product_url")) and bool(row.get("expires_at")))))
-        print(json.dumps({
-            "offer_id":row.get("offer_id"),"product_key":row.get("product_key"),
-            "title":row.get("title"),"status":row.get("status"),
-            "telegram_status":row.get("telegram_status"),"telegram_sent_at":row.get("telegram_sent_at"),
-            "product_url_present":bool(row.get("product_url")),"expires_at":row.get("expires_at"),
-            "marketplace":row.get("marketplace"),"affiliate_status":row.get("affiliate_status"),
-            "affiliate_owner_confirmed":row.get("affiliate_owner_confirmed"),
-            "savings_brl":savings,"transfer_ready":ready
-        },ensure_ascii=False))
+    if len(nike) != 1:
+        print("PREFLIGHT_BLOCKED: esperado exatamente um produto Nike", file=sys.stderr)
+        return 1
+    row = nike[0]
+    savings = None
+    try: savings = round(float(row.get("reference_price"))-float(row.get("current_price")),2)
+    except (TypeError,ValueError): pass
+    ready = (row.get("status") in {"approved","published"}
+             and row.get("affiliate_status")=="verified"
+             and int(row.get("affiliate_owner_confirmed") or 0)==1
+             and savings is not None and savings>=20
+             and bool(row.get("affiliate_url"))
+             and (row.get("status")!="published" or (bool(row.get("product_url")) and bool(row.get("expires_at")))))
+    print(json.dumps({
+        "offer_id":row.get("offer_id"),"product_key":row.get("product_key"),
+        "title":row.get("title"),"status":row.get("status"),
+        "telegram_status":row.get("telegram_status"),"telegram_sent_at":row.get("telegram_sent_at"),
+        "product_url_present":bool(row.get("product_url")),"expires_at":row.get("expires_at"),
+        "marketplace":row.get("marketplace"),"affiliate_status":row.get("affiliate_status"),
+        "affiliate_owner_confirmed":row.get("affiliate_owner_confirmed"),
+        "savings_brl":savings,"transfer_ready":ready
+    },ensure_ascii=False))
+    if not ready:
+        print("PREFLIGHT_BLOCKED: oferta Nike não atende aos critérios de transferência", file=sys.stderr)
+        return 1
     return 0
 
 if __name__=="__main__": raise SystemExit(main())
