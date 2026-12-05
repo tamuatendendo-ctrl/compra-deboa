@@ -48,3 +48,9 @@ jobs:
         run: node --test tests/*.test.mjs
       - name: Run database and importer tests
         run: python -m unittest discover -s tests -v
+      - name: Diagnosticar oferta Nike aprovada no Preview (somente leitura)
+        if: github.event_name == 'pull_request'
+        env:
+          PREVIEW_ADMIN_TOKEN: ${{ secrets.PREVIEW_ADMIN_TOKEN }}
+          GARIMPEIRO_API_URL: https://feature-garimpeiro-foundatio.compra-deboa.pages.dev
+        run: python scripts/preflight_nike_transfer.py
