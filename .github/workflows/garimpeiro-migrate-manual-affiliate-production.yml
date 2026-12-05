@@ -1,0 +1,43 @@
+name: Garimpeiro - migration publicação manual Production
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "migrations/0007_manual_affiliate_publication.sql"
+      - ".github/workflows/garimpeiro-migrate-manual-affiliate-production.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: garimpeiro-production-manual-affiliate-migration
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Verificar credenciais e banco de produção
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Secret CLOUDFLARE_API_TOKEN ausente"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Secret CLOUDFLARE_ACCOUNT_ID ausente"; exit 1; }
+          npx --yes wrangler d1 list | tee d1-list.txt
+          grep -q "df709167-c594-4fea-8504-43116e01a2ee" d1-list.txt
+      - name: Aplicar migration 0007 no D1 Production
+        run: npx --yes wrangler d1 execute compra-deboa-production --remote --file=migrations/0007_manual_affiliate_publication.sql
+      - name: Validar triggers atualizados
+        run: |
+          npx --yes wrangler d1 execute compra-deboa-production --remote --command="SELECT name, sql FROM sqlite_master WHERE type='trigger' AND name IN ('trg_offer_publish_requires_verified_affiliate_insert','trg_offer_publish_requires_verified_affiliate_update');" | tee triggers.txt
+          grep -q "affiliate_owner_confirmed" triggers.txt
