@@ -87,6 +87,11 @@
   const protectedButtons = ["refresh", "evaluate", "expire", "leads-batch-prepare", "diagnose-product"];
   const money = (value) => value == null ? "—" : Number(value).toLocaleString("pt-BR", {style:"currency",currency:"BRL"});
   const setMessage = (text, type = "") => { message.textContent = text; message.className = "notice" + (type ? " " + type : ""); };
+  const telegramFeedback = (result) => {
+    if (result.telegram_triggered === true) return " GitHub Actions acionado; a entrega será processada agora.";
+    const reason = String(result.telegram_trigger_reason || "motivo_nao_informado");
+    return " Oferta na fila do Telegram, mas o disparo imediato falhou (" + reason + ").";
+  };
   const setConnected = (value) => {
     protectedButtons.forEach(id => $(id).disabled = !value || (id === "leads-batch-prepare" && loadedLeads.length === 0));
     $("disconnect").disabled = !value;
@@ -402,7 +407,7 @@
           await api("/api/admin/review-offer",{method:"POST",body:JSON.stringify({offer_id:item.offer_id,action:"approve"})});
           try {
             const result=await api("/api/admin/publish-offer",{method:"POST",body:JSON.stringify({offer_id:item.offer_id,expiration_hours:48})});
-            setMessage("Oferta aprovada e publicada no Compra de Boa. Distribuição Telegram adicionada à fila. Expira em "+result.expires_at+".","success");
+            setMessage("Oferta aprovada e publicada no Compra de Boa."+telegramFeedback(result)+" Expira em "+result.expires_at+".",result.telegram_triggered ? "success" : "error");
           } catch(publishError) {
             setMessage("Oferta aprovada, mas a publicação falhou: "+publishError.message+". Ela permanece aprovada para nova tentativa.","error");
           }
@@ -420,7 +425,7 @@
           try{
             await api("/api/admin/review-offer",{method:"POST",body:JSON.stringify({offer_id:item.offer_id,action:"approve_manual"})});
             const result=await api("/api/admin/publish-offer",{method:"POST",body:JSON.stringify({offer_id:item.offer_id,expiration_hours:48})});
-            setMessage("Oferta publicada no Compra de Boa. Link afiliado aprovado manualmente; verificação automática permanece pendente. Telegram adicionado à fila.", "success");
+            setMessage("Oferta publicada no Compra de Boa. Link afiliado aprovado manualmente; verificação automática permanece pendente."+telegramFeedback(result), result.telegram_triggered ? "success" : "error");
             await loadData();
           }catch(error){
             setMessage("Não foi possível publicar: "+error.message,"error");
@@ -433,11 +438,29 @@
         const publish=document.createElement("button");publish.textContent="Publicar no site";
         publish.addEventListener("click",async()=>{publish.disabled=true;try{
           const result=await api("/api/admin/publish-offer",{method:"POST",body:JSON.stringify({offer_id:item.offer_id,expiration_hours:48})});
-          setMessage("Oferta publicada no Compra de Boa. Distribuição Telegram adicionada à fila. Expira em "+result.expires_at+".","success");await loadData();
+          setMessage("Oferta publicada no Compra de Boa."+telegramFeedback(result)+" Expira em "+result.expires_at+".",result.telegram_triggered ? "success" : "error");await loadData();
         }catch(error){setMessage("Não foi possível publicar: "+error.message,"error");publish.disabled=false;}});
         actions.appendChild(publish);
       }
-      if(item.status==="published"){const pill=document.createElement("span");pill.className="pill";pill.textContent="No site · Telegram: "+(item.telegram_status==="sent"?"enviado":"na fila");actions.appendChild(pill);}
+      if(item.status==="published"){
+        const pill=document.createElement("span");pill.className="pill";
+        pill.textContent="No site · Telegram: "+(item.telegram_status==="sent"?"enviado":item.telegram_status==="failed"?"falhou":"na fila");
+        actions.appendChild(pill);
+        if(item.telegram_status!=="sent"){
+          const dispatch=document.createElement("button");dispatch.className="primary";dispatch.textContent="Tentar envio ao Telegram";
+          dispatch.addEventListener("click",async()=>{
+            dispatch.disabled=true;
+            try{
+              const result=await api("/api/admin/telegram-dispatch",{method:"POST",body:JSON.stringify({})});
+              setMessage(result.triggered
+                ? "Fila do Telegram acionada. O GitHub Actions vai processar as ofertas pendentes."
+                : "Não foi possível acionar o Telegram: "+(result.reason||"motivo não informado"),result.triggered?"success":"error");
+              await loadData();
+            }catch(error){setMessage("Falha ao acionar o Telegram: "+error.message,"error");dispatch.disabled=false;}
+          });
+          actions.appendChild(dispatch);
+        }
+      }
       const history=document.createElement("button");history.className="secondary";history.textContent="Histórico";history.disabled=!item.product_key;
       history.addEventListener("click",()=>showPriceHistory(item.product_key,item.title));actions.appendChild(history);
       const remove=document.createElement("button");remove.className="secondary";remove.textContent="Excluir produto";remove.disabled=!item.product_key;
