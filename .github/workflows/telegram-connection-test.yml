@@ -1,0 +1,57 @@
+name: Telegram - teste de conexão Preview
+
+on:
+  push:
+    branches:
+      - feature/garimpeiro-foundation
+    paths:
+      - ".github/workflows/telegram-connection-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  telegram-connection:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - name: Validar configuração
+        shell: bash
+        run: |
+          test -n "$TELEGRAM_BOT_TOKEN" || { echo "::error::Secret TELEGRAM_BOT_TOKEN ausente"; exit 1; }
+          test -n "$TELEGRAM_CHAT_ID" || { echo "::error::Secret TELEGRAM_CHAT_ID ausente"; exit 1; }
+
+      - name: Validar bot e enviar mensagem de teste
+        shell: python
+        run: |
+          import json
+          import os
+          import urllib.parse
+          import urllib.request
+
+          token = os.environ["TELEGRAM_BOT_TOKEN"]
+          chat_id = os.environ["TELEGRAM_CHAT_ID"]
+          base = f"https://api.telegram.org/bot{token}/"
+
+          def call(method, payload=None):
+              data = None if payload is None else urllib.parse.urlencode(payload).encode()
+              request = urllib.request.Request(base + method, data=data)
+              with urllib.request.urlopen(request, timeout=20) as response:
+                  result = json.loads(response.read().decode())
+              if not result.get("ok"):
+                  raise RuntimeError(f"Telegram {method} falhou: {result}")
+              return result["result"]
+
+          bot = call("getMe")
+          print(f"Bot autenticado: @{bot.get('username', 'sem_username')}")
+
+          message = (
+              "✅ TESTE DE INTEGRAÇÃO — COMPRA DE BOA\n\n"
+              "Conexão entre o GitHub Actions, o bot e este canal confirmada.\n"
+              "Esta é apenas uma mensagem técnica; não é uma oferta."
+          )
+          sent = call("sendMessage", {"chat_id": chat_id, "text": message})
+          print(f"Mensagem de teste enviada. message_id={sent['message_id']}")

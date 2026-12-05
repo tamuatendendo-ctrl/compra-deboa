@@ -1,0 +1,35 @@
+name: Garimpeiro - distribuição Telegram
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: garimpeiro-telegram-dispatch
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GARIMPEIRO_API_URL: https://compradeboa.com
+      GARIMPEIRO_ADMIN_TOKEN: ${{ secrets.GARIMPEIRO_ADMIN_TOKEN_PRODUCTION }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Verificar configuração
+        run: |
+          for name in GARIMPEIRO_API_URL GARIMPEIRO_ADMIN_TOKEN TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID; do
+            if [ -z "${!name}" ]; then echo "::error::Secret ausente: $name"; exit 1; fi
+          done
+      - name: Distribuir ofertas publicadas
+        run: python scripts/telegram_dispatch.py

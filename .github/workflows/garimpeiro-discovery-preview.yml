@@ -1,0 +1,113 @@
+name: Garimpeiro - descoberta e ingestão
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/garimpeiro-foundation]
+    paths:
+      - "scripts/marketplace_search_tasks.py"
+      - "scripts/marketplace_candidate_match.py"
+      - "scripts/serpapi_marketplace_search.py"
+      - "scripts/tavily_marketplace_search.py"
+      - "docs/garimpeiro-discovery.md"
+      - "tests/test_tavily_marketplace_search.py"
+      - "tests/test_serpapi_marketplace_search.py"
+      - "admin/garimpeiro.html"
+      - "admin/garimpeiro.js"
+      - "functions/api/admin/register-marketplace-match.js"
+      - "functions/api/admin/marketplace-tasks.js"
+      - "functions/api/admin/**"
+      - "functions/_middleware.js"
+      - "lib/admin_auth.js"
+      - "lib/admin_access.js"
+      - "scripts/discovery_engine.py"
+      - "scripts/gatry_collector.py"
+      - "tests/test_gatry_collector.py"
+      - "scripts/discover_offers.py"
+      - "scripts/product_identity.py"
+      - "scripts/lead_deduplication.py"
+      - "tests/test_lead_deduplication.py"
+      - "scripts/ingest_leads.py"
+      - "scripts/smoke_test_preview.py"
+      - "tests/test_discovery.py"
+      - "tests/test_marketplace_search_tasks.py"
+      - "tests/test_marketplace_candidate_match.py"
+      - "tests/test_product_identity.py"
+      - ".github/workflows/garimpeiro-discovery-preview.yml"
+  schedule:
+    - cron: "23 */4 * * *"
+permissions:
+  contents: read
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Discover public promotion leads
+        env:
+          GARIMPEIRO_ALLOWED_DOMAINS: ${{ secrets.GARIMPEIRO_ALLOWED_DOMAINS }}
+          GARIMPEIRO_SEARCH_QUERIES: ${{ secrets.GARIMPEIRO_SEARCH_QUERIES }}
+          GARIMPEIRO_EXTRA_FEEDS: ${{ secrets.GARIMPEIRO_EXTRA_FEEDS }}
+          SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+        run: python scripts/discover_offers.py --output-dir artifacts/discovery --max-entries 40
+      - name: Ingest normalized observations into branch Preview environment
+        env:
+          GARIMPEIRO_API_URL: https://feature-garimpeiro-foundatio.compra-deboa.pages.dev
+          GARIMPEIRO_ADMIN_TOKEN: ${{ secrets.PREVIEW_ADMIN_TOKEN }}
+        run: |
+          if [ -n "$GARIMPEIRO_ADMIN_TOKEN" ]; then
+            count=$(python -c "import json; print(len(json.load(open('artifacts/discovery/observations.json', encoding='utf-8'))))")
+            if [ "$count" -gt 0 ]; then
+              python scripts/ingest_observations.py --input artifacts/discovery/observations.json
+            else
+              echo "Nenhuma observação estruturada nesta execução."
+            fi
+          else
+            echo "PREVIEW_ADMIN_TOKEN ausente; observações serão apenas arquivadas."
+          fi
+      - name: Persist discovered leads in branch Preview environment
+        env:
+          GARIMPEIRO_API_URL: https://feature-garimpeiro-foundatio.compra-deboa.pages.dev
+          GARIMPEIRO_ADMIN_TOKEN: ${{ secrets.PREVIEW_ADMIN_TOKEN }}
+        run: |
+          if [ -n "$GARIMPEIRO_ADMIN_TOKEN" ]; then
+            count=$(python -c "import json; print(len(json.load(open('artifacts/discovery/leads.json', encoding='utf-8'))))")
+            if [ "$count" -gt 0 ]; then
+              python scripts/ingest_leads.py --input artifacts/discovery/leads.json
+            fi
+          else
+            echo "PREVIEW_ADMIN_TOKEN ausente; leads serão mantidos somente no artifact desta execução."
+          fi
+      - name: Smoke test administrativo do branch Preview (somente GET)
+        if: github.ref == 'refs/heads/feature/garimpeiro-foundation' && github.event_name != 'schedule'
+        env:
+          PREVIEW_ADMIN_TOKEN: ${{ secrets.PREVIEW_ADMIN_TOKEN }}
+        run: |
+          if [ -z "$PREVIEW_ADMIN_TOKEN" ]; then
+            echo "PREVIEW_ADMIN_TOKEN ausente; smoke test ignorado."
+            exit 0
+          fi
+          preview_url="https://feature-garimpeiro-foundatio.compra-deboa.pages.dev"
+          for attempt in $(seq 1 18); do
+            if GARIMPEIRO_ADMIN_TOKEN="$PREVIEW_ADMIN_TOKEN" python scripts/smoke_test_preview.py --url "$preview_url"; then
+              exit 0
+            fi
+            echo "Preview ainda propagando ou endpoint indisponível; tentativa $attempt/18."
+            sleep 10
+          done
+          echo "Smoke test não concluiu após 3 minutos."
+          exit 1
+      - name: Upload discovery report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: garimpeiro-discovery-${{ github.run_id }}
+          path: artifacts/discovery/
+          if-no-files-found: error
+          retention-days: 14
+# This feature-branch workflow writes and tests only the isolated Preview environment using PREVIEW_ADMIN_TOKEN.

@@ -1,0 +1,70 @@
+name: Garimpeiro - preparar D1 Production
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/garimpeiro-foundation]
+    paths:
+      - ".github/workflows/garimpeiro-migrate-production.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: garimpeiro-production-migration
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: feature/garimpeiro-foundation
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Verificar credenciais
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Secret CLOUDFLARE_API_TOKEN ausente"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Secret CLOUDFLARE_ACCOUNT_ID ausente"; exit 1; }
+      - name: Confirmar destino de produção
+        run: |
+          npx --yes wrangler d1 list | tee d1-list.txt
+          grep -q "df709167-c594-4fea-8504-43116e01a2ee" d1-list.txt
+      - name: Aplicar schema inicial no D1 Production (idempotente)
+        shell: bash
+        run: |
+          set -euo pipefail
+          DB="compra-deboa-production"
+          npx --yes wrangler d1 execute "$DB" --remote --file=migrations/0001_garimpeiro.sql
+          npx --yes wrangler d1 execute "$DB" --remote --file=migrations/0002_discovery_leads.sql
+
+          npx --yes wrangler d1 execute "$DB" --remote --command="PRAGMA table_info(affiliate_links);" | tee affiliate-schema.txt
+          if grep -q '"name": "affiliate_owner_confirmed"' affiliate-schema.txt; then
+            echo "affiliate_owner_confirmed já existe; pulando migration 0003."
+          else
+            npx --yes wrangler d1 execute "$DB" --remote --file=migrations/0003_affiliate_owner_confirmation.sql
+          fi
+
+          npx --yes wrangler d1 execute "$DB" --remote --file=migrations/0004_admin_sessions.sql
+          npx --yes wrangler d1 execute "$DB" --remote --file=migrations/0005_marketplace_match_tasks.sql
+
+          npx --yes wrangler d1 execute "$DB" --remote --command="PRAGMA table_info(products);" | tee products-before-0006.txt
+          if grep -q '"name": "product_url"' products-before-0006.txt; then
+            echo "product_url já existe; pulando ALTER da migration 0006."
+            npx --yes wrangler d1 execute "$DB" --remote --command="CREATE TABLE IF NOT EXISTS telegram_deliveries (offer_id TEXT PRIMARY KEY REFERENCES offers(offer_id), status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','sent')), attempts INTEGER NOT NULL DEFAULT 0, telegram_message_id TEXT, last_error TEXT, sent_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))); CREATE INDEX IF NOT EXISTS idx_telegram_deliveries_status ON telegram_deliveries(status, created_at); CREATE UNIQUE INDEX IF NOT EXISTS idx_publication_site_once ON publication_events(offer_id) WHERE channel='site' AND action='publish';"
+          else
+            npx --yes wrangler d1 execute "$DB" --remote --file=migrations/0006_publication_telegram.sql
+          fi
+      - name: Validar tabelas e colunas essenciais
+        run: |
+          npx --yes wrangler d1 execute compra-deboa-production --remote --command="PRAGMA table_info(products);" | tee products-schema.txt
+          npx --yes wrangler d1 execute compra-deboa-production --remote --command="PRAGMA table_info(telegram_deliveries);" | tee telegram-schema.txt
+          grep -q '"name": "product_url"' products-schema.txt
+          grep -q '"name": "telegram_message_id"' telegram-schema.txt
+          npx --yes wrangler d1 execute compra-deboa-production --remote --command="SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;" 

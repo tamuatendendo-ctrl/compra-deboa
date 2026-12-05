@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Garimpeiro | Painel administrativo</title>
+  <style>
+    :root{font-family:Inter,system-ui,sans-serif;color:#211b2b;background:#f6f4f8}
+    *{box-sizing:border-box}body{margin:0}main{max-width:1180px;margin:0 auto;padding:28px 18px 60px}
+    h1{margin:0 0 6px;font-size:30px}h2{font-size:18px;margin:0 0 14px}
+    p{color:#655d6c}.sub{margin:0 0 22px}.panel{background:#fff;border:1px solid #e6e0eb;border-radius:14px;padding:18px;margin:16px 0;box-shadow:0 3px 14px #211b2b08}
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:220px}
+    input,select{font:inherit;border:1px solid #cfc5d7;border-radius:8px;padding:11px;min-width:0;background:#fff;color:#211b2b}label select{margin-top:5px}
+    button{font:inherit;border:0;border-radius:8px;padding:11px 15px;background:#4b0d91;color:white;font-weight:700;cursor:pointer}
+    button.secondary{background:#eee8f4;color:#35105b}button:disabled{opacity:.45;cursor:not-allowed}
+    .notice{padding:12px;border-radius:9px;background:#f1edf5;color:#49375a;margin:12px 0}
+    .notice.error{background:#fff0f0;color:#9b1c1c}.notice.success{background:#eaf8ef;color:#176b35}
+    .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
+    .stat{background:#faf8fc;border:1px solid #eee8f2;border-radius:10px;padding:14px}
+    .stat strong{display:block;font-size:25px}.stat span{font-size:12px;color:#756b7d}
+    .table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:10px;border-bottom:1px solid #eee8f2;vertical-align:top}
+    th{color:#675b70;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+    td a{color:#4b0d91;overflow-wrap:anywhere}.pill{display:inline-block;border-radius:30px;background:#f0eafa;color:#4b0d91;padding:4px 8px;font-size:11px}
+    .muted{color:#827989}.actions{display:flex;gap:8px;flex-wrap:wrap}.small{font-size:12px}
+    @media(max-width:600px){main{padding:20px 12px}h1{font-size:24px}.panel{padding:14px}}
+  </style>
+</head>
+<body>
+<main>
+  <h1>Garimpeiro</h1>
+  <p class="sub">Painel operacional: descoberta, validação, publicação no site e distribuição Telegram. Operação administrativa protegida por sessão segura.</p>
+
+  <section class="panel">
+    <h2>Conexão administrativa</h2>
+    <div class="row">
+      <input class="grow" id="token" type="password" autocomplete="off" placeholder="Token administrativo" aria-label="Token administrativo">
+      <button id="connect">Conectar</button>
+      <button id="disconnect" class="secondary" disabled>Desconectar</button>
+    </div>
+    <div id="environment" class="notice">Verificando ambiente…</div>
+    <p class="small muted">O token é usado somente para iniciar a sessão. A autenticação é mantida por cookie HttpOnly, Secure e SameSite=Strict por até 7 dias; o token não é armazenado no navegador.</p>
+  </section>
+
+  <section class="panel">
+    <div class="row">
+      <h2 class="grow">Resumo do ambiente</h2>
+      <button id="refresh" class="secondary" disabled>Atualizar dados</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><strong id="count-all">—</strong><span>Ofertas na fila consultada</span></div>
+      <div class="stat"><strong id="count-approved">—</strong><span>Aprovadas pelo avaliador</span></div>
+      <div class="stat"><strong id="count-candidate">—</strong><span>Candidatas</span></div>
+      <div class="stat"><strong id="count-pending">—</strong><span>Links afiliados pendentes</span></div>
+      <div class="stat"><strong id="count-leads">—</strong><span>Leads novos para revisão</span></div><div class="stat"><strong id="count-published">—</strong><span>Ofertas publicadas no site</span></div>
+    </div>
+    <div class="actions" style="margin-top:14px">
+      <button id="evaluate" disabled>Avaliar produtos (todos os lotes)</button>
+      <button id="expire" class="secondary" disabled>Expirar ofertas vencidas</button>
+    </div>
+    <div id="message" class="notice" role="status" aria-live="polite">Conecte-se ao ambiente autorizado para consultar os dados.</div>
+  </section>
+
+  <section class="panel" id="product-diagnostic-panel">
+    <div class="row"><h2 class="grow">Diagnóstico de cadastro no banco</h2><span class="pill">Somente leitura</span></div>
+    <p class="small muted">Consulta diretamente o banco do ambiente atual para mostrar produto, link de afiliado, oferta e tarefa vinculada. Não altera nenhum registro.</p>
+    <div class="row">
+      <input id="diagnostic-product-key" class="grow" value="mercado-livre:MLB73480457" aria-label="Chave do produto para diagnóstico">
+      <button id="diagnose-product" class="secondary" disabled>Diagnosticar produto</button>
+    </div>
+    <pre id="diagnostic-result" class="notice small" style="white-space:pre-wrap;overflow-wrap:anywhere">Conecte-se ao ambiente atual e execute o diagnóstico.</pre>
+  </section>
+
+  <section class="panel">
+    <div class="row"><h2 class="grow">Links afiliados pendentes</h2><span class="pill">Verificação individual</span></div>
+    <p class="small muted">A verificação segue redirecionamentos permitidos e compara o ID final com o produto cadastrado. Links sem identidade confirmada permanecem pendentes.</p>
+    <div class="table-wrap"><table><thead><tr><th>Produto</th><th>Marketplace / ID</th><th>Link</th><th>Ação</th></tr></thead><tbody id="links-body"><tr><td colspan="4" class="muted">Sem dados carregados.</td></tr></tbody></table></div>
+  </section>
+
+  <section class="panel">
+    <div class="row"><h2 class="grow">Leads encontrados pelo robô</h2><span class="pill">Fila de revisão</span></div>
+    <p class="small muted">Resultados persistidos no D1. A lista exibe 20 leads por página; use Anterior e Próxima para navegar. Preparar pesquisas cria tarefas nos três marketplaces, mas não confirma anúncios nem cria links afiliados.</p>
+    <div class="notice">
+      <strong>Captura manual de oportunidade</strong>
+      <p class="small">Cole uma promoção encontrada no Gatry, hardMOB ou outra fonte. O sistema registra o lead e prepara a busca nos marketplaces; não coleta a página automaticamente nem publica a oferta.</p>
+      <form id="manual-lead-form" class="row">
+        <select id="manual-lead-source" aria-label="Fonte da oportunidade">
+          <option value="gatry">Gatry</option><option value="hardmob">hardMOB</option><option value="outra">Outra fonte</option>
+        </select>
+        <input id="manual-lead-title" class="grow" required maxlength="500" placeholder="Nome exato do produto / promoção">
+        <input id="manual-lead-url" class="grow" required type="url" placeholder="https:// endereço da promoção">
+        <input id="manual-lead-price" type="number" min="0.01" step="0.01" placeholder="Preço anunciado (R$)">
+        <button id="manual-lead-submit" type="submit">Registrar oportunidade</button>
+      </form>
+    </div>
+    <div class="row" style="margin:12px 0">
+      <input id="leads-search" class="grow" type="search" placeholder="Buscar produto ou palavra-chave">
+      <select id="leads-status" aria-label="Status dos leads"><option value="new">Novos</option><option value="all">Todos</option><option value="reviewed">Revisados</option><option value="ignored">Ignorados</option></select>
+      <select id="leads-min-score" aria-label="Pontuação mínima"><option value="0">Qualquer score</option><option value="50">Score ≥ 50</option><option value="75">Score ≥ 75</option><option value="90">Score ≥ 90</option></select>
+      <input id="leads-source" placeholder="Filtrar domínio (ex.: gatry.com)">
+      <button id="leads-filter" class="secondary">Filtrar</button>
+      <button id="leads-batch-prepare" class="secondary" disabled>Preparar pesquisas dos leads exibidos</button>
+    </div>
+    <div class="row" style="justify-content:space-between;margin:8px 0">
+      <span id="leads-page-info" class="small muted">Página 1</span>
+      <div class="actions"><button id="leads-prev" class="secondary" disabled>Anterior</button><button id="leads-next" class="secondary" disabled>Próxima</button></div>
+    </div>
+    <div class="table-wrap"><table><thead><tr><th>Oportunidade</th><th>Categoria / Fonte</th><th>Preço</th><th>Score</th><th>Estado da coleta</th><th>Ação</th></tr></thead><tbody id="leads-body"><tr><td colspan="6" class="muted">Sem leads carregados.</td></tr></tbody></table></div>
+  </section>
+
+  <section class="panel" id="marketplace-work-queue">
+    <div class="row"><h2 class="grow">Localização e monetização</h2><span class="pill">Pesquisa externa · cadastro assistido</span></div>
+    <p class="small muted">Abra a busca de cada marketplace em uma nova aba. Confira produto, variante, vendedor, preço e disponibilidade diretamente no anúncio. Gere seu link no portal de afiliados e registre os dados; o link ficará pendente até a verificação do destino.</p>
+    <div id="marketplace-tasks" class="small muted">Selecione “Localizar nos marketplaces” em um lead.</div>
+  </section>
+
+  <section class="panel">
+    <div class="row"><h2 class="grow">Desempenho das fontes</h2><span class="pill">Indicadores de aquisição</span></div>
+    <p class="small muted">Volume e qualidade média dos leads por domínio. Revisados e ignorados refletem a triagem manual, não conversões comerciais.</p>
+    <div class="row" style="margin:12px 0">
+      <label class="small">Período <select id="sources-days"><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option><option value="180">180 dias</option><option value="365">1 ano</option></select></label>
+      <input id="sources-search" class="grow" type="search" placeholder="Filtrar fonte/domínio">
+      <select id="sources-sort" aria-label="Ordenar fontes"><option value="leads_total">Maior volume</option><option value="average_score">Maior score médio</option><option value="high_priority_count">Mais alta prioridade</option><option value="reviewed_count">Mais revisados</option><option value="ignored_count">Mais ignorados</option></select>
+      <button id="sources-filter" class="secondary">Aplicar</button>
+    </div>
+    <div class="table-wrap"><table><thead><tr><th>Fonte</th><th>Leads</th><th>Score médio</th><th>Prioridade alta</th><th>Revisados</th><th>Ignorados</th><th>Última coleta</th></tr></thead><tbody id="sources-body"><tr><td colspan="7" class="muted">Sem dados de fontes carregados.</td></tr></tbody></table></div>
+  </section>
+
+  <section class="panel" id="history-panel" style="display:none">
+    <div class="row"><h2 class="grow">Histórico de preços</h2><button id="close-history" class="secondary">Fechar</button></div>
+    <p id="history-product" class="small muted"></p>
+    <div class="stats">
+      <div class="stat"><strong id="history-count">—</strong><span>Observações</span></div>
+      <div class="stat"><strong id="history-median">—</strong><span>Mediana histórica</span></div>
+      <div class="stat"><strong id="history-min">—</strong><span>Menor preço observado</span></div>
+      <div class="stat"><strong id="history-max">—</strong><span>Maior preço observado</span></div>
+    </div>
+    <div id="history-message" class="notice">Selecione um produto para consultar o histórico.</div>
+    <div class="table-wrap"><table><thead><tr><th>Data</th><th>Preço</th><th>Referência</th><th>Frete</th><th>Preço final</th><th>Estoque</th><th>Fonte</th></tr></thead><tbody id="history-body"><tr><td colspan="7" class="muted">Nenhum histórico consultado.</td></tr></tbody></table></div>
+  </section>
+
+  <section class="panel">
+    <div class="row"><h2 class="grow">Validação e publicação de ofertas</h2><span class="pill">Aprovação manual</span></div><p class="small muted">Uma economia de R$ 20 ou mais já pode ser aprovada. Confira a página do produto, gere o link de afiliado no seu processo habitual e registre-o nesta ferramenta. Após verificar o link, aprove e publique a oferta no site; a publicação também cria a entrega pendente do Telegram.</p>
+    <div class="table-wrap"><table><thead><tr><th>Produto</th><th>Página do produto</th><th>Status</th><th>Preço</th><th>Economia</th><th>Desconto</th><th>Afiliado</th><th>Ações</th></tr></thead><tbody id="offers-body"><tr><td colspan="8" class="muted">Sem dados carregados.</td></tr></tbody></table></div>
+  </section>
+</main>
+<script src="/admin/garimpeiro.js" defer></script>
+</body>
+</html>

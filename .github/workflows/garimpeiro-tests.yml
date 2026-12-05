@@ -1,0 +1,56 @@
+name: Garimpeiro tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "migrations/**"
+      - "scripts/**"
+      - "tests/**"
+      - "functions/**"
+      - "admin/**"
+      - "index.html"
+      - "published-offers.js"
+      - "script.js"
+      - "docs/garimpeiro.md"
+      - "docs/garimpeiro-discovery.md"
+      - "catalogo-shopee-teste-250.json"
+      - ".github/workflows/**"
+  push:
+    branches: [feature/garimpeiro-foundation]
+    paths:
+      - "functions/**"
+      - "admin/**"
+      - "index.html"
+      - "published-offers.js"
+      - "migrations/**"
+      - "scripts/**"
+      - "tests/**"
+      - "catalogo-shopee-teste-250.json"
+      - ".github/workflows/**"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Validate Python syntax
+        run: python -m compileall -q scripts tests
+      - name: Validate all JavaScript syntax
+        run: find . -path './.git' -prune -o -path './node_modules' -prune -o -name '*.js' -print0 | xargs -0 -r -n1 sh -c 'node --input-type=module --check < "$0"'
+      - name: Run JavaScript offer evaluator tests
+        run: node --test tests/*.test.mjs
+      - name: Run database and importer tests
+        run: python -m unittest discover -s tests -v
+      - name: Diagnosticar oferta Nike aprovada no Preview (somente leitura)
+        if: always()
+        env:
+          PREVIEW_ADMIN_TOKEN: ${{ secrets.PREVIEW_ADMIN_TOKEN }}
+          GARIMPEIRO_API_URL: https://feature-garimpeiro-foundatio.compra-deboa.pages.dev
+        run: python scripts/preflight_nike_transfer.py

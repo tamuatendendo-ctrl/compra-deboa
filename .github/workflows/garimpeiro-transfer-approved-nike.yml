@@ -1,0 +1,57 @@
+name: Garimpeiro - transferir oferta Nike aprovada para Production
+
+on:
+  push:
+    branches: [feature/garimpeiro-foundation]
+    paths:
+      - "scripts/transfer_approved_nike_to_production.py"
+      - "scripts/preflight_nike_transfer.py"
+      - ".github/workflows/garimpeiro-transfer-approved-nike.yml"
+  workflow_dispatch:
+    inputs:
+      confirm_transfer:
+        description: 'Digite TRANSFERIR_NIKE_APROVADA para autorizar a cópia para Production'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: garimpeiro-transfer-approved-nike
+  cancel-in-progress: false
+
+jobs:
+  transfer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PREVIEW_ADMIN_TOKEN: ${{ secrets.PREVIEW_ADMIN_TOKEN }}
+      GARIMPEIRO_API_URL: https://feature-garimpeiro-foundatio.compra-deboa.pages.dev
+      CONFIRM_NIKE_TRANSFER: ${{ inputs.confirm_transfer }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: feature/garimpeiro-foundation
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Validar credenciais e destinos D1
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          npx --yes wrangler d1 list | tee /tmp/d1-list.txt
+          grep -q "00696887-fa47-4ba4-9457-253d0da09bcf" /tmp/d1-list.txt
+          grep -q "df709167-c594-4fea-8504-43116e01a2ee" /tmp/d1-list.txt
+      - name: Confirmar oferta Nike no Preview (somente leitura)
+        run: python3 scripts/preflight_nike_transfer.py
+      - name: Validar transferência sem gravar (push)
+        if: github.event_name == 'push'
+        run: python3 scripts/transfer_approved_nike_to_production.py --dry-run
+      - name: Transferir oferta Nike preservando status e histórico
+        if: github.event_name == 'workflow_dispatch'
+        run: python3 scripts/transfer_approved_nike_to_production.py
