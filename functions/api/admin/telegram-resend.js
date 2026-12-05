@@ -56,7 +56,13 @@ export async function onRequestPost({request,env}){
           }
         );
         if(response.ok){triggered=true;triggerReason=null;}
-        else triggerReason="github_dispatch_http_"+response.status;
+        else {
+          const responseBody=(await response.text().catch(()=>"")).slice(0,500);
+          const acceptedPermissions=response.headers.get("X-Accepted-GitHub-Permissions")||"";
+          triggerReason="github_dispatch_http_"+response.status+
+            (acceptedPermissions?"_required_"+acceptedPermissions.replace(/[^a-zA-Z0-9,: _-]/g,""):"")+
+            (responseBody?"_detail_"+responseBody.replace(/[^a-zA-Z0-9 _.,:;{}"'-]/g,"").slice(0,300):"");
+        }
       }catch(error){
         triggerReason=String(error?.message||"github_dispatch_failed").slice(0,120);
       }
