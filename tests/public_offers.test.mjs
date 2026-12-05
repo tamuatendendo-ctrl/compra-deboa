@@ -7,7 +7,7 @@ test("public offers require a D1 binding", async () => {
   assert.equal(response.status, 503);
 });
 
-test("public offers filter verified, active, unexpired offers using timestamp conversion", async () => {
+test("public offers include verified links and manually confirmed pending links", async () => {
   let sql = "";
   const db = {
     prepare(query) {
@@ -21,5 +21,6 @@ test("public offers filter verified, active, unexpired offers using timestamp co
   assert.deepEqual(payload.offers, []);
   assert.match(sql, /p\.active = 1/);
   assert.match(sql, /al\.verification_status = 'verified'/);
+  assert.match(sql, /al\.verification_status = 'pending' AND al\.affiliate_owner_confirmed = 1/);
   assert.match(sql, /datetime\(o\.expires_at\) > datetime\('now'\)/);
 });
