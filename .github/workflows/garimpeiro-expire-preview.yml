@@ -1,4 +1,4 @@
-name: Garimpeiro - expirar ofertas vencidas
+name: Garimpeiro - expirar ofertas vencidas (produção)
 
 on:
   schedule:
@@ -11,14 +11,22 @@ permissions:
 jobs:
   expire-published-offers:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     env:
-      GARIMPEIRO_API_URL: ${{ secrets.GARIMPEIRO_API_URL }}
-      GARIMPEIRO_ADMIN_TOKEN: ${{ secrets.GARIMPEIRO_ADMIN_TOKEN }}
+      GARIMPEIRO_API_URL: https://compradeboa.com
+      GARIMPEIRO_ADMIN_TOKEN: ${{ secrets.GARIMPEIRO_ADMIN_TOKEN_PRODUCTION }}
     steps:
       - uses: actions/checkout@v7
-      - name: Informar ausência de configuração
-        if: ${{ env.GARIMPEIRO_API_URL == '' || env.GARIMPEIRO_ADMIN_TOKEN == '' }}
-        run: echo "::notice::Configure GARIMPEIRO_API_URL e GARIMPEIRO_ADMIN_TOKEN nos secrets do GitHub para ativar a expiração do ambiente selecionado."
-      - name: Expirar ofertas vencidas no ambiente selecionado
-        if: ${{ env.GARIMPEIRO_API_URL != '' && env.GARIMPEIRO_ADMIN_TOKEN != '' }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Verificar configuração
+        run: |
+          if [ -z "$GARIMPEIRO_ADMIN_TOKEN" ]; then
+            echo "::error::Secret GARIMPEIRO_ADMIN_TOKEN_PRODUCTION ausente."
+            exit 1
+          fi
+          echo "Ambiente: produção"
+          echo "Host da API: compradeboa.com"
+      - name: Expirar ofertas vencidas
         run: python scripts/expire_offers.py
