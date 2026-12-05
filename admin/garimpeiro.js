@@ -446,20 +446,6 @@
         const pill=document.createElement("span");pill.className="pill";
         pill.textContent="No site · Telegram: "+(item.telegram_status==="sent"?"enviado":item.telegram_status==="failed"?"falhou":"na fila");
         actions.appendChild(pill);
-        if(item.telegram_status!=="sent"){
-          const dispatch=document.createElement("button");dispatch.className="primary";dispatch.textContent="Tentar envio ao Telegram";
-          dispatch.addEventListener("click",async()=>{
-            dispatch.disabled=true;
-            try{
-              const result=await api("/api/admin/telegram-dispatch",{method:"POST",body:JSON.stringify({})});
-              setMessage(result.triggered
-                ? "Fila do Telegram acionada. O GitHub Actions vai processar as ofertas pendentes."
-                : "Não foi possível acionar o Telegram: "+(result.reason||"motivo não informado"),result.triggered?"success":"error");
-              await loadData();
-            }catch(error){setMessage("Falha ao acionar o Telegram: "+error.message,"error");dispatch.disabled=false;}
-          });
-          actions.appendChild(dispatch);
-        }
       }
       const history=document.createElement("button");history.className="secondary";history.textContent="Histórico";history.disabled=!item.product_key;
       history.addEventListener("click",()=>showPriceHistory(item.product_key,item.title));actions.appendChild(history);
