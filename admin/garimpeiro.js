@@ -445,7 +445,9 @@
       }
       if(item.status==="published"){
         const pill=document.createElement("span");pill.className="pill";
-        pill.textContent="No site · Telegram: "+(item.telegram_status==="sent"?"enviado":item.telegram_status==="failed"?"falhou":"na fila");
+        const telegramBlocked=Number(item.telegram_attempts||0)>=5&&item.telegram_status!=="sent";
+        pill.textContent="No site · Telegram: "+(item.telegram_status==="sent"?"enviado":telegramBlocked?"falhou após 5 tentativas":"na fila");
+        if(telegramBlocked&&item.telegram_last_error)pill.title=String(item.telegram_last_error);
         actions.appendChild(pill);
         const resend=document.createElement("button");resend.className="secondary";resend.textContent="Reenviar Telegram";
         resend.title="Reenvia somente a mensagem e a foto ao Telegram. Não altera a publicação no site.";

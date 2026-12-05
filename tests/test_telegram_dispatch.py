@@ -49,6 +49,40 @@ class TelegramDispatchTests(unittest.TestCase):
         mocked.assert_not_called()
 
 
+    def test_one_failed_delivery_does_not_block_next_delivery(self):
+        deliveries = [
+            {"offer_id": "offer-bad", "title": "Oferta ruim", "marketplace": "amazon",
+             "current_price": 10, "reference_price": 20, "discount_percent": 50,
+             "affiliate_url": "https://amzn.to/bad", "image_url": None},
+            {"offer_id": "offer-good", "title": "Oferta boa", "marketplace": "amazon",
+             "current_price": 15, "reference_price": 25, "discount_percent": 40,
+             "affiliate_url": "https://amzn.to/good", "image_url": "https://images.example/good.jpg"},
+        ]
+        calls = []
+        def fake_request(url, token, method="GET", payload=None):
+            calls.append((url, method, payload))
+            if method == "GET":
+                return {"deliveries": deliveries}
+            return {"status": "recorded" if payload and payload.get("error") else "sent"}
+
+        env = {
+            "GARIMPEIRO_API_URL": "https://compradeboa.com",
+            "GARIMPEIRO_ADMIN_TOKEN": "admin",
+            "TELEGRAM_BOT_TOKEN": "bot",
+            "TELEGRAM_CHAT_ID": "chat",
+        }
+        with patch.dict(os.environ, env, clear=False), \
+             patch.object(telegram_dispatch, "request_json", side_effect=fake_request), \
+             patch.object(telegram_dispatch, "telegram_send", side_effect=[RuntimeError("foto inválida"), "789"]), \
+             patch("sys.stdout"):
+            telegram_dispatch.main()
+
+        post_payloads = [payload for _, method, payload in calls if method == "POST"]
+        self.assertEqual(len(post_payloads), 2)
+        self.assertEqual(post_payloads[0]["offer_id"], "offer-bad")
+        self.assertEqual(post_payloads[0]["error"], "foto inválida")
+        self.assertEqual(post_payloads[1], {"offer_id": "offer-good", "telegram_message_id": "789"})
+
 
 if __name__ == "__main__":
     unittest.main()

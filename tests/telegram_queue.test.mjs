@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { onRequestGet } from "../functions/api/admin/telegram-queue.js";
+import { onRequestGet, onRequestPost } from "../functions/api/admin/telegram-queue.js";
 const url="https://feature-garimpeiro-foundation.compra-deboa.pages.dev/api/admin/telegram-queue";
 test("telegram queue requires authorization",async()=>{
  const r=await onRequestGet({request:new Request(url),env:{ADMIN_TOKEN:"secret",DB:{}}});
@@ -12,4 +12,23 @@ test("telegram queue returns only pending deliveries",async()=>{
  const r=await onRequestGet({request:new Request(url,{headers:{authorization:"Bearer secret"}}),env:{ADMIN_TOKEN:"secret",DB:db}});
  const data=await r.json();
  assert.equal(r.status,200);assert.equal(data.count,1);assert.match(sql,/d.status='pending'/);assert.match(sql,/o.status='published'/);
+});
+
+test("telegram queue excludes deliveries after five failed attempts",async()=>{
+ let sql="";
+ const db={prepare(q){sql=q;return{bind(){return{all:async()=>({results:[]})}}}}};
+ const r=await onRequestGet({request:new Request(url,{headers:{authorization:"Bearer secret"}}),env:{ADMIN_TOKEN:"secret",DB:db}});
+ assert.equal(r.status,200);assert.match(sql,/d\.attempts<5/);
+});
+test("telegram queue records an individual failure and increments attempts",async()=>{
+ const statements=[];
+ const db={prepare(q){statements.push(q);return{bind(...args){return{
+  run:async()=>({meta:{changes:1}}),
+  first:async()=>({attempts:5}),
+  args
+ }}}}};
+ const r=await onRequestPost({request:new Request(url,{method:"POST",headers:{authorization:"Bearer secret","content-type":"application/json"},body:JSON.stringify({offer_id:"offer-1",error:"photo rejected"})}),env:{ADMIN_TOKEN:"secret",DB:db}});
+ const data=await r.json();
+ assert.equal(r.status,200);assert.equal(data.attempts,5);assert.equal(data.automatic_retry_blocked,true);
+ assert.match(statements[0],/attempts=attempts\+1/);assert.match(statements[0],/last_error=\?/);
 });

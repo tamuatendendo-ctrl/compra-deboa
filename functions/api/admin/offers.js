@@ -45,7 +45,7 @@ export async function onRequestGet({ request, env }) {
              o.detected_at, o.validated_at, o.expires_at, o.updated_at,
              p.marketplace, p.external_id, p.title, p.image_url, p.product_url, p.category, p.category_label, p.rating,
              al.affiliate_url, al.verification_status AS affiliate_status,
-             al.verified_at, al.affiliate_owner_confirmed, td.status AS telegram_status, td.sent_at AS telegram_sent_at
+             al.verified_at, al.affiliate_owner_confirmed, td.status AS telegram_status, td.sent_at AS telegram_sent_at, td.attempts AS telegram_attempts, td.last_error AS telegram_last_error
       FROM offers o
       JOIN products p ON p.product_key = o.product_key
       LEFT JOIN affiliate_links al ON al.product_key = p.product_key
