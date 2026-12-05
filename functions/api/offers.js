@@ -16,7 +16,10 @@ export async function onRequestGet({ env }) {
       JOIN affiliate_links al ON al.product_key = p.product_key
       WHERE o.status = 'published'
         AND p.active = 1
-        AND al.verification_status = 'verified'
+        AND (
+          al.verification_status = 'verified'
+          OR (al.verification_status = 'pending' AND al.affiliate_owner_confirmed = 1)
+        )
         AND al.affiliate_url IS NOT NULL
         AND o.expires_at IS NOT NULL
         AND datetime(o.expires_at) > datetime('now')
