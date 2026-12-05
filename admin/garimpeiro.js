@@ -447,6 +447,26 @@
         const pill=document.createElement("span");pill.className="pill";
         pill.textContent="No site · Telegram: "+(item.telegram_status==="sent"?"enviado":item.telegram_status==="failed"?"falhou":"na fila");
         actions.appendChild(pill);
+        const resend=document.createElement("button");resend.className="secondary";resend.textContent="Reenviar Telegram";
+        resend.title="Reenvia somente a mensagem e a foto ao Telegram. Não altera a publicação no site.";
+        resend.addEventListener("click",async()=>{
+          if(!window.confirm("Reenviar esta oferta somente ao Telegram, incluindo a foto do produto? A publicação no site não será alterada."))return;
+          resend.disabled=true;resend.textContent="Enfileirando…";
+          try{
+            const result=await api("/api/admin/telegram-resend",{method:"POST",body:JSON.stringify({offer_id:item.offer_id})});
+            await loadData();
+            setMessage(
+              result.telegram_triggered
+                ?"Reenvio exclusivo do Telegram acionado. A mensagem será enviada com a foto do produto."
+                :"Reenvio exclusivo do Telegram colocado na fila. O cron fará a próxima tentativa ("+(result.telegram_trigger_reason||"disparo imediato indisponível")+").",
+              "success"
+            );
+          }catch(error){
+            setMessage("Não foi possível enfileirar o reenvio ao Telegram: "+error.message,"error");
+            resend.disabled=false;resend.textContent="Reenviar Telegram";
+          }
+        });
+        actions.appendChild(resend);
       }
       const history=document.createElement("button");history.className="secondary";history.textContent="Histórico";history.disabled=!item.product_key;
       history.addEventListener("click",()=>showPriceHistory(item.product_key,item.title));actions.appendChild(history);
