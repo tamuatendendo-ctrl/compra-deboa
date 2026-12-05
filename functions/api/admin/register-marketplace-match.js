@@ -18,11 +18,23 @@ function preview(request, env) {
 function auth(r,e){return adminTokenAuthorized(r,e)}
 function marketplaceUrlIds(m,v){try{const u=new URL(v),c=M[m];if(u.protocol!=="https:"||!c?.hosts.includes(u.hostname.toLowerCase()))return [];const ids=[];if(m==="mercado-livre"){const path=decodeURIComponent(u.pathname).match(/(?:^|[/_-])(MLBU?\d{6,})(?:[/?._-]|$)/i);if(path)ids.push(path[1].toUpperCase());const filters=u.searchParams.get("pdp_filters")||"";const item=filters.match(/item_id\s*:?\s*(MLB-?\d{6,})/i);const wid=u.searchParams.get("wid")||"";const selected=(item?.[1]||wid).toUpperCase().replace("-","");if(/^MLB\d{6,}$/.test(selected))ids.push(selected);return [...new Set(ids)];}const x=decodeURIComponent(u.pathname).match(c.re);if(!x)return [];const id=m==="shopee"?(x[1]||x[2]):x[1];return id?[id.toUpperCase()]:[]}catch{return []}}
 function validProductIdentity(m,id,url){try{const u=new URL(url),hosts=M[m]?.hosts;if(u.protocol!=="https:"||!hosts?.includes(u.hostname.toLowerCase()))return false;const value=String(id).toUpperCase();if(m==="mercado-livre")return /^MLB-?\d{6,}$/.test(value)||/^MLBU\d{6,}$/.test(value);if(m==="amazon")return /^[A-Z0-9]{10}$/.test(value);if(m==="shopee")return /^\d{6,}$/.test(value);return false}catch{return false}}
+function parseMoney(value, fallback = NaN) {
+  if (value === null || value === undefined || String(value).trim() === "") return fallback;
+  if (typeof value === "number") return Number.isFinite(value) ? value : NaN;
+  let raw = String(value).trim().replace(/\\s/g, "").replace(/^R\\$/i, "");
+  if (raw.includes(",")) {
+    raw = raw.replace(/\\./g, "").replace(",", ".");
+  } else if (/^-?\\d{1,3}(?:\\.\\d{3})+$/.test(raw)) {
+    raw = raw.replace(/\\./g, "");
+  }
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : NaN;
+}
 function affiliateAllowed(m,v){try{let u=new URL(v);if(u.protocol!=="https:")return false;let h={amazon:["link.amazon","amzn.to","amazon.com.br","www.amazon.com.br"],"mercado-livre":["meli.la","mercadolivre.com.br","www.mercadolivre.com.br","produto.mercadolivre.com.br"],shopee:["s.shopee.com.br","shopee.com.br","www.shopee.com.br"]};return h[m]?.includes(u.hostname.toLowerCase())||false}catch{return false}}
 export async function onRequestPost({request,env}){
  if(!adminHostAllowed(request,env))return json({error:"preview_only"},403);if(!auth(request,env))return json({error:"unauthorized"},401);if(!env.DB)return json({error:"database_unavailable"},503);
  let b;try{b=await request.json()}catch{return json({error:"invalid_json"},400)}
- let m=String(b.marketplace||""),ownerConfirmed=b.affiliate_owner_confirmed===true,title=String(b.title||"").trim(),eid=String(b.external_id||"").trim().toUpperCase(),purl=String(b.product_url||""),imageUrl=String(b.image_url||""),aurl=String(b.affiliate_url||""),seller=String(b.seller||"").trim(),price=Number(String(b.current_price||"").replace(",",".")),originalPrice=Number(String(b.original_price||"").replace(",",".")),ship=Number(String(b.shipping_price||"0").replace(",","."));
+ let m=String(b.marketplace||""),ownerConfirmed=b.affiliate_owner_confirmed===true,title=String(b.title||"").trim(),eid=String(b.external_id||"").trim().toUpperCase(),purl=String(b.product_url||""),imageUrl=String(b.image_url||""),aurl=String(b.affiliate_url||""),seller=String(b.seller||"").trim(),price=parseMoney(b.current_price),originalPrice=parseMoney(b.original_price),ship=parseMoney(b.shipping_price,0);
  if(!M[m])return json({error:"invalid_marketplace"},400);if(title.length<4||title.length>300)return json({error:"invalid_title"},400);if(!eid||eid.length>80||!validProductIdentity(m,eid,purl))return json({error:"invalid_product_identity"},400);if(!affiliateAllowed(m,aurl))return json({error:"affiliate_url_host_not_allowed"},400);if(!ownerConfirmed)return json({error:"affiliate_owner_confirmation_required"},400);if(!Number.isFinite(price)||price<=0||!Number.isFinite(originalPrice)||originalPrice<=price||!Number.isFinite(ship)||ship<0)return json({error:"invalid_price_or_reference_price"},400);if(seller.length>160)return json({error:"invalid_seller"},400);if(imageUrl){try{const image=new URL(imageUrl);if(image.protocol!=="https:"||image.username||image.password||imageUrl.length>2048)return json({error:"invalid_image_url"},400)}catch{return json({error:"invalid_image_url"},400)}}
  let leadId=String(b.lead_id||"");if(!/^[a-f0-9]{64}$/.test(leadId))return json({error:"invalid_lead_id"},400);
  let key=m+":"+eid;const affiliateId=eid;
