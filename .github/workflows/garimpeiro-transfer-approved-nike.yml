@@ -1,6 +1,12 @@
 name: Garimpeiro - transferir oferta Nike aprovada para Production
 
 on:
+  push:
+    branches: [feature/garimpeiro-foundation]
+    paths:
+      - "scripts/transfer_approved_nike_to_production.py"
+      - "scripts/preflight_nike_transfer.py"
+      - ".github/workflows/garimpeiro-transfer-approved-nike.yml"
   workflow_dispatch:
     inputs:
       confirm_transfer:
@@ -43,5 +49,9 @@ jobs:
           grep -q "df709167-c594-4fea-8504-43116e01a2ee" /tmp/d1-list.txt
       - name: Confirmar oferta Nike no Preview (somente leitura)
         run: python3 scripts/preflight_nike_transfer.py
+      - name: Validar transferência sem gravar (push)
+        if: github.event_name == 'push'
+        run: python3 scripts/transfer_approved_nike_to_production.py --dry-run
       - name: Transferir oferta Nike preservando status e histórico
+        if: github.event_name == 'workflow_dispatch'
         run: python3 scripts/transfer_approved_nike_to_production.py
