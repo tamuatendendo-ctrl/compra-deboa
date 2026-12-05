@@ -52,6 +52,28 @@ test("affiliate verifier refuses unapproved redirect hosts without making a requ
   }
 });
 
+test("affiliate verifier reports the exact blocked redirect hostname", async () => {
+  const { db } = makeDb({
+    id: 7, product_key: "amazon:B0ABC12345", marketplace: "amazon", external_id: "B0ABC12345",
+    affiliate_url: "https://link.amazon/example", verification_status: "pending", affiliate_owner_confirmed: 1,
+  });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(null, {
+    status: 302,
+    headers: { location: "https://www.amazon-tracking.example/redirect" },
+  });
+  try {
+    const response = await onRequestPost({ request: makeRequest(), env: { ADMIN_TOKEN: "secret", DB: db } });
+    const payload = await response.json();
+    assert.equal(payload.status, "pending");
+    assert.equal(payload.reason, "redirect_host_not_allowlisted");
+    assert.equal(payload.blocked_host, "www.amazon-tracking.example");
+    assert.equal(payload.marketplace, "amazon");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("affiliate verifier marks exact destination product as verified", async () => {
   const { db, updates } = makeDb({
     id: 7, marketplace: "shopee", external_id: "987654321",
