@@ -140,8 +140,20 @@ def telegram_send(bot_token, chat_id, text, image_url=None):
             base + "sendPhoto", data=b"".join(chunks), method="POST",
             headers={"Content-Type": f"multipart/form-data; boundary={boundary}"}
         )
-        with urllib.request.urlopen(req, timeout=45) as response:
-            result = json.loads(response.read().decode("utf-8"))
+        try:
+            with urllib.request.urlopen(req, timeout=45) as response:
+                raw = response.read().decode("utf-8", errors="replace")
+        except urllib.error.HTTPError as exc:
+            raw = exc.read().decode("utf-8", errors="replace")
+            try:
+                detail = json.loads(raw).get("description", raw)
+            except Exception:
+                detail = raw or str(exc)
+            raise RuntimeError(f"Telegram HTTP {exc.code}: {detail}") from exc
+        try:
+            result = json.loads(raw)
+        except Exception as exc:
+            raise RuntimeError(f"Resposta inválida do Telegram: {raw[:300]}") from exc
         if not result.get("ok"):
             raise RuntimeError("Telegram recusou a foto: " + str(result.get("description", "erro desconhecido")))
         return str(result["result"]["message_id"])
