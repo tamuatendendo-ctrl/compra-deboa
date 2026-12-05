@@ -410,6 +410,25 @@
         }catch(error){setMessage("Não foi possível aprovar: "+error.message,"error");approve.disabled=false;}});
         actions.appendChild(approve);
       }
+      if(["candidate","pending_affiliate"].includes(item.status)&&item.affiliate_status==="pending"&&item.affiliate_url){
+        const manual=document.createElement("button");manual.textContent="Aprovar manualmente e publicar";manual.className="primary";
+        manual.title="Usa o link HTTPS do marketplace e sua confirmação de titularidade. A verificação automática continuará pendente.";
+        manual.addEventListener("click",async()=>{
+          const confirmed=window.confirm("Publicar esta oferta usando o link afiliado informado?\\n\\nA titularidade foi confirmada por você. A verificação automática do redirecionamento continuará como pendente.");
+          if(!confirmed)return;
+          manual.disabled=true;
+          try{
+            await api("/api/admin/review-offer",{method:"POST",body:JSON.stringify({offer_id:item.offer_id,action:"approve_manual"})});
+            const result=await api("/api/admin/publish-offer",{method:"POST",body:JSON.stringify({offer_id:item.offer_id,expiration_hours:48})});
+            setMessage("Oferta publicada no Compra de Boa. Link afiliado aprovado manualmente; verificação automática permanece pendente. Telegram adicionado à fila.", "success");
+            await loadData();
+          }catch(error){
+            setMessage("Não foi possível publicar: "+error.message,"error");
+            manual.disabled=false;
+          }
+        });
+        actions.appendChild(manual);
+      }
       if(item.status==="approved"){
         const publish=document.createElement("button");publish.textContent="Publicar no site";
         publish.addEventListener("click",async()=>{publish.disabled=true;try{
