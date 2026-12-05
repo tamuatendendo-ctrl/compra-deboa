@@ -27,11 +27,25 @@ class TelegramDispatchTests(unittest.TestCase):
         self.assertIn(b'name="photo"; filename="produto.jpg"', request.data)
         self.assertIn(b"fake", request.data)
 
-    def test_image_failure_does_not_send_text_or_mark_delivery(self):
-        with patch.object(telegram_dispatch, "download_product_image", side_effect=ValueError("bad image")):
-            with patch.object(telegram_dispatch.urllib.request, "urlopen") as mocked:
-                with self.assertRaisesRegex(RuntimeError, "Envio com imagem obrigatório falhou"):
-                    telegram_dispatch.telegram_send("token", "chat", "Oferta", "https://images.example.com/item.jpg")
+    def test_upload_falls_back_to_telegram_url_and_still_sends_photo(self):
+        first = MagicMock()
+        first.__enter__.return_value = first
+        first.read.return_value = b'{"ok":false,"description":"bad upload"}'
+        second = MagicMock()
+        second.__enter__.return_value = second
+        second.read.return_value = b'{"ok":true,"result":{"message_id":789}}'
+        with patch.object(telegram_dispatch, "download_product_image", side_effect=ValueError("unsupported format")):
+            with patch.object(telegram_dispatch.urllib.request, "urlopen", side_effect=[RuntimeError("upload failed"), second]) as mocked:
+                message_id = telegram_dispatch.telegram_send("token", "chat", "Oferta", "https://images.example.com/item.webp")
+        self.assertEqual(message_id, "789")
+        self.assertEqual(mocked.call_count, 1)
+        self.assertIn(b'name="photo"', mocked.call_args.args[0].data)
+        self.assertIn(b"https://images.example.com/item.webp", mocked.call_args.args[0].data)
+
+    def test_missing_image_never_sends_text(self):
+        with patch.object(telegram_dispatch.urllib.request, "urlopen") as mocked:
+            with self.assertRaisesRegex(RuntimeError, "não possui imagem"):
+                telegram_dispatch.telegram_send("token", "chat", "Oferta", None)
         mocked.assert_not_called()
 
 
