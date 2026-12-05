@@ -588,3 +588,20 @@
     line-height: 1 !important;
   }
 }
+
+
+/* Normalização definitiva das fotos da vitrine: o arquivo original nunca pode cortar o produto. */
+.catalog-grid .product-image-area{
+  width:100%!important;height:205px!important;min-height:205px!important;max-height:205px!important;
+  flex:0 0 205px!important;display:flex!important;align-items:center!important;justify-content:center!important;
+  overflow:hidden!important;background:#fff!important;
+}
+.catalog-grid .product-image-area > img.real-product-image{
+  display:block!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+  max-width:100%!important;max-height:100%!important;object-fit:contain!important;object-position:center!important;
+  padding:12px!important;box-sizing:border-box!important;background:#fff!important;
+}
+@media(max-width:760px){
+  .catalog-grid .product-image-area{height:165px!important;min-height:165px!important;max-height:165px!important;flex-basis:165px!important}
+  .catalog-grid .product-image-area > img.real-product-image{padding:8px!important}
+}
