@@ -19,7 +19,7 @@ class TelegramDispatchTests(unittest.TestCase):
         fake_response = MagicMock()
         fake_response.read.return_value = b'{"ok":true,"result":{"message_id":123}}'
         fake_response.__enter__.return_value = fake_response
-        with patch.object(telegram_dispatch, "download_product_image", return_value=(b"\\xff\\xd8\\xfffake", "image/jpeg")), \\
+        with patch.object(telegram_dispatch, "download_product_image", return_value=(b"\xff\\xd8\xfffake", "image/jpeg")), \\
              patch.object(telegram_dispatch.urllib.request, "urlopen", return_value=fake_response) as mocked:
             message_id = telegram_dispatch.telegram_send("token", "chat", "<b>Oferta</b>", "https://images.example.com/item.jpg")
         self.assertEqual(message_id, "123")
