@@ -36,7 +36,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Instalar conversor de imagens
-        run: python -m pip install --disable-pip-version-check Pillow
+        run: python -m pip install --disable-pip-version-check Pillow pillow-avif-plugin pillow-heif CairoSVG
       - name: Verificar configuração
         run: |
           for name in GARIMPEIRO_API_URL GARIMPEIRO_ADMIN_TOKEN TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID; do
