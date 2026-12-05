@@ -111,7 +111,13 @@ export async function onRequestPost({ request, env }) {
     for (let hop = 0; hop < 6; hop++) {
       const allowedHosts = new Set([...shortHosts, ...destinationHosts]);
       if (currentUrl.protocol !== "https:" || !allowedHosts.has(currentUrl.hostname.toLowerCase())) {
-        return json({ status: "pending", reason: "redirect_host_not_allowlisted" }, 200);
+        return json({
+          status: "pending",
+          reason: "redirect_host_not_allowlisted",
+          blocked_host: currentUrl.hostname.toLowerCase(),
+          redirect_url: currentUrl.toString().slice(0, 500),
+          marketplace: row.marketplace,
+        }, 200);
       }
       response = await fetch(currentUrl.toString(), {
         method: "GET",
