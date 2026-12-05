@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Transfere uma única oferta Nike aprovada do D1 Preview para Production."""
+"""Transfere o produto Nike publicado/aprovado do D1 Preview para Production."""
 import json
 import os
 import subprocess
@@ -35,6 +35,12 @@ def one_row(rows, label):
     return rows[0]
 
 
+def insert(table, columns, values):
+    cols = ",".join(columns)
+    vals = ",".join(literal(v) for v in values)
+    run_sql(PRODUCTION_DB, f"INSERT INTO {table} ({cols}) VALUES ({vals})")
+
+
 def main():
     if os.getenv("CONFIRM_NIKE_TRANSFER") != "TRANSFERIR_NIKE_APROVADA":
         raise RuntimeError("Execução bloqueada: confirmação explícita ausente")
@@ -58,22 +64,31 @@ def main():
                'shipping_price',po.shipping_price,'coupon_discount',po.coupon_discount,
                'final_price',po.final_price,'currency',po.currency,
                'availability',po.availability,'source',po.source
-             )) FROM price_observations po WHERE po.product_key=p.product_key) AS observations_json
+             )) FROM price_observations po WHERE po.product_key=p.product_key) AS observations_json,
+             (SELECT json_group_array(json_object(
+               'channel',pe.channel,'action',pe.action,'external_reference',pe.external_reference,
+               'payload_json',pe.payload_json,'created_at',pe.created_at
+             )) FROM publication_events pe WHERE pe.offer_id=o.offer_id) AS events_json,
+             (SELECT json_object('status',td.status,'attempts',td.attempts,
+               'telegram_message_id',td.telegram_message_id,'last_error',td.last_error,
+               'sent_at',td.sent_at,'created_at',td.created_at,'updated_at',td.updated_at)
+              FROM telegram_deliveries td WHERE td.offer_id=o.offer_id LIMIT 1) AS telegram_json
       FROM offers o JOIN products p ON p.product_key=o.product_key
       JOIN affiliate_links al ON al.product_key=p.product_key
-      WHERE o.status='approved' AND lower(p.title) LIKE '%nike%'
+      WHERE o.status IN ('approved','published') AND lower(p.title) LIKE '%nike%'
         AND al.verification_status='verified' AND al.affiliate_owner_confirmed=1
     """)
-    item = one_row(rows, "oferta Nike aprovada com afiliado verificado")
+    item = one_row(rows, "oferta Nike aprovada/publicada com afiliado verificado")
     if not item["al_url"] or not item["affiliate_owner_confirmed"]:
         raise RuntimeError("Link afiliado ou titularidade não confirmados")
     if item["current_price"] is None or item["reference_price"] is None:
         raise RuntimeError("Preço atual ou de referência ausente")
     if float(item["reference_price"]) - float(item["current_price"]) < 20:
         raise RuntimeError("Economia inferior a R$ 20")
+    if item["offer_status"] == "published" and (not item["product_url"] or not item["expires_at"]):
+        raise RuntimeError("Oferta publicada sem página do produto ou expiração")
 
-    key = literal(item["product_key"])
-    offer_id = literal(item["offer_id"])
+    key, offer_id = literal(item["product_key"]), literal(item["offer_id"])
     state = one_row(run_sql(PRODUCTION_DB, f"""
       SELECT (SELECT COUNT(*) FROM offers WHERE offer_id={offer_id}) AS offer_count,
              (SELECT COUNT(*) FROM products WHERE product_key={key}) AS product_count,
@@ -87,20 +102,18 @@ def main():
         raise RuntimeError("Produção contém dados parciais; transferência interrompida")
 
     observations = json.loads(item["observations_json"] or "[]")
+    events = json.loads(item["events_json"] or "[]")
+    telegram = json.loads(item["telegram_json"]) if item["telegram_json"] else None
+
     product_fields = ["product_key","marketplace","external_id","title","category","category_label",
                       "image_url","affiliate_url","seller_name","rating","review_count","active",
                       "first_seen_at","last_seen_at","product_url"]
-    affiliate_fields = ["product_key","al_marketplace","al_external_id","al_url","al_source",
-                        "al_status","al_verified_at","al_created_at","al_updated_at",
-                        "affiliate_owner_confirmed"]
-    offer_fields = ["offer_id","product_key","offer_status","score","current_price","reference_price",
-                    "discount_percent","validation_json","detected_at","validated_at","expires_at",
-                    "published_at","offer_updated_at"]
-
-    def insert(table, columns, values):
-        cols = ",".join(columns)
-        vals = ",".join(literal(v) for v in values)
-        run_sql(PRODUCTION_DB, f"INSERT INTO {table} ({cols}) VALUES ({vals})")
+    affiliate_item_fields = ["product_key","al_marketplace","al_external_id","al_url","al_source",
+                             "al_status","al_verified_at","al_created_at","al_updated_at",
+                             "affiliate_owner_confirmed"]
+    offer_item_fields = ["offer_id","product_key","offer_status","score","current_price","reference_price",
+                         "discount_percent","validation_json","detected_at","validated_at","expires_at",
+                         "published_at","offer_updated_at"]
 
     inserted_product = False
     try:
@@ -109,20 +122,46 @@ def main():
         insert("affiliate_links",
                ["product_key","marketplace","external_id","affiliate_url","source",
                 "verification_status","verified_at","created_at","updated_at","affiliate_owner_confirmed"],
-               [item[k] for k in affiliate_fields])
+               [item[k] for k in affiliate_item_fields])
         for obs in observations:
             fields = ["product_key","observed_at","price","original_price","shipping_price",
                       "coupon_discount","final_price","currency","availability","source"]
-            values = [item["product_key"]] + [obs.get(k) for k in fields[1:]]
-            insert("price_observations", fields, values)
+            insert("price_observations", fields,
+                   [item["product_key"]] + [obs.get(k) for k in fields[1:]])
         insert("offers",
                ["offer_id","product_key","status","score","current_price","reference_price",
                 "discount_percent","validation_json","detected_at","validated_at","expires_at",
                 "published_at","updated_at"],
-               [item[k] for k in offer_fields])
+               [item[k] for k in offer_item_fields])
+
+        for event in events:
+            insert("publication_events",
+                   ["offer_id","channel","action","external_reference","payload_json","created_at"],
+                   [item["offer_id"],event.get("channel"),event.get("action"),
+                    event.get("external_reference"),event.get("payload_json") or "{}",event.get("created_at")])
+        if item["offer_status"] == "published" and not any(
+            e.get("channel") == "site" and e.get("action") == "publish" for e in events
+        ):
+            insert("publication_events",
+                   ["offer_id","channel","action","payload_json","created_at"],
+                   [item["offer_id"],"site","publish",'{"source":"preview_transfer"}',item["published_at"]])
+
+        if item["offer_status"] == "published":
+            if telegram:
+                insert("telegram_deliveries",
+                       ["offer_id","status","attempts","telegram_message_id","last_error",
+                        "sent_at","created_at","updated_at"],
+                       [item["offer_id"],telegram.get("status") or "pending",
+                        telegram.get("attempts") or 0,telegram.get("telegram_message_id"),
+                        telegram.get("last_error"),telegram.get("sent_at"),
+                        telegram.get("created_at"),telegram.get("updated_at")])
+            else:
+                insert("telegram_deliveries",["offer_id","status"],[item["offer_id"],"pending"])
     except Exception:
         if inserted_product:
             for statement in [
+                f"DELETE FROM telegram_deliveries WHERE offer_id={offer_id}",
+                f"DELETE FROM publication_events WHERE offer_id={offer_id}",
                 f"DELETE FROM offers WHERE offer_id={offer_id} AND product_key={key}",
                 f"DELETE FROM price_observations WHERE product_key={key}",
                 f"DELETE FROM affiliate_links WHERE product_key={key}",
@@ -136,20 +175,23 @@ def main():
 
     final = one_row(run_sql(PRODUCTION_DB, f"""
       SELECT o.offer_id,o.status,p.title,o.current_price,o.reference_price,
-             al.verification_status,al.affiliate_owner_confirmed
+             al.verification_status,al.affiliate_owner_confirmed,
+             (SELECT status FROM telegram_deliveries WHERE offer_id=o.offer_id) AS telegram_status
       FROM offers o JOIN products p ON p.product_key=o.product_key
       JOIN affiliate_links al ON al.product_key=p.product_key
       WHERE o.offer_id={offer_id}
     """), "oferta transferida")
-    if (final["status"] != "approved" or final["verification_status"] != "verified"
+    if (final["status"] != item["offer_status"] or final["verification_status"] != "verified"
             or int(final["affiliate_owner_confirmed"]) != 1):
         raise RuntimeError("Verificação final falhou")
     print("TRANSFERENCIA_CONCLUIDA")
     print("Oferta:", final["offer_id"])
     print("Produto:", final["title"])
-    print("Status:", final["status"])
+    print("Status preservado:", final["status"])
     print("Observações históricas:", len(observations))
-    print("Publicação automática: NÃO")
+    print("Eventos copiados:", len(events))
+    print("Telegram:", final["telegram_status"] or "não aplicável")
+    print("Nenhuma nova publicação ou mensagem foi disparada por este script.")
 
 
 if __name__ == "__main__":
