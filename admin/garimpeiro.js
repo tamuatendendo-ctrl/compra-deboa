@@ -298,11 +298,39 @@
     }
     host.appendChild(portalBar);
     const form=document.createElement("form");marketplaceForm=form;form.style.display="grid";form.style.gridTemplateColumns="repeat(auto-fit,minmax(190px,1fr))";form.style.gap="9px";form.style.marginTop="14px";
+    const lookupWrap=document.createElement("div");lookupWrap.style.gridColumn="1 / -1";lookupWrap.style.display="grid";lookupWrap.style.gridTemplateColumns="minmax(0,1fr) auto";lookupWrap.style.gap="8px";lookupWrap.style.alignItems="end";
+    const lookupLabel=document.createElement("label");lookupLabel.textContent="Cole a URL do anúncio para preencher os dados automaticamente";lookupLabel.style.display="grid";lookupLabel.style.gap="5px";
+    const lookupUrl=document.createElement("input");lookupUrl.type="url";lookupUrl.placeholder="https://www.amazon.com.br/...";lookupUrl.autocomplete="url";lookupLabel.appendChild(lookupUrl);lookupWrap.appendChild(lookupLabel);
+    const lookupButton=document.createElement("button");lookupButton.type="button";lookupButton.textContent="Buscar dados do produto";lookupWrap.appendChild(lookupButton);form.appendChild(lookupWrap);
+    const lookupStatus=document.createElement("p");lookupStatus.className="small muted";lookupStatus.style.gridColumn="1 / -1";lookupStatus.textContent="O Garimpeiro identifica marketplace e ID pela URL e tenta obter nome, imagem e preço na página. Dados indisponíveis permanecem para conferência manual.";form.appendChild(lookupStatus);
     const add=(label,name,placeholder,type="text")=>{const w=document.createElement("label");w.textContent=label;w.style.display="grid";w.style.gap="5px";const x=document.createElement("input");x.name=name;x.placeholder=placeholder;x.type=type;if(type==="number"){x.step="0.01";x.min=name==="shipping_price"?"0":"0.01";}x.required=true;w.appendChild(x);form.appendChild(w);};
     const mw=document.createElement("label");mw.textContent="Marketplace";mw.style.display="grid";const sel=document.createElement("select");sel.name="marketplace";for(const [v,l] of [["amazon","Amazon"],["shopee","Shopee"],["mercado-livre","Mercado Livre"]]){const o=document.createElement("option");o.value=v;o.textContent=l;sel.appendChild(o)}mw.appendChild(sel);form.appendChild(mw);
     add("Título exato","title","Modelo e variante");add("ID do produto","external_id","ASIN / MLB / ID Shopee");add("URL do anúncio","product_url","https://...");add("Preço atual (R$)","current_price","2999.90","number");add("Preço anterior/de referência (R$)","original_price","3499.90","number");add("Frete (R$)","shipping_price","0","number");add("Vendedor","seller","Nome do vendedor");
     const imageLabel=document.createElement("label");imageLabel.textContent="Imagem do produto (opcional)";imageLabel.style.display="grid";imageLabel.style.gap="5px";const imageInput=document.createElement("input");imageInput.name="image_url";imageInput.type="url";imageInput.placeholder="https://...";imageLabel.appendChild(imageInput);form.appendChild(imageLabel);
     add("Seu link de afiliado","affiliate_url","Cole o link gerado no portal");const ownerLabel=document.createElement("label");ownerLabel.style.gridColumn="1 / -1";const owner=document.createElement("input");owner.type="checkbox";owner.required=true;owner.name="affiliate_owner_confirmed";ownerLabel.append(owner,document.createTextNode(" Confirmo que gerei este link no meu próprio painel de afiliado e que ele pertence à minha conta."));form.appendChild(ownerLabel);
+    lookupButton.addEventListener("click",async()=>{
+      const value=lookupUrl.value.trim();
+      if(!value){lookupStatus.textContent="Cole primeiro a URL do anúncio.";lookupStatus.className="notice error small";return;}
+      lookupButton.disabled=true;lookupButton.textContent="Buscando…";lookupStatus.textContent="Consultando a página do marketplace…";lookupStatus.className="small muted";
+      try{
+        const result=await api("/api/admin/resolve-product-url",{method:"POST",body:JSON.stringify({url:value})});
+        sel.value=result.marketplace||"";
+        const set=(name,val)=>{const field=form.elements.namedItem(name);if(field&&val!==undefined&&val!==null&&String(val)!=="")field.value=String(val);};
+        set("external_id",result.external_id);
+        set("product_url",result.product_url||value);
+        set("title",result.title);
+        set("current_price",result.current_price);
+        set("seller",result.seller);
+        set("image_url",result.image_url);
+        const found=Object.entries(result.fields_found||{}).filter(([,ok])=>ok).map(([key])=>({title:"nome",image:"imagem",current_price:"preço"}[key]||key));
+        lookupStatus.textContent=(found.length?"Dados preenchidos: "+found.join(", ")+". ":"")+
+          "Marketplace: "+({amazon:"Amazon",shopee:"Shopee","mercado-livre":"Mercado Livre"}[result.marketplace]||result.marketplace)+
+          ". ID: "+result.external_id+"."+
+          (result.warning?" "+result.warning:" Confira os dados no anúncio antes de registrar.");
+        lookupStatus.className=result.metadata_available?"notice success small":"notice small";
+      }catch(error){lookupStatus.textContent="Não foi possível buscar os dados: "+error.message;lookupStatus.className="notice error small";}
+      finally{lookupButton.disabled=false;lookupButton.textContent="Buscar dados do produto";}
+    });
     const btn=document.createElement("button");btn.type="button";btn.textContent="Registrar produto e link pendente";form.appendChild(btn);
     const note=document.createElement("p");note.className="small muted";note.textContent="O registro vincula o anúncio ao marketplace selecionado. A tarefa só será marcada como verificada depois da verificação do destino do link. A confirmação de titularidade é declaratória e não comprova atribuição de comissão.";form.appendChild(note);
     form.addEventListener("submit",e=>{e.preventDefault();btn.click();});btn.addEventListener("click",async()=>{if(!form.reportValidity())return;btn.disabled=true;btn.textContent="Registrando…";try{const values=Object.fromEntries(new FormData(form).entries());values.affiliate_owner_confirmed=owner.checked;values.lead_id=lead.lead_id;const result=await api("/api/admin/register-marketplace-match",{method:"POST",body:JSON.stringify(values)});let verification={status:"pending",reason:"link_id_unavailable"};if(result.affiliate_link_id){try{verification=await api("/api/admin/verify-affiliate",{method:"POST",body:JSON.stringify({link_id:result.affiliate_link_id})});}catch(error){verification={status:"pending",reason:error.message||"verification_request_failed"};}}await loadData();await showMarketplaceTask(lead);const verificationMessage=verification.status==="verified"?"Link verificado para o produto "+verification.product_id+".":verification.status==="invalid"?"Link inválido: "+(verification.reason||"produto divergente")+".":"Link permanece pendente: "+(verification.reason||"não foi possível confirmar o destino")+".";setMessage("Produto cadastrado e oferta criada. "+verificationMessage+" Produto: "+result.product_key,verification.status==="verified"?"success":verification.status==="invalid"?"error":"");}catch(err){setMessage("Falha no cadastro: "+err.message,"error");btn.disabled=false;btn.textContent="Tentar novamente";}});
