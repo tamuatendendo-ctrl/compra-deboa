@@ -19,7 +19,7 @@ export async function onRequestGet({request,env}){
         al.updated_at DESC, al.id DESC LIMIT 1) AS affiliate_url
    FROM telegram_deliveries d JOIN offers o ON o.offer_id=d.offer_id
    JOIN products p ON p.product_key=o.product_key
-   WHERE d.status='pending' AND o.status='published' AND datetime(o.expires_at)>datetime('now')
+   WHERE d.status='pending' AND d.attempts<5 AND o.status='published' AND datetime(o.expires_at)>datetime('now')
      AND EXISTS (SELECT 1 FROM affiliate_links al WHERE al.product_key=p.product_key
        AND al.affiliate_url IS NOT NULL
        AND (al.verification_status='verified' OR (al.verification_status='pending' AND al.affiliate_owner_confirmed=1)))
@@ -33,13 +33,26 @@ export async function onRequestPost({request,env}){
  if(!env.DB)return json({error:"database_unavailable"},503);
  let b;try{b=await request.json()}catch{return json({error:"invalid_json"},400)}
  const offerId=String(b.offer_id||"");const messageId=String(b.telegram_message_id||"");
- if(!offerId||offerId.length>400||!messageId||messageId.length>80)return json({error:"invalid_request"},400);
+ const error=String(b.error||"").trim().slice(0,1000);
+ if(!offerId||offerId.length>400)return json({error:"invalid_request"},400);
+ if(messageId){
+  if(messageId.length>80)return json({error:"invalid_request"},400);
+  try{
+   const result=await env.DB.prepare(`UPDATE telegram_deliveries SET status='sent',telegram_message_id=?,sent_at=datetime('now'),updated_at=datetime('now'),last_error=NULL
+    WHERE offer_id=? AND status='pending'`).bind(messageId,offerId).run();
+   if(!result.meta?.changes)return json({error:"delivery_not_pending"},409);
+   await env.DB.prepare(`INSERT INTO publication_events(offer_id,channel,action,external_reference,payload_json)
+    VALUES(?,'telegram','publish',?, '{}')`).bind(offerId,messageId).run();
+   return json({offer_id:offerId,status:"sent"});
+  }catch{return json({error:"telegram_ack_failed"},500)}
+ }
+ if(!error)return json({error:"invalid_request"},400);
  try{
-  const result=await env.DB.prepare(`UPDATE telegram_deliveries SET status='sent',telegram_message_id=?,sent_at=datetime('now'),updated_at=datetime('now'),last_error=NULL
-   WHERE offer_id=? AND status='pending'`).bind(messageId,offerId).run();
+  const result=await env.DB.prepare(`UPDATE telegram_deliveries
+   SET attempts=attempts+1,last_error=?,updated_at=datetime('now')
+   WHERE offer_id=? AND status='pending'`).bind(error,offerId).run();
   if(!result.meta?.changes)return json({error:"delivery_not_pending"},409);
-  await env.DB.prepare(`INSERT INTO publication_events(offer_id,channel,action,external_reference,payload_json)
-   VALUES(?,'telegram','publish',?, '{}')`).bind(offerId,messageId).run();
-  return json({offer_id:offerId,status:"sent"});
- }catch{return json({error:"telegram_ack_failed"},500)}
+  const delivery=await env.DB.prepare("SELECT attempts FROM telegram_deliveries WHERE offer_id=?").bind(offerId).first();
+  return json({offer_id:offerId,status:"pending",attempts:delivery?.attempts??null,automatic_retry_blocked:(delivery?.attempts??0)>=5});
+ }catch{return json({error:"telegram_failure_record_failed"},500)}
 }
