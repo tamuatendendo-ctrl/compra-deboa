@@ -11,10 +11,18 @@ export async function onRequestGet({request,env}){
  if(!Number.isInteger(limit))return json({error:"invalid_limit"},400);
  try{
   const {results=[]}=await env.DB.prepare(`SELECT d.offer_id,d.attempts,p.title,p.marketplace,p.image_url,p.product_url,
-    o.current_price,o.reference_price,o.discount_percent,o.expires_at,al.affiliate_url
+    o.current_price,o.reference_price,o.discount_percent,o.expires_at,
+    (SELECT al.affiliate_url FROM affiliate_links al
+      WHERE al.product_key=p.product_key AND al.affiliate_url IS NOT NULL
+        AND (al.verification_status='verified' OR (al.verification_status='pending' AND al.affiliate_owner_confirmed=1))
+      ORDER BY CASE WHEN al.verification_status='verified' THEN 1 ELSE 0 END DESC,
+        al.updated_at DESC, al.id DESC LIMIT 1) AS affiliate_url
    FROM telegram_deliveries d JOIN offers o ON o.offer_id=d.offer_id
-   JOIN products p ON p.product_key=o.product_key JOIN affiliate_links al ON al.product_key=p.product_key
+   JOIN products p ON p.product_key=o.product_key
    WHERE d.status='pending' AND o.status='published' AND datetime(o.expires_at)>datetime('now')
+     AND EXISTS (SELECT 1 FROM affiliate_links al WHERE al.product_key=p.product_key
+       AND al.affiliate_url IS NOT NULL
+       AND (al.verification_status='verified' OR (al.verification_status='pending' AND al.affiliate_owner_confirmed=1)))
    ORDER BY d.created_at,d.offer_id LIMIT ?`).bind(limit).all();
   return json({deliveries:results,count:results.length});
  }catch{return json({error:"telegram_queue_failed"},500)}
