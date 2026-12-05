@@ -28,32 +28,95 @@ def money(value):
         return "Preço sob consulta"
 
 
+def _public_image_url(image_url):
+    """Accept only public HTTPS image URLs; reject local/private targets."""
+    import ipaddress
+    import socket
+    from urllib.parse import urlsplit
+
+    parsed = urlsplit(str(image_url or ""))
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        raise ValueError("URL da imagem precisa ser HTTPS pública")
+    host = parsed.hostname
+    try:
+        addresses = {item[4][0] for item in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)}
+    except OSError as exc:
+        raise ValueError(f"Não foi possível resolver o host da imagem: {exc}") from exc
+    if not addresses or any(not ipaddress.ip_address(address).is_global for address in addresses):
+        raise ValueError("Host da imagem não é público")
+    return parsed
+
+
+def download_product_image(image_url):
+    """Download the image ourselves so Telegram does not need to fetch marketplace URLs."""
+    import ipaddress
+    import socket
+    from urllib.parse import urlsplit
+
+    parsed = _public_image_url(image_url)
+    request = urllib.request.Request(str(image_url), headers={
+        "User-Agent": "Mozilla/5.0 (compatible; CompraDeBoa/1.0)",
+        "Accept": "image/jpeg,image/png",
+    })
+    with urllib.request.urlopen(request, timeout=20) as response:
+        final = urlsplit(response.geturl())
+        if final.scheme != "https" or not final.hostname:
+            raise ValueError("Redirecionamento de imagem inseguro")
+        # Validate the final redirect target too.
+        _public_image_url(response.geturl())
+        content_type = response.headers.get_content_type().lower()
+        if content_type not in ("image/jpeg", "image/png"):
+            raise ValueError(f"Formato de imagem não suportado: {content_type}")
+        data = response.read(10 * 1024 * 1024 + 1)
+    if not data or len(data) > 10 * 1024 * 1024:
+        raise ValueError("Imagem vazia ou maior que 10 MB")
+    if content_type == "image/jpeg" and not data.startswith(b"\\xff\\xd8\\xff"):
+        raise ValueError("Arquivo não corresponde a JPEG")
+    if content_type == "image/png" and not data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+        raise ValueError("Arquivo não corresponde a PNG")
+    return data, content_type
+
+
 def telegram_send(bot_token, chat_id, text, image_url=None):
     base = f"https://api.telegram.org/bot{bot_token}/"
 
-    def send(endpoint, payload):
-        data = urllib.parse.urlencode(payload).encode("utf-8")
-        req = urllib.request.Request(base + endpoint, data=data, method="POST")
-        with urllib.request.urlopen(req, timeout=30) as response:
+    def send_form(endpoint, fields, file_data=None, content_type=None):
+        boundary = "----CompraDeBoaTelegramBoundary7MA4YWxk"
+        chunks = []
+        for key, value in fields.items():
+            chunks.append(
+                f"--{boundary}\\r\\nContent-Disposition: form-data; name=\\"{key}\\"\\r\\n\\r\\n{value}\\r\\n".encode("utf-8")
+            )
+        if file_data is not None:
+            filename = "produto.jpg" if content_type == "image/jpeg" else "produto.png"
+            chunks.append(
+                f"--{boundary}\\r\\nContent-Disposition: form-data; name=\\"photo\\"; filename=\\"{filename}\\"\\r\\nContent-Type: {content_type}\\r\\n\\r\\n".encode("utf-8")
+            )
+            chunks.append(file_data + b"\\r\\n")
+        chunks.append(f"--{boundary}--\\r\\n".encode("ascii"))
+        body = b"".join(chunks)
+        req = urllib.request.Request(
+            base + endpoint, data=body, method="POST",
+            headers={"Content-Type": f"multipart/form-data; boundary={boundary}"}
+        )
+        with urllib.request.urlopen(req, timeout=35) as response:
             result = json.loads(response.read().decode("utf-8"))
         if not result.get("ok"):
             raise RuntimeError("Telegram API não confirmou o envio")
         return str(result["result"]["message_id"])
 
-    # Alguns marketplaces bloqueiam o download da imagem pelo Telegram.
-    # A falha do sendPhoto não pode impedir a publicação do texto da oferta.
-    if image_url and image_url.startswith("https://"):
+    if image_url:
         try:
-            return send("sendPhoto", {
-                "chat_id": chat_id, "photo": image_url,
-                "caption": text[:1024], "parse_mode": "HTML"
-            })
-        except (urllib.error.URLError, TimeoutError, RuntimeError, ValueError) as exc:
-            print(f"Imagem indisponível no Telegram; enviando texto: {exc}", file=sys.stderr)
+            image_data, image_type = download_product_image(image_url)
+            return send_form("sendPhoto", {
+                "chat_id": chat_id, "caption": text[:1024], "parse_mode": "HTML"
+            }, image_data, image_type)
+        except Exception as exc:
+            print(f"Upload da imagem falhou; enviando texto sem prévia: {exc}", file=sys.stderr)
 
-    return send("sendMessage", {
+    return send_form("sendMessage", {
         "chat_id": chat_id, "text": text[:4096],
-        "parse_mode": "HTML", "disable_web_page_preview": False
+        "parse_mode": "HTML", "link_preview_options": json.dumps({"is_disabled": True})
     })
 
 
