@@ -48,57 +48,79 @@ def _public_image_url(image_url):
 
 
 def download_product_image(image_url):
-    """Download and normalize supported web image formats to Telegram-ready JPEG."""
+    """Fetch virtually any common product-image format and normalize to JPEG."""
     import io
-    from PIL import Image
+    from PIL import Image, ImageOps
     from urllib.parse import urlsplit
 
+    if not image_url:
+        raise ValueError("Produto sem URL de imagem")
     _public_image_url(image_url)
     request = urllib.request.Request(str(image_url), headers={
-        "User-Agent": "Mozilla/5.0 (compatible; CompraDeBoa/1.0)",
-        "Accept": "image/avif,image/webp,image/jpeg,image/png,*/*;q=0.8",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36",
+        "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+        "Referer": "https://www.google.com/",
     })
-    with urllib.request.urlopen(request, timeout=20) as response:
-        final = urlsplit(response.geturl())
+    with urllib.request.urlopen(request, timeout=30) as response:
+        final_url = response.geturl()
+        final = urlsplit(final_url)
         if final.scheme != "https" or not final.hostname:
             raise ValueError("Redirecionamento de imagem inseguro")
-        _public_image_url(response.geturl())
+        _public_image_url(final_url)
         content_type = response.headers.get_content_type().lower()
-        if not content_type.startswith("image/"):
-            raise ValueError(f"URL não retornou uma imagem: {content_type}")
-        data = response.read(10 * 1024 * 1024 + 1)
-    if not data or len(data) > 10 * 1024 * 1024:
-        raise ValueError("Imagem vazia ou maior que 10 MB")
+        data = response.read(25 * 1024 * 1024 + 1)
+    if not data or len(data) > 25 * 1024 * 1024:
+        raise ValueError("Imagem vazia ou acima de 25 MB")
+
+    # SVG precisa ser rasterizado antes de abrir com Pillow.
+    if "svg" in content_type or data.lstrip().startswith(b"<svg") or b"<svg" in data[:2048]:
+        import cairosvg
+        data = cairosvg.svg2png(bytestring=data, output_width=1600, output_height=1600)
+
+    # Formatos adicionais que o Pillow não habilita por padrão.
     try:
-        with Image.open(io.BytesIO(data)) as image:
-            image.load()
-            if image.width < 1 or image.height < 1:
-                raise ValueError("Dimensões de imagem inválidas")
-            if image.mode not in ("RGB", "L"):
-                if "A" in image.getbands():
-                    background = Image.new("RGB", image.size, "white")
-                    background.paste(image, mask=image.getchannel("A"))
-                    image = background
-                else:
-                    image = image.convert("RGB")
-            elif image.mode == "L":
+        import pillow_avif  # noqa: F401
+    except ImportError:
+        pass
+    try:
+        from pillow_heif import register_heif_opener
+        register_heif_opener()
+    except ImportError:
+        pass
+
+    try:
+        with Image.open(io.BytesIO(data)) as source:
+            source.seek(0)  # primeira imagem de GIF/WEBP/TIFF animado
+            image = ImageOps.exif_transpose(source.copy())
+            image.thumbnail((2560, 2560), Image.Resampling.LANCZOS)
+            if "A" in image.getbands():
+                rgba = image.convert("RGBA")
+                background = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+                background.alpha_composite(rgba)
+                image = background.convert("RGB")
+            else:
                 image = image.convert("RGB")
-            output = io.BytesIO()
-            image.save(output, format="JPEG", quality=90, optimize=True)
-            jpeg = output.getvalue()
+
+            # Telegram photo limit: create a compact JPEG while preserving detail.
+            for quality in (92, 88, 84, 80, 75, 70):
+                output = io.BytesIO()
+                image.save(output, format="JPEG", quality=quality, optimize=True, progressive=True)
+                jpeg = output.getvalue()
+                if len(jpeg) <= 9 * 1024 * 1024:
+                    return jpeg, "image/jpeg"
+            raise ValueError("Imagem excede o limite do Telegram mesmo após compressão")
     except Exception as exc:
-        raise ValueError(f"Não foi possível converter a imagem ({content_type}): {exc}") from exc
-    if len(jpeg) > 10 * 1024 * 1024:
-        raise ValueError("Imagem convertida excede 10 MB")
-    return jpeg, "image/jpeg"
+        raise ValueError(f"Formato/conteúdo da imagem não pôde ser convertido ({content_type}): {exc}") from exc
 
 
 def telegram_send(bot_token, chat_id, text, image_url=None):
+    if not image_url:
+        raise RuntimeError("Envio bloqueado: a oferta não possui imagem de produto")
     base = f"https://api.telegram.org/bot{bot_token}/"
 
-    def send_form(endpoint, fields, file_data=None, content_type=None):
+    def send_photo(fields, file_data=None):
         boundary = "----CompraDeBoaTelegramBoundary7MA4YWxk"
-        separator = b"\r\n"
+        separator = b"\\r\\n"
         chunks = []
         for key, value in fields.items():
             chunks.append(
@@ -107,38 +129,46 @@ def telegram_send(bot_token, chat_id, text, image_url=None):
                 + separator + separator + str(value).encode("utf-8") + separator
             )
         if file_data is not None:
-            filename = "produto.jpg" if content_type == "image/jpeg" else "produto.png"
             chunks.append(
                 b"--" + boundary.encode("ascii") + separator
-                + f'Content-Disposition: form-data; name="photo"; filename="{filename}"'.encode("utf-8")
-                + separator + f"Content-Type: {content_type}".encode("ascii")
-                + separator + separator
+                + b'Content-Disposition: form-data; name="photo"; filename="produto.jpg"'
+                + separator + b"Content-Type: image/jpeg" + separator + separator
+                + file_data + separator
             )
-            chunks.append(file_data + separator)
         chunks.append(b"--" + boundary.encode("ascii") + b"--" + separator)
-        body = b"".join(chunks)
         req = urllib.request.Request(
-            base + endpoint, data=body, method="POST",
+            base + "sendPhoto", data=b"".join(chunks), method="POST",
             headers={"Content-Type": f"multipart/form-data; boundary={boundary}"}
         )
-        with urllib.request.urlopen(req, timeout=35) as response:
+        with urllib.request.urlopen(req, timeout=45) as response:
             result = json.loads(response.read().decode("utf-8"))
         if not result.get("ok"):
-            raise RuntimeError("Telegram API não confirmou o envio")
+            raise RuntimeError("Telegram recusou a foto: " + str(result.get("description", "erro desconhecido")))
         return str(result["result"]["message_id"])
-    if image_url:
-        try:
-            image_data, image_type = download_product_image(image_url)
-            return send_form("sendPhoto", {
-                "chat_id": chat_id, "caption": text[:1024], "parse_mode": "HTML"
-            }, image_data, image_type)
-        except Exception as exc:
-            raise RuntimeError(f"Envio com imagem obrigatório falhou: {exc}") from exc
 
-    return send_form("sendMessage", {
-        "chat_id": chat_id, "text": text[:4096],
-        "parse_mode": "HTML", "link_preview_options": json.dumps({"is_disabled": True})
-    })
+    # Strategy 1: download, decode/convert any supported image format, upload as JPEG.
+    conversion_error = None
+    try:
+        image_data, _ = download_product_image(image_url)
+        return send_photo({
+            "chat_id": chat_id, "caption": text[:1024], "parse_mode": "HTML"
+        }, image_data)
+    except Exception as exc:
+        conversion_error = exc
+        print(f"Conversão/upload da imagem falhou; tentando URL diretamente no Telegram: {exc}", file=sys.stderr)
+
+    # Strategy 2: let Telegram fetch the original URL, preserving the photo.
+    # Never downgrade to a text-only message.
+    try:
+        return send_photo({
+            "chat_id": chat_id, "photo": image_url,
+            "caption": text[:1024], "parse_mode": "HTML"
+        })
+    except Exception as direct_error:
+        raise RuntimeError(
+            f"Não foi possível entregar a foto por upload nem por URL. "
+            f"Conversão: {conversion_error}; URL: {direct_error}"
+        ) from direct_error
 
 
 def main():
