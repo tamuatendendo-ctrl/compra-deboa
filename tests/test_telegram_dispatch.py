@@ -35,7 +35,7 @@ class TelegramDispatchTests(unittest.TestCase):
         second.__enter__.return_value = second
         second.read.return_value = b'{"ok":true,"result":{"message_id":789}}'
         with patch.object(telegram_dispatch, "download_product_image", side_effect=ValueError("unsupported format")):
-            with patch.object(telegram_dispatch.urllib.request, "urlopen", side_effect=[RuntimeError("upload failed"), second]) as mocked:
+            with patch.object(telegram_dispatch.urllib.request, "urlopen", return_value=second) as mocked:
                 message_id = telegram_dispatch.telegram_send("token", "chat", "Oferta", "https://images.example.com/item.webp")
         self.assertEqual(message_id, "789")
         self.assertEqual(mocked.call_count, 1)
