@@ -26,7 +26,7 @@ export async function onRequestPost({request,env}){
     if(offer.status!=="published")return json({error:"offer_not_published"},409);
 
     const delivery=await env.DB.prepare(
-      "SELECT status FROM telegram_deliveries WHERE offer_id=?"
+      "SELECT status,attempts FROM telegram_deliveries WHERE offer_id=?"
     ).bind(offerId).first();
     if(!delivery)return json({error:"telegram_delivery_not_found"},404);
     if(!["pending","sent"].includes(delivery.status)){
@@ -38,8 +38,15 @@ export async function onRequestPost({request,env}){
     if(delivery.status==="sent"){
       const updated=await env.DB.prepare(`
         UPDATE telegram_deliveries
-        SET status='pending',telegram_message_id=NULL,sent_at=NULL,last_error=NULL,updated_at=datetime('now')
+        SET status='pending',attempts=0,telegram_message_id=NULL,sent_at=NULL,last_error=NULL,updated_at=datetime('now')
         WHERE offer_id=? AND status='sent'
+      `).bind(offerId).run();
+      if(!updated.meta?.changes)return json({error:"telegram_resend_conflict"},409);
+    }else{
+      const updated=await env.DB.prepare(`
+        UPDATE telegram_deliveries
+        SET attempts=0,last_error=NULL,updated_at=datetime('now')
+        WHERE offer_id=? AND status='pending'
       `).bind(offerId).run();
       if(!updated.meta?.changes)return json({error:"telegram_resend_conflict"},409);
     }
