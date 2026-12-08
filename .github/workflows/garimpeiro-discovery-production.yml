@@ -66,12 +66,21 @@ jobs:
           leads = json.loads((root / "leads.json").read_text(encoding="utf-8"))
           observations = json.loads((root / "observations.json").read_text(encoding="utf-8"))
           summary = json.loads((root / "summary.json").read_text(encoding="utf-8"))
+          web_search = summary.get("direct_sources", {}).get("web_search", {})
+          diagnostics = web_search.get("diagnostics", {})
           print(json.dumps({
               "leads": len(leads),
               "observations": len(observations),
               "sources": summary.get("source_counts", {}),
               "errors": summary.get("errors", []),
-              "web_search": summary.get("direct_sources", {}).get("web_search", {}),
+              "web_search": web_search,
+              "serpapi_usage_audit": {
+                  "max_queries_per_execution": 2,
+                  "queries_used": web_search.get("queries", 0),
+                  "shopping_queries": 1 if web_search.get("status") == "ok" else 0,
+                  "product_details_queries": diagnostics.get("product_details_queries", 0),
+                  "total_serpapi_queries": diagnostics.get("total_serpapi_queries", web_search.get("queries", 0)),
+              },
           }, ensure_ascii=False, indent=2))
           PY
 
