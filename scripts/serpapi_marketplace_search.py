@@ -13,6 +13,8 @@ from product_search_query import normalize_product_query
 from marketplace_candidate_match import assess_marketplace_candidate
 from product_identity import identify_product, normalize_title
 
+MAX_SERPAPI_QUERIES_PER_DISCOVERY = 2  # one Shopping query + at most one product-details query
+
 MARKETPLACE_DOMAINS = {
     "amazon": ("amazon.com.br",),
     "shopee": ("shopee.com.br",),
@@ -209,7 +211,7 @@ def _detail_lookup_eligible(assessment: dict) -> bool:
         and (assessment.get("related_candidate") is True or same_category)
     )
 
-def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: str, timeout: int, stats: dict, source_price: float | None = None, _pagination_token: str | None = None) -> list[dict]:
+def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: str, timeout: int, stats: dict, source_price: float | None = None, _pagination_token: str | None = None, allow_pagination: bool = True) -> list[dict]:
     """Resolve lojas para um único resultado Shopping; nunca percorre mais de um produto."""
     page_token = str(shopping_item.get("immersive_product_page_token") or "").strip()
     product_id = str(shopping_item.get("product_id") or "").strip()
@@ -390,7 +392,7 @@ def _product_detail_candidates(source_title: str, shopping_item: dict, api_key: 
     # inválidos. Se o Google informar paginação, fazemos uma única tentativa
     # adicional — e somente quando ainda não existe nenhuma oferta elegível.
     next_page_token = str(payload.get("stores_next_page_token") or "").strip()
-    if not candidates and page_token and next_page_token and not _pagination_token:
+    if allow_pagination and not candidates and page_token and next_page_token and not _pagination_token:
         next_stats = {}
         next_candidates = _product_detail_candidates(
             source_title, shopping_item, api_key, timeout, next_stats,
@@ -633,14 +635,14 @@ def search_candidates(title: str, api_key: str, timeout: int = 45, diagnostics: 
         stats["product_details_store_hosts_seen"] = {}
         stats["product_details_rejected_store_samples"] = []
         stats["product_details_status"] = "skipped_no_matching_shopping_result"
-        for detail_item, shopping_assessment in identified_items[:3]:
+        for detail_item, shopping_assessment in identified_items[:MAX_SERPAPI_QUERIES_PER_DISCOVERY - 1]:
             detail_stats = {}
             if not stats.get("product_details_source_label"):
                 stats["product_details_source_label"] = str(detail_item.get("source") or "")[:160]
                 stats["product_details_shopping_match_assessment"] = shopping_assessment
             detail_candidates = _product_detail_candidates(
                 title, detail_item, api_key, timeout, detail_stats,
-                source_price=source_price,
+                source_price=source_price, allow_pagination=False,
             )
             stats["product_details_attempted_items"].append({
                 "title": str(detail_item.get("title") or "")[:180],
@@ -689,12 +691,15 @@ def search_candidates(title: str, api_key: str, timeout: int = 45, diagnostics: 
             stats["product_details_store_hosts_seen"] = {}
             stats["product_details_status"] = "skipped_no_matching_shopping_result"
 
+    stats["max_serpapi_queries"] = MAX_SERPAPI_QUERIES_PER_DISCOVERY
     stats["total_serpapi_queries"] = 1 + int(stats.get("product_details_queries") or 0)
+    if stats["total_serpapi_queries"] > MAX_SERPAPI_QUERIES_PER_DISCOVERY:
+        raise RuntimeError("Limite interno de consultas SerpApi excedido")
     return candidates
 
 
 def discover_one_rotating(leads: list[dict], api_key: str, rotation_seed: int = 0) -> tuple[list[dict], dict]:
-    """Executa no máximo uma consulta Google Shopping por execução."""
+    """Executa no máximo 2 consultas SerpApi: Shopping + um detalhamento, sem paginação."""
     if not leads:
         return [], {"status": "no_leads", "queries": 0, "provider": "serpapi_google_shopping"}
     if isinstance(rotation_seed, bool) or not isinstance(rotation_seed, int) or rotation_seed < 0:
