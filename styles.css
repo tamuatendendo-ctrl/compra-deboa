@@ -580,3 +580,22 @@
   border-color:#f4d58b!important;
   color:#f4d58b!important;
 }
+
+/* Ilustração do banner social: asset leve, responsivo e sem alterar o conteúdo */
+.join-illustration{
+  display:block;
+  width:clamp(210px,22vw,290px);
+  height:auto;
+  max-height:252px;
+  object-fit:contain;
+  flex:0 0 auto;
+  margin:0 12px 0 28px;
+}
+@media(min-width:801px) and (max-width:1050px){
+  .join{gap:18px}
+  .join-content{max-width:58%}
+  .join-illustration{width:220px;margin-left:8px;margin-right:0}
+}
+@media(max-width:800px){
+  .join-illustration{display:none}
+}
