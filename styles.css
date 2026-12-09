@@ -104,42 +104,28 @@
 @media(max-width:390px){.catalog-grid{gap:8px!important}.catalog-grid .offer-info{padding:10px}.catalog-grid .offer-info h3{font-size:13px}.catalog-grid .offer-market{font-size:8px}}
 
 
-/* Fotos reais retornadas pelo catálogo do Mercado Livre */
+/* Imagens do catálogo: dimensões únicas e produto sempre inteiro no enquadramento. */
 .product-image-area{position:relative;background:#f4eaff}
-.product-image-area .real-product-image{display:block;width:100%;height:100%;min-height:205px;object-fit:contain;padding:12px;background:#fff}
+.product-image-area .real-product-image{
+  display:block;width:100%;height:100%;min-height:205px;
+  object-fit:contain;padding:12px;background:#fff;
+}
 .product-image-area .offer-discount{position:absolute;top:10px;left:10px;z-index:3}
-.catalog-grid .product-image-area .real-product-image{height:205px;min-height:205px}
-@media(max-width:760px){.catalog-grid .product-image-area .real-product-image{height:165px;min-height:165px;padding:8px}}
-
-
-/* Imagens locais dos produtos: sempre contidas no box existente, sem ampliar o card. */
 .catalog-grid .product-image-area{
-  position:relative;
-  width:100%;
-  height:205px;
-  min-height:205px;
-  flex:0 0 205px;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  overflow:hidden;
-  background:#fff;
+  position:relative;width:100%;height:205px;min-height:205px;max-height:205px;
+  flex:0 0 205px;display:flex;align-items:center;justify-content:center;
+  overflow:hidden;background:#fff;
 }
 .catalog-grid .product-image-area .real-product-image{
-  display:block;
-  width:100%;
-  height:100%;
-  max-width:100%;
-  max-height:100%;
-  min-height:0;
-  object-fit:contain;
-  object-position:center;
-  padding:12px;
-  box-sizing:border-box;
+  display:block;width:100%;height:100%;min-width:0;min-height:0;
+  max-width:100%;max-height:100%;object-fit:contain;object-position:center;
+  padding:12px;box-sizing:border-box;background:#fff;
 }
 @media(max-width:760px){
-  .catalog-grid .product-image-area{height:165px;min-height:165px;flex-basis:165px}
-  .catalog-grid .product-image-area .real-product-image{padding:8px}
+  .catalog-grid .product-image-area{
+    height:165px;min-height:165px;max-height:165px;flex-basis:165px;
+  }
+  .catalog-grid .product-image-area .real-product-image{height:100%;min-height:0;padding:8px}
 }
 
 /* Logo Compra de Boa: sacola + CB + selo de desconto */
@@ -563,23 +549,6 @@
     font-size: 9px !important;
     line-height: 1 !important;
   }
-}
-
-
-/* Normalização definitiva das fotos da vitrine: o arquivo original nunca pode cortar o produto. */
-.catalog-grid .product-image-area{
-  width:100%!important;height:205px!important;min-height:205px!important;max-height:205px!important;
-  flex:0 0 205px!important;display:flex!important;align-items:center!important;justify-content:center!important;
-  overflow:hidden!important;background:#fff!important;
-}
-.catalog-grid .product-image-area > img.real-product-image{
-  display:block!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
-  max-width:100%!important;max-height:100%!important;object-fit:contain!important;object-position:center!important;
-  padding:12px!important;box-sizing:border-box!important;background:#fff!important;
-}
-@media(max-width:760px){
-  .catalog-grid .product-image-area{height:165px!important;min-height:165px!important;max-height:165px!important;flex-basis:165px!important}
-  .catalog-grid .product-image-area > img.real-product-image{padding:8px!important}
 }
 
 
