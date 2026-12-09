@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="364" viewBox="0 0 420 364" fill="none" role="img" aria-labelledby="title desc">
+<title id="title">Compra de Boa: celular, lupa e sacola de compras</title>
+<desc id="desc">Ilustração tridimensional de um celular com ofertas, uma lupa e uma sacola amarela com etiqueta de desconto, nas cores roxo e amarelo.</desc>
+<defs>
+ <linearGradient id="phone" x1="135" y1="34" x2="300" y2="328" gradientUnits="userSpaceOnUse"><stop stop-color="#A978FF"/><stop offset=".55" stop-color="#6422B4"/><stop offset="1" stop-color="#35105F"/></linearGradient>
+ <linearGradient id="screen" x1="160" y1="58" x2="278" y2="304" gradientUnits="userSpaceOnUse"><stop stop-color="#FFF"/><stop offset="1" stop-color="#EDE2FF"/></linearGradient>
+ <linearGradient id="yellow" x1="278" y1="193" x2="388" y2="335" gradientUnits="userSpaceOnUse"><stop stop-color="#FFE34D"/><stop offset="1" stop-color="#FFB900"/></linearGradient>
+ <linearGradient id="glass" x1="70" y1="130" x2="176" y2="238" gradientUnits="userSpaceOnUse"><stop stop-color="#FFE95C"/><stop offset="1" stop-color="#FFB800"/></linearGradient>
+ <filter id="shadow" x="40" y="8" width="366" height="350" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="9"/></filter>
+ <filter id="soft" x="0" y="0" width="420" height="364" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feDropShadow dx="0" dy="8" stdDeviation="7" flood-color="#16052D" flood-opacity=".34"/></filter>
+ <clipPath id="screenclip"><rect x="150" y="52" width="139" height="258" rx="20"/></clipPath>
+</defs>
+<ellipse cx="226" cy="337" rx="158" ry="14" fill="#17052D" opacity=".3" filter="url(#shadow)"/>
+<g filter="url(#soft)">
+ <path d="M139 49c0-16 12-29 28-30l116-5c17-1 31 12 32 29l13 257c1 16-11 30-27 31l-119 8c-17 1-31-11-32-28L139 49Z" fill="url(#phone)" stroke="#24103E" stroke-width="8"/>
+ <rect x="150" y="52" width="139" height="258" rx="20" fill="url(#screen)" stroke="#D9C4FF" stroke-width="3"/>
+ <path d="M198 58h43" stroke="#3A1A5F" stroke-width="6" stroke-linecap="round"/>
+ <g clip-path="url(#screenclip)">
+  <path d="M149 91h142" stroke="#D9C4FF" stroke-width="2"/>
+  <path d="M150 82h140" stroke="#7A3CCB" stroke-width="22"/>
+  <path d="M154 69h24v26h-24zm34 0h24v26h-24zm34 0h24v26h-24zm34 0h24v26h-24z" fill="#fff" opacity=".9"/>
+  <rect x="160" y="111" width="119" height="54" rx="9" fill="#fff" stroke="#D8C8F2"/>
+  <circle cx="179" cy="137" r="16" fill="#EEE4FF"/><path d="M171 143v-14l8-5 8 5v14" stroke="#6731A9" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="201" y="120" width="51" height="15" rx="5" fill="#FFE34D"/><text x="226.5" y="131" font-family="Arial,sans-serif" font-size="10" font-weight="700" text-anchor="middle" fill="#4A197C">-40%</text>
+  <path d="M202 145h56m-56 7h35" stroke="#C8B5E7" stroke-width="4" stroke-linecap="round"/>
+  <rect x="160" y="174" width="119" height="54" rx="9" fill="#fff" stroke="#D8C8F2"/>
+  <circle cx="179" cy="201" r="16" fill="#FFF1C4"/><path d="M172 207v-12l7-5 7 5v12" stroke="#7A4A11" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="201" y="183" width="51" height="15" rx="5" fill="#FFE34D"/><text x="226.5" y="194" font-family="Arial,sans-serif" font-size="10" font-weight="700" text-anchor="middle" fill="#4A197C">-35%</text>
+  <path d="M202 208h56m-56 7h35" stroke="#C8B5E7" stroke-width="4" stroke-linecap="round"/>
+  <rect x="160" y="237" width="119" height="54" rx="9" fill="#fff" stroke="#D8C8F2"/>
+  <circle cx="179" cy="264" r="16" fill="#E6F8F3"/><path d="M168 260h22v11h-22z" fill="#57308A"/><path d="M174 256v-4m10 4v-4" stroke="#57308A" stroke-width="3" stroke-linecap="round"/>
+  <rect x="201" y="246" width="51" height="15" rx="5" fill="#FFE34D"/><text x="226.5" y="257" font-family="Arial,sans-serif" font-size="10" font-weight="700" text-anchor="middle" fill="#4A197C">-30%</text>
+  <path d="M202 271h56m-56 7h35" stroke="#C8B5E7" stroke-width="4" stroke-linecap="round"/>
+ </g>
+ <path d="M80 150 45 205c-5 8-2 18 6 23l10 6c8 5 18 2 23-6l35-55" fill="#7132C0" stroke="#321052" stroke-width="6" stroke-linejoin="round"/>
+ <circle cx="125" cy="151" r="55" fill="#4B197F" stroke="#27103F" stroke-width="10"/>
+ <circle cx="125" cy="151" r="47" fill="url(#glass)" stroke="#FFD93C" stroke-width="8"/>
+ <path d="M94 130c9-14 26-22 42-20" stroke="#FFF7B8" stroke-width="7" stroke-linecap="round" opacity=".75"/>
+ <path d="M294 191c0-12 10-22 22-22s22 10 22 22v25h-11v-25a11 11 0 0 0-22 0v25h-11v-25Z" fill="#FFCA24" stroke="#4B197F" stroke-width="6"/>
+ <path d="M279 214c0-9 7-16 16-16h77c9 0 16 7 16 16v105c0 10-8 18-18 18h-73c-10 0-18-8-18-18V214Z" fill="url(#yellow)" stroke="#4B197F" stroke-width="7"/>
+ <path d="M292 218v-24c0-13 10-23 23-23s23 10 23 23v24" stroke="#FFCB24" stroke-width="9" stroke-linecap="round"/>
+ <path d="m322 226 48-9 17 75-48 11-17-77Z" fill="#6B2BB4" stroke="#3A145F" stroke-width="5" stroke-linejoin="round"/>
+ <text x="356" y="274" font-family="Arial,sans-serif" font-size="42" font-weight="800" text-anchor="middle" fill="#FFF">%</text>
+ <circle cx="55" cy="91" r="7" fill="#FFD52A"/><path d="m47 66-13-16m31 4-2-22m-48 44-19-3" stroke="#FFD52A" stroke-width="8" stroke-linecap="round"/>
+</g>
+</svg>
