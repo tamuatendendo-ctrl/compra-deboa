@@ -16,12 +16,8 @@
   const getTitle = (card) => card.querySelector("h3")?.textContent?.trim() || "produto";
   const getSlug = (card) => card.dataset.shareSlug || slugify(getTitle(card));
 
-  function prepareCard(card) {
+  function prepareCard(card, slug) {
     if (!(card instanceof HTMLElement) || !card.classList.contains("catalog-product")) return;
-    const baseSlug = slugify(getTitle(card)) || "produto";
-    const allCards = Array.from(grid.querySelectorAll(".catalog-product"));
-    const sameTitleIndex = allCards.filter((item) => slugify(getTitle(item)) === baseSlug).indexOf(card);
-    const slug = sameTitleIndex > 0 ? baseSlug + "-" + (sameTitleIndex + 1) : baseSlug;
     card.dataset.shareSlug = slug;
 
     const title = card.querySelector("h3");
@@ -100,7 +96,14 @@
   document.head.appendChild(style);
 
   function prepareAll() {
-    grid.querySelectorAll(".catalog-product").forEach(prepareCard);
+    const titleCounts = new Map();
+    grid.querySelectorAll(".catalog-product").forEach((card) => {
+      const baseSlug = slugify(getTitle(card)) || "produto";
+      const occurrence = (titleCounts.get(baseSlug) || 0) + 1;
+      titleCounts.set(baseSlug, occurrence);
+      const slug = occurrence > 1 ? baseSlug + "-" + occurrence : baseSlug;
+      prepareCard(card, slug);
+    });
   }
 
   prepareAll();
