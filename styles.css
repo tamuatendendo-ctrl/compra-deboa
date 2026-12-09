@@ -592,3 +592,23 @@
   .catalog-grid .product-image-area{height:165px!important;min-height:165px!important;max-height:165px!important;flex-basis:165px!important}
   .catalog-grid .product-image-area > img.real-product-image{padding:8px!important}
 }
+
+
+/* Campanha Especial de Natal — substitui a identidade sazonal da Black Friday */
+.christmas-banner{
+  background:linear-gradient(112deg,#123b2b 0%,#14533a 58%,#7b1f2b 100%)!important;
+  border:1px solid #b58b45!important;
+  box-shadow:0 18px 42px rgba(18,59,43,.18)!important;
+}
+.christmas-banner .black-friday-glow{
+  background:radial-gradient(ellipse,#d7ad58 0%,rgba(215,173,88,.22) 42%,transparent 72%)!important;
+}
+.christmas-banner .black-friday-kicker{color:#f4d58b!important;}
+.christmas-banner .black-friday-copy h2 em{
+  color:#f4d58b!important;
+  text-shadow:0 0 24px rgba(244,213,139,.22)!important;
+}
+.christmas-banner .black-friday-stamp{
+  border-color:#f4d58b!important;
+  color:#f4d58b!important;
+}
