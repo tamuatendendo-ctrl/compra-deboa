@@ -21,8 +21,7 @@ export async function onRequestGet({ env }) {
           OR (al.verification_status = 'pending' AND al.affiliate_owner_confirmed = 1)
         )
         AND al.affiliate_url IS NOT NULL
-        AND o.expires_at IS NOT NULL
-        AND datetime(o.expires_at) > datetime('now')
+        AND (o.expires_at IS NULL OR datetime(o.expires_at) > datetime('now'))
       ORDER BY o.score DESC, o.detected_at DESC
       LIMIT 100
     `).all();
