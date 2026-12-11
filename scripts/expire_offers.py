@@ -28,8 +28,15 @@ def expire_offers(base_url, token):
         },
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return json.loads(response.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        body = error.read().decode("utf-8", errors="replace")
+        raise SystemExit(
+            f"API retornou HTTP {error.code} em {error.url}. "
+            f"Resposta: {body[:1000] or '(sem corpo)'}"
+        ) from error
 
 
 def main():
