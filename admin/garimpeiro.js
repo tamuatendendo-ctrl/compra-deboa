@@ -406,9 +406,9 @@
         approve.addEventListener("click",async()=>{approve.disabled=true;try{
           await api("/api/admin/review-offer",{method:"POST",body:JSON.stringify({offer_id:item.offer_id,action:"approve"})});
           try {
-            const result=await api("/api/admin/publish-offer",{method:"POST",body:JSON.stringify({offer_id:item.offer_id,expiration_hours:48})});
+            const result=await api("/api/admin/publish-offer",{method:"POST",body:JSON.stringify({offer_id:item.offer_id,})});
             await loadData();
-            setMessage("Oferta aprovada e publicada no Compra de Boa."+telegramFeedback(result)+" Expira em "+result.expires_at+".",result.telegram_triggered ? "success" : "error");
+            setMessage("Oferta aprovada e publicada no Compra de Boa."+telegramFeedback(result)+(result.expires_at ? " Expira em "+result.expires_at+"." : " Sem expiração automática."),result.telegram_triggered ? "success" : "error");
           } catch(publishError) {
             setMessage("Oferta aprovada, mas a publicação falhou: "+publishError.message+". Ela permanece aprovada para nova tentativa.","error");
           }
@@ -425,7 +425,7 @@
           manual.disabled=true;
           try{
             await api("/api/admin/review-offer",{method:"POST",body:JSON.stringify({offer_id:item.offer_id,action:"approve_manual"})});
-            const result=await api("/api/admin/publish-offer",{method:"POST",body:JSON.stringify({offer_id:item.offer_id,expiration_hours:48})});
+            const result=await api("/api/admin/publish-offer",{method:"POST",body:JSON.stringify({offer_id:item.offer_id,})});
             await loadData();
             setMessage("Oferta publicada no Compra de Boa. Link afiliado aprovado manualmente; verificação automática permanece pendente."+telegramFeedback(result), result.telegram_triggered ? "success" : "error");
           }catch(error){
@@ -438,8 +438,8 @@
       if(item.status==="approved"){
         const publish=document.createElement("button");publish.textContent="Publicar no site";
         publish.addEventListener("click",async()=>{publish.disabled=true;try{
-          const result=await api("/api/admin/publish-offer",{method:"POST",body:JSON.stringify({offer_id:item.offer_id,expiration_hours:48})});
-          await loadData();setMessage("Oferta publicada no Compra de Boa."+telegramFeedback(result)+" Expira em "+result.expires_at+".",result.telegram_triggered ? "success" : "error");
+          const result=await api("/api/admin/publish-offer",{method:"POST",body:JSON.stringify({offer_id:item.offer_id,})});
+          await loadData();setMessage("Oferta publicada no Compra de Boa."+telegramFeedback(result)+(result.expires_at ? " Expira em "+result.expires_at+"." : " Sem expiração automática."),result.telegram_triggered ? "success" : "error");
         }catch(error){setMessage("Não foi possível publicar: "+error.message,"error");publish.disabled=false;}});
         actions.appendChild(publish);
       }
