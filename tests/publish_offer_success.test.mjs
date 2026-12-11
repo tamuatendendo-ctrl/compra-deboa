@@ -4,7 +4,7 @@ import { onRequestPost } from "../functions/api/admin/publish-offer.js";
 
 test("approved offer publication writes site and Telegram outbox events", async () => {
   const statements=[];
-  const row={offer_id:"offer-1",status:"approved",current_price:80,reference_price:100,title:"Produto teste",
+  const row={offer_id:"offer-1",status:"approved",current_price:99,reference_price:100,title:"Produto teste",
     product_url:"https://www.amazon.com.br/dp/B000000001",image_url:"https://images.example/product.jpg",
     affiliate_url:"https://amzn.to/abc",affiliate_status:"verified"};
   const db={
