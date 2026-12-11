@@ -38,8 +38,6 @@ export async function onRequestPost({request,env}){
   try{productImage=new URL(row.image_url)}catch{return json({error:"product_image_invalid"},409)}
   if(productImage.protocol!=="https:"||!productImage.hostname||productImage.username||productImage.password)
    return json({error:"product_image_invalid"},409);
-  const savings=Number(row.reference_price)-Number(row.current_price);
-  if(!Number.isFinite(savings)||savings<20)return json({error:"discount_below_minimum"},409);
   const expiresAt=new Date(Date.now()+hours*3600000).toISOString();
   stage="publish_offer_and_queue_site_telegram";
   await env.DB.batch([
