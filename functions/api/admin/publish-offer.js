@@ -8,8 +8,9 @@ export async function onRequestPost({request,env}){
  if(!auth(request,env))return json({error:"unauthorized"},401);
  if(!env.DB)return json({error:"database_unavailable"},503);
  let b;try{b=await request.json()}catch{return json({error:"invalid_json"},400)}
- const offerId=String(b.offer_id||"");const hours=Number(b.expiration_hours??48);
- if(!offerId||offerId.length>400||!Number.isInteger(hours)||hours<1||hours>168)return json({error:"invalid_request"},400);
+ const offerId=String(b.offer_id||"");
+ const expirationHours=b.expiration_hours==null||b.expiration_hours===""?null:Number(b.expiration_hours);
+ if(!offerId||offerId.length>400||(expirationHours!==null&&(!Number.isInteger(expirationHours)||expirationHours<1||expirationHours>168)))return json({error:"invalid_request"},400);
  let stage="load_offer";
  try{
   const row=await env.DB.prepare(`SELECT o.offer_id,o.status,o.current_price,o.reference_price,p.title,p.product_url,p.image_url,
@@ -38,7 +39,7 @@ export async function onRequestPost({request,env}){
   try{productImage=new URL(row.image_url)}catch{return json({error:"product_image_invalid"},409)}
   if(productImage.protocol!=="https:"||!productImage.hostname||productImage.username||productImage.password)
    return json({error:"product_image_invalid"},409);
-  const expiresAt=new Date(Date.now()+hours*3600000).toISOString();
+  const expiresAt=expirationHours===null?null:new Date(Date.now()+expirationHours*3600000).toISOString();
   stage="publish_offer_and_queue_site_telegram";
   await env.DB.batch([
    env.DB.prepare(`UPDATE offers SET status='published',published_at=datetime('now'),expires_at=?,updated_at=datetime('now')
