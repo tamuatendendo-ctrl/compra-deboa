@@ -7,7 +7,10 @@ export async function onRequestGet({request,env}){
  if(!adminHostAllowed(request,env))return json({error:"preview_only"},403);
  if(!auth(request,env))return json({error:"unauthorized"},401);
  if(!env.DB)return json({error:"database_unavailable"},503);
- const limit=Math.min(50,Math.max(1,Number(new URL(request.url).searchParams.get("limit")||20)));
+ const params=new URL(request.url).searchParams;
+ const limit=Math.min(50,Math.max(1,Number(params.get("limit")||20)));
+ const offerId=params.get("offer_id")||"";
+ if(offerId.length>400)return json({error:"invalid_offer_id"},400);
  if(!Number.isInteger(limit))return json({error:"invalid_limit"},400);
  try{
   const {results=[]}=await env.DB.prepare(`SELECT d.offer_id,d.attempts,p.title,p.marketplace,p.image_url,p.product_url,
@@ -20,11 +23,12 @@ export async function onRequestGet({request,env}){
    FROM telegram_deliveries d JOIN offers o ON o.offer_id=d.offer_id
    JOIN products p ON p.product_key=o.product_key
    WHERE d.status='pending' AND d.attempts<5 AND o.status='published'
+     AND (?='' OR d.offer_id=?)
      AND (o.expires_at IS NULL OR datetime(o.expires_at)>datetime('now'))
      AND EXISTS (SELECT 1 FROM affiliate_links al WHERE al.product_key=p.product_key
        AND al.affiliate_url IS NOT NULL
        AND (al.verification_status='verified' OR (al.verification_status='pending' AND al.affiliate_owner_confirmed=1)))
-   ORDER BY d.created_at,d.offer_id LIMIT ?`).bind(limit).all();
+   ORDER BY d.created_at,d.offer_id LIMIT ?`).bind(offerId,offerId,limit).all();
   return json({deliveries:results,count:results.length});
  }catch{return json({error:"telegram_queue_failed"},500)}
 }
