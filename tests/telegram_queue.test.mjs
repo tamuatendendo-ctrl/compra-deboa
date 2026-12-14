@@ -44,3 +44,13 @@ test("telegram ACK updates delivery and event atomically",async()=>{
  assert.match(statements[0],/status='sent'/);
  assert.match(statements[1],/INSERT INTO publication_events/);
 });
+
+
+test("telegram queue does not block published offers by expiration date",async()=>{
+ let sql="";
+ const db={prepare(q){sql=q;return{bind(){return{all:async()=>({results:[]})}}}}};
+ const r=await onRequestGet({request:new Request(url,{headers:{authorization:"Bearer secret"}}),env:{ADMIN_TOKEN:"secret",DB:db}});
+ assert.equal(r.status,200);
+ assert.doesNotMatch(sql,/expires_at.*datetime|datetime\(o\.expires_at\)/);
+ assert.match(sql,/o\.status='published'/);
+});
