@@ -190,7 +190,11 @@ def main():
     chat_id = os.environ["TELEGRAM_CHAT_ID"]
     if not api.startswith("https://") or not (api.endswith(".compra-deboa.pages.dev") or api == "https://compradeboa.com"):
         raise RuntimeError("GARIMPEIRO_API_URL precisa ser HTTPS no domínio Compra de Boa")
-    queue = request_json(api + "/api/admin/telegram-queue?limit=20", admin_token)
+    offer_id = os.environ.get("GARIMPEIRO_OFFER_ID", "").strip()
+    queue_url = api + "/api/admin/telegram-queue?limit=20"
+    if offer_id:
+        queue_url += "&" + urllib.parse.urlencode({"offer_id": offer_id})
+    queue = request_json(queue_url, admin_token)
     deliveries = queue.get("deliveries", [])
     sent = 0
     failed = 0
@@ -237,6 +241,8 @@ def main():
         f"Telegram: {sent} enviada(s), {failed} com falha; "
         f"{len(deliveries)} oferta(s) consultada(s)."
     )
+    if offer_id and sent != 1:
+        raise RuntimeError(f"Reenvio direcionado não foi confirmado: oferta={offer_id}, enviadas={sent}, falhas={failed}, encontradas={len(deliveries)}")
 
 
 if __name__ == "__main__":
