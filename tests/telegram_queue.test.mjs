@@ -36,7 +36,7 @@ test("telegram queue records an individual failure and increments attempts",asyn
 
 test("telegram ACK updates delivery and event atomically",async()=>{
  const statements=[];
- const db={batch:async(items)=>({meta:{changes:1}}),prepare(q){statements.push(q);return{bind(...args){return{args}}}}};
+ const db={batch:async(items)=>[{meta:{changes:1}},{meta:{changes:1}}],prepare(q){statements.push(q);return{bind(...args){return{args}}}}};
  const r=await onRequestPost({request:new Request(url,{method:"POST",headers:{authorization:"Bearer secret","content-type":"application/json"},body:JSON.stringify({offer_id:"offer-1",telegram_message_id:"123"})}),env:{ADMIN_TOKEN:"secret",DB:db}});
  const data=await r.json();
  assert.equal(r.status,200);assert.equal(data.status,"sent");
