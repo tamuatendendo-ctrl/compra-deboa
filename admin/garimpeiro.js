@@ -458,7 +458,7 @@
             const result=await api("/api/admin/telegram-resend",{method:"POST",body:JSON.stringify({offer_id:item.offer_id})});
             await loadData();
             if(result.telegram_triggered===true){
-              setMessage("Reenvio exclusivo acionado no GitHub Actions para esta oferta. A entrega ainda será confirmada pelo retorno do Telegram.", "success");
+              setMessage("Solicitação aceita pelo GitHub Actions. A mensagem ainda não foi confirmada como entregue no Telegram; acompanhe o status da oferta.", "success");
             }else{
               throw new Error("A oferta ficou na fila, mas o disparo imediato não foi confirmado.");
             }
