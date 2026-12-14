@@ -457,14 +457,13 @@
           try{
             const result=await api("/api/admin/telegram-resend",{method:"POST",body:JSON.stringify({offer_id:item.offer_id})});
             await loadData();
-            setMessage(
-              result.telegram_triggered
-                ?"Reenvio exclusivo do Telegram acionado. A mensagem será enviada com a foto do produto."
-                :"Reenvio exclusivo do Telegram colocado na fila. O cron fará a próxima tentativa ("+(result.telegram_trigger_reason||"disparo imediato indisponível")+").",
-              "success"
-            );
+            if(result.telegram_triggered===true){
+              setMessage("Reenvio exclusivo acionado no GitHub Actions para esta oferta. A entrega ainda será confirmada pelo retorno do Telegram.", "success");
+            }else{
+              throw new Error("A oferta ficou na fila, mas o disparo imediato não foi confirmado.");
+            }
           }catch(error){
-            setMessage("Não foi possível enfileirar o reenvio ao Telegram: "+error.message,"error");
+            setMessage("Reenvio não confirmado: "+error.message+". A oferta permanece na fila; o cron poderá tentar novamente. A publicação no site não foi alterada.","error");
             resend.disabled=false;resend.textContent="Reenviar Telegram";
           }
         });
