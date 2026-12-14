@@ -51,43 +51,46 @@ export async function onRequestPost({request,env}){
       if(!updated.meta?.changes)return json({error:"telegram_resend_conflict"},409);
     }
 
-    let triggered=false;
-    let triggerReason="github_dispatch_not_configured";
-    if(env.GARIMPEIRO_GITHUB_TOKEN){
-      try{
-        const response=await fetch(
-          "https://api.github.com/repos/tamuatendendo-ctrl/compra-deboa/actions/workflows/garimpeiro-telegram.yml/dispatches",
-          {
-            method:"POST",
-            headers:{
-              "Accept":"application/vnd.github+json",
-              "Authorization":"Bearer "+env.GARIMPEIRO_GITHUB_TOKEN,
-              "X-GitHub-Api-Version":"2022-11-28",
-              "User-Agent":"CompraDeBoa-Garimpeiro/1.0",
-              "Content-Type":"application/json"
-            },
-            body:JSON.stringify({ref:"main"})
-          }
-        );
-        if(response.ok){triggered=true;triggerReason=null;}
-        else {
-          const responseBody=(await response.text().catch(()=>"")).slice(0,500);
-          const acceptedPermissions=response.headers.get("X-Accepted-GitHub-Permissions")||"";
-          triggerReason="github_dispatch_http_"+response.status+
-            (acceptedPermissions?"_required_"+acceptedPermissions.replace(/[^a-zA-Z0-9,: _-]/g,""):"")+
-            (responseBody?"_detail_"+responseBody.replace(/[^a-zA-Z0-9 _.,:;{}"'-]/g,"").slice(0,300):"");
-        }
-      }catch(error){
-        triggerReason=String(error?.message||"github_dispatch_failed").slice(0,120);
-      }
+    if(!env.GARIMPEIRO_GITHUB_TOKEN){
+      return json({error:"telegram_queued_dispatch_not_configured",telegram_queued:true,telegram_triggered:false,site_unchanged:true},503);
     }
-
+    let response;
+    try{
+      response=await fetch(
+        "https://api.github.com/repos/tamuatendendo-ctrl/compra-deboa/actions/workflows/garimpeiro-telegram.yml/dispatches",
+        {
+          method:"POST",
+          headers:{
+            "Accept":"application/vnd.github+json",
+            "Authorization":"Bearer "+env.GARIMPEIRO_GITHUB_TOKEN,
+            "X-GitHub-Api-Version":"2022-11-28",
+            "User-Agent":"CompraDeBoa-Garimpeiro/1.0",
+            "Content-Type":"application/json"
+          },
+          body:JSON.stringify({ref:"main",inputs:{offer_id:offerId}})
+        }
+      );
+    }catch(error){
+      return json({error:"telegram_queued_dispatch_network_error",detail:String(error?.message||"github_dispatch_failed").slice(0,160),telegram_queued:true,telegram_triggered:false,site_unchanged:true},502);
+    }
+    if(!response.ok){
+      const responseBody=(await response.text().catch(()=>"")).slice(0,400);
+      return json({
+        error:"telegram_queued_dispatch_rejected",
+        github_status:response.status,
+        detail:responseBody,
+        telegram_queued:true,
+        telegram_triggered:false,
+        site_unchanged:true
+      },502);
+    }
     return json({
       offer_id:offerId,
       telegram_status:"pending",
       telegram_queued:true,
-      telegram_triggered:triggered,
-      telegram_trigger_reason:triggerReason,
+      telegram_triggered:true,
+      telegram_trigger_reason:null,
+      dispatch_scope:"single_offer",
       site_unchanged:true
     });
   }catch(error){
