@@ -43,11 +43,14 @@ export async function onRequestPost({request,env}){
  if(messageId){
   if(messageId.length>80)return json({error:"invalid_request"},400);
   try{
-   const result=await env.DB.prepare(`UPDATE telegram_deliveries SET status='sent',telegram_message_id=?,sent_at=datetime('now'),updated_at=datetime('now'),last_error=NULL
-    WHERE offer_id=? AND status='pending'`).bind(messageId,offerId).run();
-   if(!result.meta?.changes)return json({error:"delivery_not_pending"},409);
-   await env.DB.prepare(`INSERT INTO publication_events(offer_id,channel,action,external_reference,payload_json)
-    VALUES(?,'telegram','publish',?, '{}')`).bind(offerId,messageId).run();
+   const results=await env.DB.batch([
+    env.DB.prepare(`UPDATE telegram_deliveries SET status='sent',telegram_message_id=?,sent_at=datetime('now'),updated_at=datetime('now'),last_error=NULL
+     WHERE offer_id=? AND status='pending'`).bind(messageId,offerId),
+    env.DB.prepare(`INSERT INTO publication_events(offer_id,channel,action,external_reference,payload_json)
+     SELECT ?,'telegram','publish',?, '{}'
+     WHERE EXISTS (SELECT 1 FROM telegram_deliveries WHERE offer_id=? AND status='sent' AND telegram_message_id=?)`).bind(offerId,messageId,offerId,messageId)
+   ]);
+   if(!results[0]?.meta?.changes)return json({error:"delivery_not_pending"},409);
    return json({offer_id:offerId,status:"sent"});
   }catch{return json({error:"telegram_ack_failed"},500)}
  }
