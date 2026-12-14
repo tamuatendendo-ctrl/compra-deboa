@@ -19,7 +19,8 @@ export async function onRequestGet({request,env}){
         al.updated_at DESC, al.id DESC LIMIT 1) AS affiliate_url
    FROM telegram_deliveries d JOIN offers o ON o.offer_id=d.offer_id
    JOIN products p ON p.product_key=o.product_key
-   WHERE d.status='pending' AND d.attempts<5 AND o.status='published' AND datetime(o.expires_at)>datetime('now')
+   WHERE d.status='pending' AND d.attempts<5 AND o.status='published'
+     AND (o.expires_at IS NULL OR datetime(o.expires_at)>datetime('now'))
      AND EXISTS (SELECT 1 FROM affiliate_links al WHERE al.product_key=p.product_key
        AND al.affiliate_url IS NOT NULL
        AND (al.verification_status='verified' OR (al.verification_status='pending' AND al.affiliate_owner_confirmed=1)))
