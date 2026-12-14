@@ -28,7 +28,21 @@ export async function onRequestGet({request,env}){
        AND al.affiliate_url IS NOT NULL
        AND (al.verification_status='verified' OR (al.verification_status='pending' AND al.affiliate_owner_confirmed=1)))
    ORDER BY d.created_at,d.offer_id LIMIT ?`).bind(offerId,offerId,limit).all();
-  return json({deliveries:results,count:results.length});
+  let diagnostic=null;
+  if(offerId && results.length===0){
+   diagnostic=await env.DB.prepare(`SELECT
+     o.offer_id,o.status AS offer_status,o.expires_at,
+     d.status AS delivery_status,d.attempts,
+     p.product_key,
+     EXISTS(SELECT 1 FROM affiliate_links al WHERE al.product_key=p.product_key
+       AND al.affiliate_url IS NOT NULL
+       AND (al.verification_status='verified' OR (al.verification_status='pending' AND al.affiliate_owner_confirmed=1))) AS affiliate_link_available
+    FROM offers o
+    LEFT JOIN telegram_deliveries d ON d.offer_id=o.offer_id
+    LEFT JOIN products p ON p.product_key=o.product_key
+    WHERE o.offer_id=?`).bind(offerId).first();
+  }
+  return json({deliveries:results,count:results.length,...(diagnostic?{diagnostic}: {})});
  }catch{return json({error:"telegram_queue_failed"},500)}
 }
 export async function onRequestPost({request,env}){
