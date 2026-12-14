@@ -52,5 +52,5 @@ jobs:
         if: always()
         env:
           PREVIEW_ADMIN_TOKEN: ${{ secrets.PREVIEW_ADMIN_TOKEN }}
-          GARIMPEIRO_API_URL: https://feature-garimpeiro-foundatio.compra-deboa.pages.dev
+          GARIMPEIRO_API_URL: https://feature-garimpeiro-foundation.compra-deboa.pages.dev
         run: python scripts/preflight_nike_transfer.py
