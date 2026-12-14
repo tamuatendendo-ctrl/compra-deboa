@@ -32,3 +32,15 @@ test("telegram queue records an individual failure and increments attempts",asyn
  assert.equal(r.status,200);assert.equal(data.attempts,5);assert.equal(data.automatic_retry_blocked,true);
  assert.match(statements[0],/attempts=attempts\+1/);assert.match(statements[0],/last_error=\?/);
 });
+
+
+test("telegram ACK updates delivery and event atomically",async()=>{
+ const statements=[];
+ const db={batch:async(items)=>({meta:{changes:1}}),prepare(q){statements.push(q);return{bind(...args){return{args}}}}};
+ const r=await onRequestPost({request:new Request(url,{method:"POST",headers:{authorization:"Bearer secret","content-type":"application/json"},body:JSON.stringify({offer_id:"offer-1",telegram_message_id:"123"})}),env:{ADMIN_TOKEN:"secret",DB:db}});
+ const data=await r.json();
+ assert.equal(r.status,200);assert.equal(data.status,"sent");
+ assert.equal(statements.length,2);
+ assert.match(statements[0],/status='sent'/);
+ assert.match(statements[1],/INSERT INTO publication_events/);
+});
