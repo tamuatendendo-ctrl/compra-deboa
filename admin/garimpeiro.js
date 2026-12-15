@@ -633,7 +633,7 @@
       action.appendChild(button); linkBody.appendChild(tr);
     }
     if (leadsError || sourcesError) setMessage("Ofertas e links atualizados. Verifique a migration 0002_discovery_leads.sql e os endpoints de leads/fontes: "+(leadsError || sourcesError).message,"error");
-    else setMessage("Dados atualizados. Até 100 leads por página; fontes filtráveis por período, domínio e indicador.", "success");
+    else setMessage("Dados atualizados. Ofertas, links afiliados e leads são exibidos em páginas de 20 registros; filtros aplicados diretamente nas consultas.", "success");
   }
   $("manual-lead-form").addEventListener("submit", async (event) => {
     event.preventDefault();
