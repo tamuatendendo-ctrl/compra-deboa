@@ -12,6 +12,8 @@
   let leadCursorStack = [];
   let leadPage = 1;
   let loadedLeads = [];
+  let offersCursor = null, offersCursorStack = [], offersPage = 1;
+  let linksCursor = null, linksCursorStack = [], linksPage = 1;
   const selectedLeadStorageKey = "garimpeiro_selected_marketplace_lead";
   function readSelectedLead() {
     for (const store of [localStorage, sessionStorage]) {
@@ -344,7 +346,11 @@
   async function loadData(cursor = null, page = 1) {
     // Reconcilia silenciosamente vínculos já verificados que ficaram sem oferta
     // em versões anteriores. Isso não cria uma etapa operacional para o usuário.
-    const links = await api("/api/admin/affiliate-links?limit=100");
+    const linkParams = new URLSearchParams({limit:"20", after_id: linksCursor || "0", marketplace: $("links-marketplace").value, q: $("links-search").value.trim()});
+    const links = await api("/api/admin/affiliate-links?" + linkParams.toString());
+    $("links-page-info").textContent = "Página " + linksPage + " · " + (links.count || 0) + " links nesta página";
+    $("links-prev").disabled = linksPage <= 1;
+    $("links-next").disabled = !links.has_more;
     for (const link of (links.repairable || [])) {
       try {
         await api("/api/admin/verify-affiliate", {
@@ -355,7 +361,11 @@
         // Mantém o painel utilizável; o vínculo continua visível no diagnóstico.
       }
     }
-    const offers = await api("/api/admin/offers?status=all&limit=100");
+    const offerParams = new URLSearchParams({status: $("offers-status").value, limit:"20", after_offer_id: offersCursor || "", q: $("offers-search").value.trim()});
+    const offers = await api("/api/admin/offers?" + offerParams.toString());
+    $("offers-page-info").textContent = "Página " + offersPage + " · " + (offers.count || 0) + " ofertas nesta página";
+    $("offers-prev").disabled = offersPage <= 1;
+    $("offers-next").disabled = !offers.has_more;
     let leads = {leads:[]};
     let leadsError = null;
     try {
@@ -649,6 +659,13 @@
     } catch(error) { setMessage("Não foi possível registrar a oportunidade: "+error.message,"error"); }
     finally { button.disabled=false; }
   });
+
+  $("offers-filter").addEventListener("click", async () => { offersCursor=null; offersCursorStack=[]; offersPage=1; try { await loadData(); } catch(error) { setMessage(error.message,"error"); } });
+  $("links-filter").addEventListener("click", async () => { linksCursor=null; linksCursorStack=[]; linksPage=1; try { await loadData(); } catch(error) { setMessage(error.message,"error"); } });
+  $("offers-next").addEventListener("click", async () => { const p=new URLSearchParams({status:$("offers-status").value,limit:"20",after_offer_id:offersCursor||"",q:$("offers-search").value.trim()}); try { const d=await api("/api/admin/offers?"+p.toString()); if(!d.next_cursor)return; offersCursorStack.push(offersCursor); offersCursor=d.next_cursor; offersPage++; await loadData(); } catch(error){setMessage(error.message,"error");} });
+  $("offers-prev").addEventListener("click", async () => { if(offersPage<=1)return; offersCursor=offersCursorStack.pop()||null; offersPage--; try{await loadData();}catch(error){setMessage(error.message,"error");} });
+  $("links-next").addEventListener("click", async () => { const p=new URLSearchParams({limit:"20",after_id:linksCursor||"0",marketplace:$("links-marketplace").value,q:$("links-search").value.trim()}); try { const d=await api("/api/admin/affiliate-links?"+p.toString()); if(!d.next_cursor)return; linksCursorStack.push(linksCursor); linksCursor=String(d.next_cursor); linksPage++; await loadData(); } catch(error){setMessage(error.message,"error");} });
+  $("links-prev").addEventListener("click", async () => { if(linksPage<=1)return; linksCursor=linksCursorStack.pop()||null; linksPage--; try{await loadData();}catch(error){setMessage(error.message,"error");} });
   $("leads-filter").addEventListener("click", async () => { leadCursorStack=[]; try { await loadData(null,1); } catch(error) { setMessage(error.message,"error"); } });
   $("leads-batch-prepare").addEventListener("click", async () => {
     const ids=[...new Set(loadedLeads.map(lead=>lead.lead_id).filter(id=>/^[a-f0-9]{64}$/.test(id)))];
