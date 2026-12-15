@@ -28,6 +28,7 @@ export async function onRequestGet({ request, env }) {
   const search = (params.get("q") || "").trim().slice(0, 160).toLowerCase();
   const afterId = Number(rawAfter);
   const limit = Number(rawLimit);
+  if (marketplace && !["amazon", "shopee", "mercado-livre"].includes(marketplace)) return json({ error: "invalid_marketplace" }, 400);
   if (!/^\d+$/.test(rawAfter) || !Number.isSafeInteger(afterId) || afterId < 0) {
     return json({ error: "invalid_cursor" }, 400);
   }
