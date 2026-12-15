@@ -12,8 +12,8 @@
   let leadCursorStack = [];
   let leadPage = 1;
   let loadedLeads = [];
-  let offersCursor = null, offersCursorStack = [], offersPage = 1;
-  let linksCursor = null, linksCursorStack = [], linksPage = 1;
+  let offersCursor = null, offersNextCursor = null, offersCursorStack = [], offersPage = 1;
+  let linksCursor = null, linksNextCursor = null, linksCursorStack = [], linksPage = 1;
   const selectedLeadStorageKey = "garimpeiro_selected_marketplace_lead";
   function readSelectedLead() {
     for (const store of [localStorage, sessionStorage]) {
@@ -348,6 +348,7 @@
     // em versões anteriores. Isso não cria uma etapa operacional para o usuário.
     const linkParams = new URLSearchParams({limit:"20", after_id: linksCursor || "0", marketplace: $("links-marketplace").value, q: $("links-search").value.trim()});
     const links = await api("/api/admin/affiliate-links?" + linkParams.toString());
+    linksNextCursor = links.next_cursor || null;
     $("links-page-info").textContent = "Página " + linksPage + " · " + (links.count || 0) + " links nesta página";
     $("links-prev").disabled = linksPage <= 1;
     $("links-next").disabled = !links.has_more;
@@ -363,6 +364,7 @@
     }
     const offerParams = new URLSearchParams({status: $("offers-status").value, limit:"20", after_offer_id: offersCursor || "", q: $("offers-search").value.trim()});
     const offers = await api("/api/admin/offers?" + offerParams.toString());
+    offersNextCursor = offers.next_cursor || null;
     $("offers-page-info").textContent = "Página " + offersPage + " · " + (offers.count || 0) + " ofertas nesta página";
     $("offers-prev").disabled = offersPage <= 1;
     $("offers-next").disabled = !offers.has_more;
@@ -662,9 +664,9 @@
 
   $("offers-filter").addEventListener("click", async () => { offersCursor=null; offersCursorStack=[]; offersPage=1; try { await loadData(); } catch(error) { setMessage(error.message,"error"); } });
   $("links-filter").addEventListener("click", async () => { linksCursor=null; linksCursorStack=[]; linksPage=1; try { await loadData(); } catch(error) { setMessage(error.message,"error"); } });
-  $("offers-next").addEventListener("click", async () => { const p=new URLSearchParams({status:$("offers-status").value,limit:"20",after_offer_id:offersCursor||"",q:$("offers-search").value.trim()}); try { const d=await api("/api/admin/offers?"+p.toString()); if(!d.next_cursor)return; offersCursorStack.push(offersCursor); offersCursor=d.next_cursor; offersPage++; await loadData(); } catch(error){setMessage(error.message,"error");} });
+  $("offers-next").addEventListener("click", async () => { if(!offersNextCursor)return; offersCursorStack.push(offersCursor); offersCursor=offersNextCursor; offersPage++; try{await loadData();}catch(error){offersCursorStack.pop();offersPage--;setMessage(error.message,"error");} });
   $("offers-prev").addEventListener("click", async () => { if(offersPage<=1)return; offersCursor=offersCursorStack.pop()||null; offersPage--; try{await loadData();}catch(error){setMessage(error.message,"error");} });
-  $("links-next").addEventListener("click", async () => { const p=new URLSearchParams({limit:"20",after_id:linksCursor||"0",marketplace:$("links-marketplace").value,q:$("links-search").value.trim()}); try { const d=await api("/api/admin/affiliate-links?"+p.toString()); if(!d.next_cursor)return; linksCursorStack.push(linksCursor); linksCursor=String(d.next_cursor); linksPage++; await loadData(); } catch(error){setMessage(error.message,"error");} });
+  $("links-next").addEventListener("click", async () => { if(!linksNextCursor)return; linksCursorStack.push(linksCursor); linksCursor=String(linksNextCursor); linksPage++; try{await loadData();}catch(error){linksCursorStack.pop();linksPage--;setMessage(error.message,"error");} });
   $("links-prev").addEventListener("click", async () => { if(linksPage<=1)return; linksCursor=linksCursorStack.pop()||null; linksPage--; try{await loadData();}catch(error){setMessage(error.message,"error");} });
   $("leads-filter").addEventListener("click", async () => { leadCursorStack=[]; try { await loadData(null,1); } catch(error) { setMessage(error.message,"error"); } });
   $("leads-batch-prepare").addEventListener("click", async () => {
