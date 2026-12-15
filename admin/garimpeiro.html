@@ -73,6 +73,8 @@
 
   <section class="panel">
     <div class="row"><h2 class="grow">Links afiliados pendentes</h2><span class="pill">Verificação individual</span></div>
+    <div class="row" style="margin:12px 0"><input id="links-search" class="grow" type="search" placeholder="Buscar produto pelo nome"><select id="links-marketplace"><option value="">Todos os marketplaces</option><option value="amazon">Amazon</option><option value="shopee">Shopee</option><option value="mercado-livre">Mercado Livre</option></select><button id="links-filter" class="secondary">Filtrar</button></div>
+    <div class="row" style="justify-content:space-between;margin:8px 0"><span id="links-page-info" class="small muted">Página 1</span><div class="actions"><button id="links-prev" class="secondary" disabled>Anterior</button><button id="links-next" class="secondary" disabled>Próxima</button></div></div>
     <p class="small muted">A verificação segue redirecionamentos permitidos e compara o ID final com o produto cadastrado. Links sem identidade confirmada permanecem pendentes.</p>
     <div class="table-wrap"><table><thead><tr><th>Produto</th><th>Marketplace / ID</th><th>Link</th><th>Ação</th></tr></thead><tbody id="links-body"><tr><td colspan="4" class="muted">Sem dados carregados.</td></tr></tbody></table></div>
   </section>
@@ -140,7 +142,10 @@
   </section>
 
   <section class="panel">
-    <div class="row"><h2 class="grow">Validação e publicação de ofertas</h2><span class="pill">Aprovação manual</span></div><p class="small muted">Uma economia de R$ 20 ou mais já pode ser aprovada. Confira a página do produto, gere o link de afiliado no seu processo habitual e registre-o nesta ferramenta. Após verificar o link, aprove e publique a oferta no site; a publicação também cria a entrega pendente do Telegram.</p>
+    <div class="row"><h2 class="grow">Validação e publicação de ofertas</h2><span class="pill">Aprovação manual</span></div>
+    <div class="row" style="margin:12px 0"><input id="offers-search" class="grow" type="search" placeholder="Buscar produto pelo nome"><select id="offers-status"><option value="all">Todos os status</option><option value="candidate">Candidatas</option><option value="pending_affiliate">Aguardando afiliado</option><option value="approved">Aprovadas</option><option value="published">Publicadas</option><option value="expired">Expiradas</option><option value="rejected">Rejeitadas</option></select><button id="offers-filter" class="secondary">Filtrar</button></div>
+    <div class="row" style="justify-content:space-between;margin:8px 0"><span id="offers-page-info" class="small muted">Página 1</span><div class="actions"><button id="offers-prev" class="secondary" disabled>Anterior</button><button id="offers-next" class="secondary" disabled>Próxima</button></div></div>
+    <p class="small muted">Uma economia de R$ 20 ou mais já pode ser aprovada. Confira a página do produto, gere o link de afiliado no seu processo habitual e registre-o nesta ferramenta. Após verificar o link, aprove e publique a oferta no site; a publicação também cria a entrega pendente do Telegram.</p>
     <div class="table-wrap"><table><thead><tr><th>Produto</th><th>Página do produto</th><th>Status</th><th>Preço</th><th>Economia</th><th>Desconto</th><th>Afiliado</th><th>Ações</th></tr></thead><tbody id="offers-body"><tr><td colspan="8" class="muted">Sem dados carregados.</td></tr></tbody></table></div>
   </section>
 </main>
