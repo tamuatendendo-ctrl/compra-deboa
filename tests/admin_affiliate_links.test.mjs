@@ -15,8 +15,10 @@ test("pending affiliate links validate cursor and limit", async () => {
   const db = { prepare() { throw new Error("database should not be queried"); } };
   const invalidCursor = await onRequestGet({ request: request("https://feature-garimpeiro-foundation.compra-deboa.pages.dev/api/admin/affiliate-links?after_id=-1"), env: { ADMIN_TOKEN: "secret", DB: db } });
   const invalidLimit = await onRequestGet({ request: request("https://feature-garimpeiro-foundation.compra-deboa.pages.dev/api/admin/affiliate-links?limit=501"), env: { ADMIN_TOKEN: "secret", DB: db } });
+  const invalidMarketplace = await onRequestGet({ request: request("https://feature-garimpeiro-foundation.compra-deboa.pages.dev/api/admin/affiliate-links?marketplace=unknown"), env: { ADMIN_TOKEN: "secret", DB: db } });
   assert.equal(invalidCursor.status, 400);
   assert.equal(invalidLimit.status, 400);
+  assert.equal(invalidMarketplace.status, 400);
 });
 
 test("pending affiliate links return stable cursor pagination", async () => {
@@ -36,14 +38,14 @@ test("pending affiliate links return stable cursor pagination", async () => {
       } };
     },
   };
-  const response = await onRequestGet({ request: request("https://feature-garimpeiro-foundation.compra-deboa.pages.dev/api/admin/affiliate-links?after_id=10&limit=2"), env: { ADMIN_TOKEN: "secret", DB: db } });
+  const response = await onRequestGet({ request: request("https://feature-garimpeiro-foundation.compra-deboa.pages.dev/api/admin/affiliate-links?after_id=10&limit=2&marketplace=shopee&q=fone"), env: { ADMIN_TOKEN: "secret", DB: db } });
   const payload = await response.json();
   assert.equal(response.status, 200);
   assert.equal(payload.count, 2);
   assert.equal(payload.next_cursor, 12);
   assert.equal(payload.has_more, true);
   assert.equal(payload.pending[1].id, 12);
-  assert.deepEqual(values, [10, 3]);
+  assert.deepEqual(values, [10, "shopee", "shopee", "fone", "fone", 3]);
   assert.match(sql, /al\.id > \?/);
   assert.match(sql, /ORDER BY al\.id ASC/);
 });
