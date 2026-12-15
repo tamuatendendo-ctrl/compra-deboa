@@ -29,7 +29,8 @@ export async function onRequestGet({ request, env }) {
   const params = new URL(request.url).searchParams;
   const status = params.get("status") || "all";
   const after = params.get("after_offer_id") || "";
-  const rawLimit = params.get("limit") || "50";
+  const search = (params.get("q") || "").trim().slice(0, 160).toLowerCase();
+  const rawLimit = params.get("limit") || "20";
   const limit = Number(rawLimit);
 
   if (status !== "all" && !STATUSES.has(status)) return json({ error: "invalid_status" }, 400);
@@ -52,9 +53,10 @@ export async function onRequestGet({ request, env }) {
       LEFT JOIN telegram_deliveries td ON td.offer_id = o.offer_id
       WHERE (? = 'all' OR o.status = ?)
         AND o.offer_id > ?
+        AND (? = '' OR lower(p.title) LIKE '%' || ? || '%')
       ORDER BY o.offer_id ASC
       LIMIT ?
-    `).bind(status, status, after, limit + 1).all();
+    `).bind(status, status, after, search, search, limit + 1).all();
 
     const rows = result.results || [];
     const hasMore = rows.length > limit;
