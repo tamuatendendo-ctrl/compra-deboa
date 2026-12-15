@@ -23,9 +23,12 @@ export async function onRequestGet({ request, env }) {
 
   const params = new URL(request.url).searchParams;
   const rawAfter = params.get("after_id") || "0";
-  const rawLimit = params.get("limit") || "100";
+  const rawLimit = params.get("limit") || "20";
+  const marketplace = (params.get("marketplace") || "").trim().toLowerCase();
+  const search = (params.get("q") || "").trim().slice(0, 160).toLowerCase();
   const afterId = Number(rawAfter);
   const limit = Number(rawLimit);
+  if (marketplace && !["amazon", "shopee", "mercado-livre"].includes(marketplace)) return json({ error: "invalid_marketplace" }, 400);
   if (!/^\d+$/.test(rawAfter) || !Number.isSafeInteger(afterId) || afterId < 0) {
     return json({ error: "invalid_cursor" }, 400);
   }
@@ -42,9 +45,11 @@ export async function onRequestGet({ request, env }) {
       JOIN products p ON p.product_key = al.product_key
       WHERE al.verification_status = 'pending'
         AND al.id > ?
+        AND (? = '' OR al.marketplace = ?)
+        AND (? = '' OR lower(p.title) LIKE '%' || ? || '%')
       ORDER BY al.id ASC
       LIMIT ?
-    `).bind(afterId, limit + 1).all();
+    `).bind(afterId, marketplace, marketplace, search, search, limit + 1).all();
 
     // Recuperação transparente de registros antigos: link já verificado sem oferta.
     // O painel reconcilia esses vínculos pela mesma rotina de verificação, sem etapa manual.

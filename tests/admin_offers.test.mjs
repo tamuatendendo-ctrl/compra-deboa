@@ -54,7 +54,7 @@ test("admin offers endpoint returns read-only cursor-paginated records", async (
     },
   };
   const response = await onRequestGet({
-    request: request("https://feature-garimpeiro-foundation.compra-deboa.pages.dev/api/admin/offers?status=candidate&after_offer_id=auto%3A0&limit=2"),
+    request: request("https://feature-garimpeiro-foundation.compra-deboa.pages.dev/api/admin/offers?status=candidate&after_offer_id=auto%3A0&limit=2&q=sony"),
     env,
   });
   const payload = await response.json();
@@ -64,6 +64,6 @@ test("admin offers endpoint returns read-only cursor-paginated records", async (
   assert.equal(payload.next_cursor, "auto:b");
   assert.equal(payload.read_only, true);
   assert.deepEqual(payload.offers[0].validation.reasons, ["historico_insuficiente"]);
-  assert.deepEqual(bindings, ["candidate", "candidate", "auto:0", 3]);
+  assert.deepEqual(bindings, ["candidate", "candidate", "auto:0", "sony", "sony", 3]);
   assert.match(sql, /ORDER BY o\.offer_id ASC/);
 });
